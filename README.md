@@ -16,6 +16,8 @@
   <p>
     <a href="https://github.com/jpcmpc123/Muzix/releases/latest"><strong>⬇️ Download Latest APK</strong></a>
     &nbsp;·&nbsp;
+    <a href="#screenshots">Screenshots</a>
+    &nbsp;·&nbsp;
     <a href="#features">Features</a>
     &nbsp;·&nbsp;
     <a href="#installation">Installation</a>
@@ -27,6 +29,23 @@
 ---
 
 **Muzix** is an open-source Android music player (GPLv3, based on SimpMusic) that combines **ad-free YouTube Music / YouTube streaming** with a built-in **On-Device local music player**, an **audiophile Float32 audio pipeline**, **synced & translated lyrics**, and **four customizable Now Playing styles**.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/now-playing-apple.jpg" alt="Now Playing — Apple Music style" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/now-playing-spotify.jpg" alt="Now Playing — Spotify style" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/synced-lyrics.jpg" alt="Synced Lyrics" width="240" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/artist-oled.jpg" alt="Artist Page — Pure Black OLED" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/album-oled.jpg" alt="Album Page — Pure Black OLED" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/equalizer-dsp.jpg" alt="10-Band Parametric Equalizer & DSP" width="240" />
+</p>
 
 ## Features
 
