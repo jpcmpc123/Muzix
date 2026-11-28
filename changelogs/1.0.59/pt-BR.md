@@ -1,0 +1,4 @@
+### Correções na Cascata de Fallback e Faixas `LOGIN_REQUIRED`
+- **Eliminação de erros HTTP `400` no fallback**: removidos os clientes obsoletos/incompatíveis (`IOS` com `400 FAILED_PRECONDITION` e `ANDROID_MUSIC` / `ANDROID` com cookies web e `400 INVALID_ARGUMENT`) da cascata de recuperação direta do player, mantendo apenas fallbacks válidos (`ANDROID` anônimo, `TVHTML5_SIMPLY` anônimo e `TVHTML5` autenticado com cookies web e `sts` sincronizado).
+- **Decodificação local de `signatureCipher` em respostas autenticadas**: respostas `WEB_REMIX` e `TVHTML5` que retornam `status=OK` com `signatureCipher` agora são decodificadas localmente via `FaradayJsDecoder` para destravar faixas com restrição de idade/`LOGIN_REQUIRED` quando os extratores anônimos forem bloqueados.
+- **Logs de erro compactos**: falhas HTTP na cascata de fallback passaram a registrar resumo em uma única linha (ex.: `HTTP 400 INVALID_ARGUMENT`) em vez de despejar JSON completo no `app.log`.
