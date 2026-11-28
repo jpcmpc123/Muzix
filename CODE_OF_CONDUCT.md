@@ -1,76 +1,35 @@
-# SimpMusic Contributor Covenant Code of Conduct
+# Código de Conduta — Muzix
 
-## Our Pledge
+## Nosso Compromisso
 
-In the interest of fostering an open and welcoming environment, we as
-contributors and maintainers pledge to make participation in our project and
-our community a harassment-free experience for everyone, regardless of age, body
-size, disability, ethnicity, sex characteristics, gender identity and expression,
-level of experience, education, socio-economic status, nationality, personal
-appearance, race, religion, or sexual identity and orientation.
+Com o objetivo de promover um ambiente aberto e acolhedor, mantenedores e colaboradores do **Muzix** comprometem-se a tornar a participação neste projeto e na sua comunidade uma experiência livre de assédio para todas as pessoas, independentemente de idade, aparência física, deficiência, etnia, identidade ou expressão de gênero, nível de experiência, formação, condição socioeconômica, nacionalidade, raça, religião ou orientação sexual.
 
-## Our Standards
+## Nossos Padrões
 
-Examples of behavior that contributes to creating a positive environment
-include:
+Exemplos de comportamentos que contribuem para um ambiente positivo incluem:
 
-* Using welcoming and inclusive language
-* Being respectful of differing viewpoints and experiences
-* Gracefully accepting constructive criticism
-* Focusing on what is best for the community
-* Showing empathy towards other community members
+- Usar linguagem respeitosa, acolhedora e inclusiva
+- Respeitar diferentes pontos de vista e experiências
+- Aceitar críticas construtivas com cordialidade
+- Focar no que é melhor para o projeto e para a comunidade
+- Demonstrar empatia com os demais participantes
 
-Examples of unacceptable behavior by participants include:
+Exemplos de comportamentos inaceitáveis incluem:
 
-* The use of sexualized language or imagery and unwelcome sexual attention or
-    advances
-* Trolling, insulting/derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or electronic
-    address, without explicit permission
-* Other conduct which could reasonably be considered inappropriate in a
-    professional setting
+- Linguagem ou imagens sexualizadas e atenção sexual indesejada
+- Provocações, comentários ofensivos/depreciativos e ataques pessoais ou políticos
+- Assédio público ou privado
+- Publicação de informações privadas de terceiros sem permissão explícita
+- Outras condutas consideradas inadequadas em um ambiente colaborativo
 
-## Our Responsibilities
+## Responsabilidades
 
-Project maintainers are responsible for clarifying the standards of acceptable
-behavior and are expected to take appropriate and fair corrective action in
-response to any instances of unacceptable behavior.
+Os mantenedores do projeto são responsáveis por esclarecer os padrões de comportamento aceitáveis e tomar medidas corretivas justas e apropriadas sempre que necessário, podendo remover, editar ou rejeitar comentários, commits, código, issues e outras contribuições que não estejam alinhadas a este Código de Conduta.
 
-Project maintainers have the right and responsibility to remove, edit, or
-reject comments, commits, code, wiki edits, issues, and other contributions
-that are not aligned to this Code of Conduct, or to ban temporarily or
-permanently any contributor for other behaviors that they deem inappropriate,
-threatening, offensive, or harmful.
+## Aplicação
 
-## Scope
+Casos de comportamento abusivo ou inaceitável podem ser reportados diretamente ao mantenedor do repositório **Muzix** ([jpcmpc123](https://github.com/jpcmpc123)) pelo GitHub.
 
-This Code of Conduct applies within all project spaces, and it also applies when
-an individual is representing the project or its community in public spaces.
-Examples of representing a project or community include using an official
-project e-mail address, posting via an official social media account, or acting
-as an appointed representative at an online or offline event. Representation of
-a project may be further defined and clarified by project maintainers.
+## Atribuição
 
-## Enforcement
-
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported by contacting the project team at **ndtminh2608@gmail.com**. All
-complaints will be reviewed and investigated and will result in a response that
-is deemed necessary and appropriate to the circumstances. The project team is
-obligated to maintain confidentiality with regard to the reporter of an incident.
-Further details of specific enforcement policies may be posted separately.
-
-Project maintainers who do not follow or enforce the Code of Conduct in good
-faith may face temporary or permanent repercussions as determined by other
-members of the project's leadership.
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 1.4,
-available at https://www.contributor-covenant.org/version/1/4/code-of-conduct.html
-
-[homepage]: https://www.contributor-covenant.org
-
-For answers to common questions about this code of conduct, see
-https://www.contributor-covenant.org/faq
+Este Código de Conduta é adaptado do [Contributor Covenant](https://www.contributor-covenant.org), versão 1.4.

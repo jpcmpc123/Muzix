@@ -1,40 +1,20 @@
-# Contributing to SimpMusic
+# Contribuindo com o Muzix
 
-Thanks for wanting to help! The short version:
+Obrigado pelo interesse em contribuir com o **Muzix**!
 
-1. **Start from an issue.** Every PR needs an accepted issue behind it — open one first
-   (or pick an existing one) so the change is agreed before the code exists. PRs with no
-   linked issue from new contributors get flagged by the triage bot.
-2. **Fork and branch from `dev`.** `dev` is the default and integration branch; `main`
-   tracks releases.
-3. **Follow the code around you.** Kotlin official conventions, Compose single-source-of-truth,
-   Clean Architecture layer rules — match what the neighbouring files already do.
-4. **Fill in the PR template.** All of it, including the checkboxes — one of them is
-   machine-checked.
-5. **Translations** go through [Crowdin](https://crowdin.com/project/simpmusic), not PRs
-   that edit the string files directly.
+## Como colaborar
 
-## AI policy
+1. **Faça um fork e crie uma branch a partir da `main`.** A branch `main` é a branch principal do projeto.
+2. **Siga o estilo do código existente.** Convenções oficiais do Kotlin, Jetpack Compose e separação em camadas do projeto (`composeApp`, `androidApp`, `core`).
+3. **Teste antes de abrir o Pull Request.** Verifique a compilação e os testes unitários locais (`./gradlew :composeApp:jvmTest :composeApp:compileAndroidMain`) e teste no Android sempre que possível.
+4. **Preencha o template de Pull Request.** Descreva de forma clara o que foi alterado, por que foi alterado e como foi testado.
 
-AI-assisted contributions are welcome. AI-*driven* ones are not:
+## Diretrizes para Pull Requests
 
-- A human must have **written or personally reviewed every line** of the PR and be able
-  to answer review comments about it. "The agent wrote it, I skimmed it" does not count.
-- **Unattended agent submissions** — PRs fired at this repository by coding agents
-  (Jules, Devin, OpenHands, and friends) without a human shaping and checking the
-  result — are **closed automatically** by the triage workflow, on sight, without
-  individual discussion. Their fingerprints (agent names, session ids, or bare commit
-  hashes in the title) are matched by `.github/workflows/pr-triage.yml`.
-- **Commits carrying AI co-author trailers** (`Co-Authored-By: Claude/Copilot/…`) or
-  "Generated with …" markers are rejected the same way — a leftover trailer is the tell
-  that nobody proofread the output. Squash them out before opening the PR.
-- Repeat offenders get blocked from the repository.
+- Mantenha cada PR focado em uma correção ou melhoria bem definida.
+- Revise pessoalmente todas as linhas enviadas antes de abrir o PR.
+- Preserve os avisos de licença GPLv3 e os créditos ao projeto original.
 
-This is not hostility toward AI tooling — half this project is built with it. It is the
-difference between a contribution someone stands behind and unreviewed output pointed at
-volunteer maintainers. Review time is the scarcest resource this project has; spending it
-on machine-generated PRs nobody proofread takes it away from contributors who did the work.
+## Código de Conduta
 
-## Code of conduct
-
-See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Ao participar deste projeto, você concorda em seguir o [Código de Conduta](CODE_OF_CONDUCT.md).

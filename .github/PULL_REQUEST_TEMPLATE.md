@@ -1,22 +1,9 @@
-## What & why
+## O que foi alterado e por quê
 
-<!-- What does this change do, and why is it worth having? -->
-
-## Linked issue
-
-<!-- Every PR needs an accepted issue behind it. "Closes #1234" -->
-
-Closes #
+<!-- Descreva resumidamente o que este PR faz e o motivo da mudança -->
 
 ## Checklist
 
-- [ ] This PR addresses an accepted issue (linked above)
-- [ ] I wrote or personally reviewed every line of this change
-- [ ] I tested it on Android and/or Desktop (say which, and how)
-
-<!--
-AI-assisted work is welcome — a human who understands the change must stand behind
-it. Unattended agent submissions are closed automatically; see CONTRIBUTING.md.
-The second checkbox is machine-checked: leaving it unticked will get the PR
-flagged by the triage bot.
--->
+- [ ] Revisei pessoalmente todas as linhas alteradas
+- [ ] Testei a compilação/testes locais no Android
+- [ ] A mudança mantém a compatibilidade com as funcionalidades existentes do Muzix
