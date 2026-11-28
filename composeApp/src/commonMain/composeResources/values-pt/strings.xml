@@ -1358,4 +1358,6 @@
     <string name="device_audio_delete_failed_toast">Não foi possível apagar o arquivo</string>
     <string name="device_audio_no_hidden_tracks">Nenhuma música oculta</string>
     <string name="device_audio_play_next_added">Adicionada a seguir na fila</string>
+    <string name="add_to_your_playlists">Suas Playlists</string>
+    <string name="no_youtube_playlists_found">Nenhuma playlist encontrada no YouTube Music</string>
 </resources>

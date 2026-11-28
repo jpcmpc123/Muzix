@@ -305,6 +305,8 @@ import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_playlist
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.yes
+import simpmusic.composeapp.generated.resources.add_to_your_playlists
+import simpmusic.composeapp.generated.resources.no_youtube_playlists_found
 import simpmusic.composeapp.generated.resources.your_discord_token
 import simpmusic.composeapp.generated.resources.your_playlists
 import simpmusic.composeapp.generated.resources.your_sp_dc_param_of_spotify_cookie
@@ -1839,74 +1841,77 @@ fun NowPlayingBottomSheet(
                             onRemoveFromCache()
                         }
                     }
-                    CheckBoxActionButton(
-                        defaultChecked = uiState.songUIState.liked,
-                        isHeartIcon = true,
-                        onChangeListener = {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
-                        },
-                    )
-                    if (youTubeDislike != null) {
-                        ActionButton(
-                            icon = SimpIcons.ThumbDownOutline,
-                            text =
-                                when (youTubeDislike) {
-                                    YouTubeDislikeState.DISLIKE -> Res.string.dislike_on_youtube
-                                    YouTubeDislikeState.DISLIKING -> Res.string.disliking
-                                    YouTubeDislikeState.DISLIKED -> Res.string.disliked
-                                },
-                            enable = youTubeDislike == YouTubeDislikeState.DISLIKE,
-                        ) {
-                            onYouTubeDislike(uiState.songUIState.videoId)
+                    val isLocalDeviceTrack = com.maxrave.common.isLocalDeviceAudioId(uiState.songUIState.videoId)
+                    if (!isLocalDeviceTrack) {
+                        CheckBoxActionButton(
+                            defaultChecked = uiState.songUIState.liked,
+                            isHeartIcon = true,
+                            onChangeListener = {
+                                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
+                            },
+                        )
+                        if (youTubeDislike != null) {
+                            ActionButton(
+                                icon = SimpIcons.ThumbDownOutline,
+                                text =
+                                    when (youTubeDislike) {
+                                        YouTubeDislikeState.DISLIKE -> Res.string.dislike_on_youtube
+                                        YouTubeDislikeState.DISLIKING -> Res.string.disliking
+                                        YouTubeDislikeState.DISLIKED -> Res.string.disliked
+                                    },
+                                enable = youTubeDislike == YouTubeDislikeState.DISLIKE,
+                            ) {
+                                onYouTubeDislike(uiState.songUIState.videoId)
+                            }
                         }
-                    }
-                    // A live broadcast has no file to keep. The row stays visible, disabled, so the
-                    // reason can be read — the same way Add to queue says why it is blocked.
-                    val downloadBlockedAsLive =
-                        uiState.songUIState.isLive &&
-                            uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
-                    ActionButton(
-                        icon =
-                            when (uiState.songUIState.downloadState) {
-                                DownloadState.STATE_NOT_DOWNLOADED -> SimpIcons.DownloadForOfflineOutlined
-                                DownloadState.STATE_DOWNLOADING -> SimpIcons.Downloading
-                                DownloadState.STATE_DOWNLOADED -> SimpIcons.DownloadForOffline
-                                DownloadState.STATE_PREPARING -> SimpIcons.Downloading
-                                else -> SimpIcons.DownloadForOfflineOutlined
-                            },
-                        // The old baseline_downloaded.xml carried #FF00A0CB baked in; the shared
-                        // symbol is neutral, so the "done" state has to say the colour out loud.
-                        iconColor =
-                            if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
-                                Color(0xFF00A0CB)
-                            } else {
-                                Color.Unspecified
-                            },
-                        // The row names what a tap does rather than the state: the icon already
-                        // shows the state, and a label that only repeated it hid the one place a
-                        // single download could be removed (#2176).
-                        text =
-                            if (downloadBlockedAsLive) {
-                                Res.string.download_disabled_live
-                            } else {
+                        // A live broadcast has no file to keep. The row stays visible, disabled, so the
+                        // reason can be read — the same way Add to queue says why it is blocked.
+                        val downloadBlockedAsLive =
+                            uiState.songUIState.isLive &&
+                                uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
+                        ActionButton(
+                            icon =
                                 when (uiState.songUIState.downloadState) {
-                                    DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
-                                    DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
-                                    DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
-                                    DownloadState.STATE_PREPARING -> Res.string.cancel_download
-                                    else -> Res.string.download
-                                }
-                            },
-                        enable = !downloadBlockedAsLive,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
-                    }
-                    ActionButton(
-                        icon = SimpIcons.PlaylistAdd,
-                        text = Res.string.add_to_a_playlist,
-                    ) {
-                        viewModel.resetPlaylists()
-                        addToAPlaylist = true
+                                    DownloadState.STATE_NOT_DOWNLOADED -> SimpIcons.DownloadForOfflineOutlined
+                                    DownloadState.STATE_DOWNLOADING -> SimpIcons.Downloading
+                                    DownloadState.STATE_DOWNLOADED -> SimpIcons.DownloadForOffline
+                                    DownloadState.STATE_PREPARING -> SimpIcons.Downloading
+                                    else -> SimpIcons.DownloadForOfflineOutlined
+                                },
+                            // The old baseline_downloaded.xml carried #FF00A0CB baked in; the shared
+                            // symbol is neutral, so the "done" state has to say the colour out loud.
+                            iconColor =
+                                if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
+                                    Color(0xFF00A0CB)
+                                } else {
+                                    Color.Unspecified
+                                },
+                            // The row names what a tap does rather than the state: the icon already
+                            // shows the state, and a label that only repeated it hid the one place a
+                            // single download could be removed (#2176).
+                            text =
+                                if (downloadBlockedAsLive) {
+                                    Res.string.download_disabled_live
+                                } else {
+                                    when (uiState.songUIState.downloadState) {
+                                        DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
+                                        DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
+                                        DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
+                                        DownloadState.STATE_PREPARING -> Res.string.cancel_download
+                                        else -> Res.string.download
+                                    }
+                                },
+                            enable = !downloadBlockedAsLive,
+                        ) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
+                        }
+                        ActionButton(
+                            icon = SimpIcons.PlaylistAdd,
+                            text = Res.string.add_to_a_playlist,
+                        ) {
+                            viewModel.resetPlaylists()
+                            addToAPlaylist = true
+                        }
                     }
                     // A queue row is already in the queue: its own rows above move it instead.
                     if (queuePosition == null) {
@@ -1925,11 +1930,13 @@ fun NowPlayingBottomSheet(
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
                         }
                     }
-                    ActionButton(
-                        icon = SimpIcons.PeopleAlt,
-                        text = Res.string.artists,
-                    ) {
-                        artist = true
+                    if (!isLocalDeviceTrack) {
+                        ActionButton(
+                            icon = SimpIcons.PeopleAlt,
+                            text = Res.string.artists,
+                        ) {
+                            artist = true
+                        }
                     }
                     val modalPlatformContext = coil3.compose.LocalPlatformContext.current
                     ActionButton(
@@ -1953,9 +1960,9 @@ fun NowPlayingBottomSheet(
                             uiState.songUIState.album
                                 ?.name
                                 ?.takeIf { it.isNotBlank() },
-                        enable = uiState.songUIState.album != null,
+                        enable = !isLocalDeviceTrack && !uiState.songUIState.album?.id.isNullOrBlank(),
                     ) {
-                        uiState.songUIState.album?.id?.let { id ->
+                        uiState.songUIState.album?.id?.takeIf { it.isNotBlank() }?.let { id ->
                             com.maxrave.simpmusic.utils.primeCollectionArtworkNavigation(
                                 platformContext = modalPlatformContext,
                                 collectionId = id,
@@ -1965,20 +1972,22 @@ fun NowPlayingBottomSheet(
                             navController.navigate(AlbumDestination(browseId = id))
                         }
                     }
-                    val radioSuffix = stringResource(Res.string.radio)
-                    ActionButton(
-                        icon = SimpIcons.Sensors,
-                        text = Res.string.start_radio,
-                    ) {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.StartRadio(
-                                videoId = uiState.songUIState.videoId,
-                                name = "\"${uiState.songUIState.title}\" $radioSuffix",
-                            ),
-                        )
-                        hideModalBottomSheet()
+                    if (!isLocalDeviceTrack) {
+                        val radioSuffix = stringResource(Res.string.radio)
+                        ActionButton(
+                            icon = SimpIcons.Sensors,
+                            text = Res.string.start_radio,
+                        ) {
+                            viewModel.onUIEvent(
+                                NowPlayingBottomSheetUIEvent.StartRadio(
+                                    videoId = uiState.songUIState.videoId,
+                                    name = "\"${uiState.songUIState.title}\" $radioSuffix",
+                                ),
+                            )
+                            hideModalBottomSheet()
+                        }
                     }
-                    Crossfade(targetState = changeMainLyricsProviderEnable) {
+                    Crossfade(targetState = changeMainLyricsProviderEnable && !isLocalDeviceTrack) {
                         if (it) {
                             ActionButton(
                                 icon = SimpIcons.Lyrics,
@@ -1988,7 +1997,7 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
-                    if (onAddLyrics != null) {
+                    if (onAddLyrics != null && !isLocalDeviceTrack) {
                         ActionButton(
                             icon = SimpIcons.Edit,
                             text = Res.string.add_lyrics,
@@ -2056,11 +2065,13 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
-                    ActionButton(
-                        icon = SimpIcons.Share,
-                        text = Res.string.share,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                    if (!isLocalDeviceTrack) {
+                        ActionButton(
+                            icon = SimpIcons.Share,
+                            text = Res.string.share,
+                        ) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
@@ -2801,135 +2812,79 @@ fun AddToPlaylistModalBottomSheet(
                     )
 
                     val chipRowState = rememberScrollState()
-                    var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
-                    if (listYouTubePlaylist.isNotEmpty()) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .horizontalScroll(chipRowState)
-                                    .padding(horizontal = 12.dp)
-                                    .padding(vertical = 8.dp)
-                                    .background(Color.Transparent),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Chip(
-                                isAnimated = false,
-                                isSelected = !isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_playlists),
-                                onClick = { isYouTubePlaylistClicked = false },
-                            )
-                            Chip(
-                                isAnimated = false,
-                                isSelected = isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_youtube_playlists),
-                                onClick = { isYouTubePlaylistClicked = true },
-                            )
-                        }
+                    Row(
+                        modifier =
+                            Modifier
+                                .horizontalScroll(chipRowState)
+                                .padding(horizontal = 12.dp)
+                                .padding(vertical = 8.dp)
+                                .background(Color.Transparent),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Chip(
+                            isAnimated = false,
+                            isSelected = true,
+                            text = stringResource(Res.string.add_to_your_playlists),
+                            onClick = {},
+                        )
                     }
 
                     val keyword = query.trim()
-                    val shownLocalPlaylist =
-                        remember(listLocalPlaylist, keyword) { listLocalPlaylist.filter { it.title.contains(keyword, ignoreCase = true) } }
+                    val deduplicatedYouTubePlaylists =
+                        remember(listYouTubePlaylist) {
+                            listYouTubePlaylist
+                                .filter { it.browseId != "VLLM" && it.browseId != "LM" }
+                                .distinctBy { it.browseId }
+                        }
                     val shownYouTubePlaylist =
-                        remember(listYouTubePlaylist, keyword) { listYouTubePlaylist.filter { it.title.contains(keyword, ignoreCase = true) } }
+                        remember(deduplicatedYouTubePlaylists, keyword) {
+                            deduplicatedYouTubePlaylists.filter { it.title.contains(keyword, ignoreCase = true) }
+                        }
                     // While searching, the list takes the rest of the sheet. Otherwise the sheet resizes with every
                     // keystroke and drags the field along with it.
                     val listModifier = if (isSearchFocused || query.isNotEmpty()) Modifier.weight(1f) else Modifier
-                    if ((shownLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked) ||
-                        (shownYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked)
-                    ) {
-                        val tabHasPlaylists =
-                            if (isYouTubePlaylistClicked) listYouTubePlaylist.isNotEmpty() else listLocalPlaylist.isNotEmpty()
+                    if (shownYouTubePlaylist.isEmpty()) {
+                        val tabHasPlaylists = deduplicatedYouTubePlaylists.isNotEmpty()
                         Text(
-                            text = stringResource(if (tabHasPlaylists) Res.string.no_results_found else Res.string.no_playlist_found),
+                            text =
+                                stringResource(
+                                    if (tabHasPlaylists) Res.string.no_results_found else Res.string.no_youtube_playlists_found,
+                                ),
                             style = typo().labelSmall,
                             modifier = listModifier.padding(20.dp),
                             color = rememberSurfaceDarkColors().disabled,
                         )
                     } else {
-                        Crossfade(isYouTubePlaylistClicked, modifier = listModifier) { clicked ->
-                            if (clicked) {
-                                LazyColumn {
-                                    items(shownYouTubePlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(onClick = {
-                                                        onYTPlaylistClick(playlist)
-                                                        hideModalBottomSheet()
-                                                    }),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Image(
-                                                    imageVector = SimpIcons.PlaylistAdd,
-                                                    contentDescription = "",
-                                                    colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color = rememberSurfaceDarkColors().content,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                LazyColumn {
-                                    items(shownLocalPlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(
-                                                        enabled = playlist.tracks?.contains(videoId) != true,
-                                                        onClick = {
-                                                            onClick(playlist)
-                                                            hideModalBottomSheet()
-                                                        },
-                                                    ),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Crossfade(targetState = playlist.tracks?.contains(videoId) == true) {
-                                                    if (it) {
-                                                        Image(
-                                                            imageVector = SimpIcons.Done,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    } else {
-                                                        Image(
-                                                            imageVector = SimpIcons.PlaylistAdd,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color =
-                                                        if (playlist.tracks?.contains(videoId) ==
-                                                            true
-                                                        ) {
-                                                            rememberSurfaceDarkColors().disabled
-                                                        } else {
-                                                            rememberSurfaceDarkColors().content
-                                                        },
-                                                )
-                                            }
-                                        }
+                        LazyColumn(modifier = listModifier) {
+                            items(
+                                items = shownYouTubePlaylist,
+                                key = { it.browseId },
+                            ) { playlist ->
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp)
+                                            .clickable(onClick = {
+                                                onYTPlaylistClick(playlist)
+                                                hideModalBottomSheet()
+                                            }),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
+                                    ) {
+                                        Image(
+                                            imageVector = SimpIcons.PlaylistAdd,
+                                            contentDescription = "",
+                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = playlist.title,
+                                            style = typo().labelSmall,
+                                            color = rememberSurfaceDarkColors().content,
+                                        )
                                     }
                                 }
                             }

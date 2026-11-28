@@ -130,6 +130,23 @@ class LibraryHistoryHelpersTest {
         assertEquals("New Title", merged.first().title)
     }
 
+    @Test
+    fun deduplicateYouTubePlaylistsWithoutLikedRemovesSpecialAndDuplicateBrowseIds() {
+        val liked = playlist("LM", "Liked Music")
+        val vllm = playlist("VLLM", "Liked Videos")
+        val first = playlist("PL_1", "Playlist One")
+        val duplicate = playlist("PL_1", "Playlist One Duplicate")
+        val second = playlist("PL_2", "Playlist Two")
+
+        val result =
+            deduplicateYouTubePlaylistsWithoutLiked(
+                listOf(liked, first, vllm, duplicate, second),
+            )
+
+        assertEquals(listOf("PL_1", "PL_2"), result.map { it.browseId })
+        assertEquals("Playlist One", result.first().title)
+    }
+
     private fun song(
         id: String,
         inLibrary: LocalDateTime,

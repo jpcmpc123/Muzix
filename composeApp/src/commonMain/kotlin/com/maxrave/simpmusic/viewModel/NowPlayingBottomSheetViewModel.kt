@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.common.isLocalDeviceAudioId
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
@@ -79,6 +80,27 @@ class NowPlayingBottomSheetViewModel(
     val uiState: StateFlow<NowPlayingBottomSheetUIState> get() = _uiState.asStateFlow()
 
     private var getSongAsFlow: Job? = null
+    private var localPlaylistsJob: Job? = null
+    private var youtubePlaylistsJob: Job? = null
+
+    private fun refreshYouTubePlaylistsIfNeeded(force: Boolean) {
+        if (!force && (youtubePlaylistsJob?.isActive == true || _uiState.value.listYouTubePlaylist.isNotEmpty())) {
+            return
+        }
+        youtubePlaylistsJob?.cancel()
+        youtubePlaylistsJob =
+            viewModelScope.launch {
+                playlistRepository.getLibraryPlaylist().collect { data ->
+                    val uniqueYouTubePlaylists =
+                        (data ?: emptyList())
+                            .filter { it.browseId != "VLLM" && it.browseId != "LM" }
+                            .distinctBy { it.browseId }
+                    _uiState.update { state ->
+                        state.copy(listYouTubePlaylist = uniqueYouTubePlaylists)
+                    }
+                }
+            }
+    }
 
     init {
         viewModelScope.launch {
@@ -86,25 +108,6 @@ class NowPlayingBottomSheetViewModel(
                 launch {
                     mediaPlayerHandler.sleepTimerState.collectLatest { sl ->
                         _uiState.update { it.copy(sleepTimer = sl) }
-                    }
-                }
-            val listLocalPlaylistJob =
-                launch {
-                    localPlaylistRepository.getAllLocalPlaylists().collectLatest { list ->
-                        _uiState.update { it.copy(listLocalPlaylist = list) }
-                    }
-                }
-            val listYouTubePlaylistJob =
-                launch {
-                    playlistRepository.getLibraryPlaylist().collect { data ->
-                        _uiState.update { state ->
-                            state.copy(
-                                listYouTubePlaylist =
-                                    data?.filter {
-                                        it.browseId != "VLLM"
-                                    } ?: emptyList(),
-                            )
-                        }
                     }
                 }
             val mainLyricsProviderJob =
@@ -145,35 +148,52 @@ class NowPlayingBottomSheetViewModel(
                         }
                     }
                 }
+            resetPlaylists()
             sleepTimerJob.join()
-            listLocalPlaylistJob.join()
-            listYouTubePlaylistJob.join()
             mainLyricsProviderJob.join()
         }
     }
 
-    fun resetPlaylists() {
-        viewModelScope.launch {
-            localPlaylistRepository.getAllLocalPlaylists().collectLatest { list ->
-                _uiState.update { it.copy(listLocalPlaylist = list) }
-            }
-        }
-        viewModelScope.launch {
-            playlistRepository.getLibraryPlaylist().collect { data ->
-                _uiState.update { state ->
-                    state.copy(
-                        listYouTubePlaylist =
-                            data?.filter {
-                                it.browseId != "VLLM"
-                            } ?: emptyList(),
-                    )
+    fun resetPlaylists(forceYouTubeRefresh: Boolean = false) {
+        if (localPlaylistsJob?.isActive != true) {
+            localPlaylistsJob =
+                viewModelScope.launch {
+                    localPlaylistRepository.getAllLocalPlaylists().collectLatest { list ->
+                        _uiState.update { it.copy(listLocalPlaylist = list) }
+                    }
                 }
-            }
         }
+        refreshYouTubePlaylistsIfNeeded(force = forceYouTubeRefresh)
     }
 
     fun setSongEntity(songEntity: SongEntity?) {
         val songOrNowPlaying = songEntity ?: (mediaPlayerHandler.nowPlayingState.value.songEntity ?: return)
+        if (isLocalDeviceAudioId(songOrNowPlaying.videoId)) {
+            getSongAsFlow?.cancel()
+            _uiState.update { state ->
+                state.copy(
+                    songUIState =
+                        NowPlayingBottomSheetUIState.SongUIState(
+                            videoId = songOrNowPlaying.videoId,
+                            title = songOrNowPlaying.title,
+                            listArtists =
+                                songOrNowPlaying.artistName?.map { name ->
+                                    Artist(name = name, id = "")
+                                } ?: emptyList(),
+                            thumbnails = songOrNowPlaying.thumbnails,
+                            liked = false,
+                            isAddedToYouTubeLiked = false,
+                            downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                            album =
+                                songOrNowPlaying.albumName?.takeIf { it.isNotBlank() }?.let { name ->
+                                    Album(name = name, id = "")
+                                },
+                            isLive = false,
+                        ),
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             songOrNowPlaying.videoId.let {
                 _uiState.update { state ->
@@ -238,9 +258,11 @@ class NowPlayingBottomSheetViewModel(
     fun onUIEvent(ev: NowPlayingBottomSheetUIEvent) {
         val songUIState = uiState.value.songUIState
         if (songUIState.videoId.isEmpty()) return
+        val isLocalDeviceTrack = isLocalDeviceAudioId(songUIState.videoId)
         viewModelScope.launch {
             when (ev) {
                 is NowPlayingBottomSheetUIEvent.DeleteFromPlaylist -> {
+                    if (isLocalDeviceTrack) return@launch
                     localPlaylistRepository
                         .removeTrackFromLocalPlaylist(
                             id = ev.playlistId,
@@ -263,6 +285,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist -> {
+                    if (isLocalDeviceTrack) return@launch
                     localPlaylistRepository
                         .addYouTubePlaylistItem(
                             youtubePlaylistId = ev.browseId,
@@ -278,6 +301,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.ToggleLike -> {
+                    if (isLocalDeviceTrack) return@launch
                     songRepository.updateLikeStatus(
                         songUIState.videoId,
                         if (songUIState.liked) 0 else 1,
@@ -285,6 +309,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.Download -> {
+                    if (isLocalDeviceTrack) return@launch
                     when (songUIState.downloadState) {
                         DownloadState.STATE_NOT_DOWNLOADED -> {
                             songRepository.updateDownloadState(
@@ -320,6 +345,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToPlaylist -> {
+                    if (isLocalDeviceTrack) return@launch
                     val targetPlaylist = uiState.value.listLocalPlaylist.find { it.id == ev.playlistId } ?: return@launch
                     val newList = (targetPlaylist.tracks ?: emptyList<String>()).toMutableList()
                     if (newList.contains(songUIState.videoId)) {
@@ -345,14 +371,26 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.PlayNext -> {
-                    val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
-                    mediaPlayerHandler.playNext(songEntity.toTrack())
+                    val track =
+                        if (isLocalDeviceTrack) {
+                            mediaPlayerHandler.nowPlayingState.value.track
+                                ?.takeIf { it.videoId == songUIState.videoId }
+                        } else {
+                            songRepository.getSongById(songUIState.videoId).singleOrNull()?.toTrack()
+                        } ?: return@launch
+                    mediaPlayerHandler.playNext(track)
                     makeToast(getString(Res.string.play_next))
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToQueue -> {
-                    val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
-                    mediaPlayerHandler.loadMoreCatalog(arrayListOf(songEntity.toTrack()), isAddToQueue = true)
+                    val track =
+                        if (isLocalDeviceTrack) {
+                            mediaPlayerHandler.nowPlayingState.value.track
+                                ?.takeIf { it.videoId == songUIState.videoId }
+                        } else {
+                            songRepository.getSongById(songUIState.videoId).singleOrNull()?.toTrack()
+                        } ?: return@launch
+                    mediaPlayerHandler.loadMoreCatalog(arrayListOf(track), isAddToQueue = true)
                     makeToast(getString(Res.string.added_to_queue))
                 }
 
@@ -379,6 +417,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.Share -> {
+                    if (isLocalDeviceTrack) return@launch
                     val url = "https://music.youtube.com/watch?v=${songUIState.videoId}"
                     shareUrl(
                         title = getString(Res.string.share_url),
@@ -387,6 +426,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.StartRadio -> {
+                    if (isLocalDeviceTrack || isLocalDeviceAudioId(ev.videoId)) return@launch
                     songRepository
                         .getRadioFromEndpoint(
                             YouTubeWatchEndpoint(

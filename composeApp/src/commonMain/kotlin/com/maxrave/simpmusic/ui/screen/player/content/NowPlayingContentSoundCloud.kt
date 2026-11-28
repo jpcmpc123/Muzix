@@ -519,22 +519,14 @@ private fun NowPlayingSoundCloudLayout(
                         tint = if (state.screenData.lyricsData != null) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
                         onClick = onOpenLyrics,
                     )
-                    // The other styles' add-to-YouTube-Liked (signed in only, a tick once liked) and
-                    // add-to-playlist, with the same actions.
-                    if (state.isUserLoggedIn) {
+                    if (!state.isLocalDeviceTrack) {
                         CornerIconButton(
                             backdrop = backdrop,
-                            icon = if (state.likeStatus) SimpIcons.CheckCircle else SimpIcons.AddCircleOutline,
+                            icon = SimpIcons.AddCircleOutline,
                             tint = colors.onSurface,
-                            onClick = actions.onAddToYouTubeLiked,
+                            onClick = actions.onShowAddToPlaylist,
                         )
                     }
-                    CornerIconButton(
-                        backdrop = backdrop,
-                        icon = SimpIcons.PlaylistAdd,
-                        tint = colors.onSurface,
-                        onClick = actions.onShowAddToPlaylist,
-                    )
                     // A music video gets what the other styles put over theirs: fullscreen, and the
                     // lyrics as subtitles on the video (on by default, as there).
                     if (showVideo) {

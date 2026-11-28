@@ -797,10 +797,10 @@ internal fun ExpressiveTrackInfoRow(
                 )
             }
         }
-        if (state.isUserLoggedIn) {
+        if (state.isUserLoggedIn && !state.isLocalDeviceTrack) {
             Spacer(modifier = Modifier.size(12.dp))
             IconButton(
-                onClick = { actions.onAddToYouTubeLiked() },
+                onClick = { actions.onShowAddToPlaylist() },
                 shape = CircleShape,
                 colors =
                     IconButtonDefaults.iconButtonColors(
@@ -809,12 +809,10 @@ internal fun ExpressiveTrackInfoRow(
                     ),
                 modifier = Modifier.size(48.dp),
             ) {
-                Crossfade(targetState = state.likeStatus) { liked ->
-                    Icon(
-                        imageVector = if (liked) SimpIcons.CheckCircle else SimpIcons.AddCircleOutline,
-                        contentDescription = "",
-                    )
-                }
+                Icon(
+                    imageVector = SimpIcons.AddCircleOutline,
+                    contentDescription = "",
+                )
             }
         }
         Spacer(modifier = Modifier.size(8.dp))

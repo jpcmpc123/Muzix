@@ -1906,46 +1906,25 @@ internal fun NowPlayingTrackInfoRow(
                 )
             }
         }
-        if (state.isUserLoggedIn) {
+        if (state.isUserLoggedIn && !state.isLocalDeviceTrack) {
             Spacer(modifier = Modifier.size(16.dp))
-            Crossfade(
-                targetState = state.likeStatus,
+            IconButton(
+                modifier =
+                    Modifier
+                        .size(24.dp)
+                        .aspectRatio(1f)
+                        .clip(
+                            CircleShape,
+                        ),
+                onClick = {
+                    actions.onShowAddToPlaylist()
+                },
             ) {
-                if (it) {
-                    IconButton(
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .aspectRatio(1f)
-                                .clip(
-                                    CircleShape,
-                                ),
-                        onClick = {
-                            actions.onAddToYouTubeLiked()
-                        },
-                    ) {
-                        Icon(imageVector = SimpIcons.CheckCircle, tint = Color.White, contentDescription = "")
-                    }
-                } else {
-                    IconButton(
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .aspectRatio(1f)
-                                .clip(
-                                    CircleShape,
-                                ),
-                        onClick = {
-                            actions.onAddToYouTubeLiked()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.AddCircleOutline,
-                            tint = Color.White,
-                            contentDescription = "",
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = SimpIcons.AddCircleOutline,
+                    tint = Color.White,
+                    contentDescription = "",
+                )
             }
         }
         Spacer(modifier = Modifier.size(12.dp))

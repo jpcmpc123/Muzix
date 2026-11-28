@@ -172,5 +172,8 @@ class DeviceAudioLibraryEngineTest {
         assertEquals("500 B", formatFileSize(500L))
         assertEquals("120 KB", formatFileSize(120L * 1024L))
         assertEquals("1.5 MB", formatFileSize((1.5 * 1024 * 1024).toLong()))
+
+        val mapped = sampleTrack(99L, "Local Album Song", albumId = 777L).toTrack()
+        assertEquals("", mapped.album?.id)
     }
 }

@@ -286,6 +286,9 @@ data class NowPlayingContentState(
     val lyricsTranslationStateFlow: StateFlow<LyricsTranslationUiState> = EmptyLyricsTranslationStateFlow,
 )
 
+internal val NowPlayingContentState.isLocalDeviceTrack: Boolean
+    get() = com.maxrave.common.isLocalDeviceAudioId(videoId)
+
 /**
  * Everything a Now Playing content layer can do. All callbacks land in the shell, which owns
  * the ViewModel, the navController and the sheet/dialog visibility flags.

@@ -1390,6 +1390,7 @@ class SharedViewModel(
 
     override fun onCleared() {
         Logger.w("Check onCleared", "onCleared")
+        super.onCleared()
     }
 
     fun getLocation() {

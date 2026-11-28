@@ -39,7 +39,7 @@ data class DeviceAudioTrack(
             album =
                 album.takeIf { it.isNotBlank() }?.let { albumName ->
                     Album(
-                        id = if (albumId > 0L) "local_album_$albumId" else "",
+                        id = "",
                         name = albumName,
                     )
                 },

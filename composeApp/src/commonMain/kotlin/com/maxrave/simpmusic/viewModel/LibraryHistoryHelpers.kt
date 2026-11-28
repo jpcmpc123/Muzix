@@ -104,9 +104,10 @@ data class HistorySection(
 )
 
 internal fun deduplicateYouTubePlaylistsWithoutLiked(playlists: List<PlaylistsResult>): List<PlaylistsResult> =
-    playlists.filterNot { item ->
-        item.browseId == "LM" || item.browseId == "VLLM"
-    }
+    playlists
+        .filterNot { item ->
+            item.browseId == "LM" || item.browseId == "VLLM"
+        }.distinctBy { it.browseId }
 
 internal fun RecentlyType.inLibraryDateOrNull(): LocalDate? =
     when (this) {
