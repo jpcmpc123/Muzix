@@ -64,6 +64,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -94,9 +95,9 @@ import com.maxrave.simpmusic.extension.elapsedLabel
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
-import com.maxrave.simpmusic.extension.isElementVisible
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
@@ -296,6 +297,19 @@ private fun NowPlayingM3ExpressiveLayout(
                 } else {
                     minimumPaddingDp
                 }
+        }
+    }
+
+    val toolbarThresholdPx =
+        with(localDensity) {
+            val dpTotal = topAppBarHeightDp + middleLayoutPaddingDp * 2 + middleLayoutHeightDp + (infoLayoutHeightDp / 2)
+            if (dpTotal > 0) dpTotal.dp.toPx() else Float.MAX_VALUE
+        }
+    LaunchedEffect(state.isExpanded, toolbarThresholdPx) {
+        snapshotFlow {
+            state.isExpanded && state.mainScrollState.value > toolbarThresholdPx
+        }.distinctUntilChanged().collect { showToolbar ->
+            actions.onToolbarVisibilityChange(showToolbar)
         }
     }
 
@@ -549,10 +563,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                     ExpressivePlaybackControls(
                                         state = state,
                                         actions = actions,
-                                        sliderModifier =
-                                            Modifier.isElementVisible {
-                                                actions.onToolbarVisibilityChange(!it && state.isExpanded && state.mainScrollState.value > 0)
-                                            },
+                                        sliderModifier = Modifier,
                                     )
                                 } else {
                                     Spacer(Modifier.height(16.dp))

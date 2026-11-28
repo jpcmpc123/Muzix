@@ -1360,4 +1360,7 @@
     <string name="device_audio_play_next_added">Adicionada a seguir na fila</string>
     <string name="add_to_your_playlists">Suas Playlists</string>
     <string name="no_youtube_playlists_found">Nenhuma playlist encontrada no YouTube Music</string>
+    <string name="equalizer_ten_bands_title">10 Bandas (0.5 dB)</string>
+    <string name="loading_lyrics">Carregando letra...</string>
+    <string name="reload_lyrics">Recarregar letra</string>
 </resources>

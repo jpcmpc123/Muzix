@@ -790,6 +790,7 @@ fun NowPlayingScreenContent(
             onLyricsOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },
             onToggleLyricsTranslation = { sharedViewModel.toggleLyricsTranslation() },
             onRetranslateLyrics = { sharedViewModel.retranslateLyrics() },
+            onRetryLyrics = { sharedViewModel.retryLyrics() },
             onEnterFullscreenVideo = {
                 onDismiss()
                 navController.navigate(FullscreenDestination)

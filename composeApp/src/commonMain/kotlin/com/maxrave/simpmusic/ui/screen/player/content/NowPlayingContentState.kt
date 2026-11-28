@@ -320,6 +320,8 @@ class NowPlayingContentActions(
     val onToggleLyricsTranslation: () -> Unit = {},
     /** Forces a fresh translation bypass of the local cache on long press. */
     val onRetranslateLyrics: () -> Unit = {},
+    /** Retries fetching lyrics when an embedded card failed on a slow network. */
+    val onRetryLyrics: () -> Unit = {},
     val onEnterFullscreenVideo: () -> Unit,
     val onDismiss: () -> Unit,
     val onToolbarVisibilityChange: (Boolean) -> Unit,

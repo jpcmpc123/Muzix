@@ -1382,4 +1382,7 @@
     <string name="device_audio_play_next_added">Added to play next</string>
     <string name="add_to_your_playlists">Your Playlists</string>
     <string name="no_youtube_playlists_found">No playlists found on YouTube Music</string>
+    <string name="equalizer_ten_bands_title">10 Bands (0.5 dB)</string>
+    <string name="loading_lyrics">Loading lyrics...</string>
+    <string name="reload_lyrics">Reload lyrics</string>
 </resources>

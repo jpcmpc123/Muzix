@@ -76,48 +76,32 @@ fun DescriptionView(
         }
     }
 
-    val timeRegex = TIMESTAMP_REGEX
-    // Parentheses count only as a pair: descriptions wrap links in them — "From Wikipedia
-    // (https://…/Ariana_Grande)" — and `\S+` swallowed the closing one into the URL, while
-    // "…/Queen_(band)" must keep its own.
-    val urlRegex = Regex("""https?://(?:[^\s()]|\([^\s()]*\))+""")
-    val annotatedString = AnnotatedString.Builder()
-    var currentIndex = 0
-    val style =
-        SpanStyle(
-            color = Color(0xFF00B0FF),
-            fontWeight = FontWeight.Normal,
-        )
-    val combinedRegex = Regex("${timeRegex.pattern}|${urlRegex.pattern}")
-    val matchedWords = combinedRegex.findAll(text)
-    matchedWords.forEachIndexed { index, matchResult ->
-        // Add text before the match
-        if (matchResult.range.first > currentIndex) {
-            annotatedString.append(text.substring(currentIndex, matchResult.range.first))
-        }
-
-        // Add the matched text with the given style
-        annotatedString.withStyle(style) {
-            if (timeRegex.matches(matchResult.value)) {
-                pushStringAnnotation("CLICKABLE_USER_TIME", matchResult.value)
-                append(matchResult.value)
-                pop()
-            } else if (urlRegex.matches(matchResult.value)) {
-                pushStringAnnotation("CLICKABLE_USER_URL", matchResult.value)
-                append(matchResult.value)
-                pop()
+    val builtAnnotatedString =
+        remember(text) {
+            val builder = AnnotatedString.Builder()
+            var lastEnd = 0
+            for (matchResult in DESCRIPTION_COMBINED_REGEX.findAll(text)) {
+                if (matchResult.range.first > lastEnd) {
+                    builder.append(text.substring(lastEnd, matchResult.range.first))
+                }
+                builder.withStyle(DESCRIPTION_LINK_STYLE) {
+                    if (TIMESTAMP_REGEX.matches(matchResult.value)) {
+                        pushStringAnnotation("CLICKABLE_USER_TIME", matchResult.value)
+                        append(matchResult.value)
+                        pop()
+                    } else if (DESCRIPTION_URL_REGEX.matches(matchResult.value)) {
+                        pushStringAnnotation("CLICKABLE_USER_URL", matchResult.value)
+                        append(matchResult.value)
+                        pop()
+                    }
+                }
+                lastEnd = matchResult.range.last + 1
             }
+            if (lastEnd < text.length) {
+                builder.append(text.substring(lastEnd))
+            }
+            builder.toAnnotatedString()
         }
-        if (index == matchedWords.count() - 1) {
-            annotatedString.append(text.substring(matchResult.range.last + 1, text.length))
-        }
-
-        // Update the current index to the end of the match
-        currentIndex = matchResult.range.last + 1
-    }
-    if (matchedWords.count() == 0) {
-        annotatedString.append(text)
-    }
 
     val textMeasurer = rememberTextMeasurer()
     val textStyle = typo().bodyMedium.let { if (color.isSpecified) it.copy(color = color) else it }
@@ -131,10 +115,10 @@ fun DescriptionView(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val maxWidthPx = constraints.maxWidth
             val (fullHeightPx, collapsedHeightPx) =
-                remember(text, maxWidthPx, textStyle, limitLine) {
+                remember(builtAnnotatedString, maxWidthPx, textStyle, limitLine) {
                     val layout =
                         textMeasurer.measure(
-                            annotatedString.toAnnotatedString(),
+                            builtAnnotatedString,
                             textStyle,
                             constraints = Constraints(maxWidth = maxWidthPx),
                         )
@@ -151,19 +135,18 @@ fun DescriptionView(
                 animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
             )
             Text(
-                text = annotatedString.toAnnotatedString(),
+                text = builtAnnotatedString,
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .height(with(LocalDensity.current) { heightPx.toDp() })
                         .clipToBounds()
-                        .pointerInput(Unit) {
+                        .pointerInput(builtAnnotatedString) {
                             detectTapGestures { offset ->
                                 layoutResult?.let { layoutResult ->
                                     val position = layoutResult.getOffsetForPosition(offset)
                                     Logger.w("DescriptionView", "Position: $position")
-                                    annotatedString
-                                        .toAnnotatedString()
+                                    builtAnnotatedString
                                         .getStringAnnotations(
                                             start = position,
                                             end = position,
@@ -210,3 +193,14 @@ fun DescriptionView(
  * and the SoundCloud style places a comment at it, so both read a moment by the same rule.
  */
 internal val TIMESTAMP_REGEX = Regex("""(\d+):(\d+)(?::(\d+))?""")
+
+// Parentheses count only as a pair: descriptions wrap links in them — "From Wikipedia
+// (https://…/Ariana_Grande)" — and `\S+` swallowed the closing one into the URL, while
+// "…/Queen_(band)" must keep its own.
+private val DESCRIPTION_URL_REGEX = Regex("""https?://(?:[^\s()]|\([^\s()]*\))+""")
+private val DESCRIPTION_COMBINED_REGEX = Regex("${TIMESTAMP_REGEX.pattern}|${DESCRIPTION_URL_REGEX.pattern}")
+private val DESCRIPTION_LINK_STYLE =
+    SpanStyle(
+        color = Color(0xFF00B0FF),
+        fontWeight = FontWeight.Normal,
+    )

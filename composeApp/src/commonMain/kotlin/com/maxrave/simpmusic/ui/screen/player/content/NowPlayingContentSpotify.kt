@@ -73,6 +73,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -126,7 +127,6 @@ import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.toReadableLyricsCardColor
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
-import com.maxrave.simpmusic.extension.isElementVisible
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
@@ -181,6 +181,7 @@ import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
+import simpmusic.composeapp.generated.resources.loading_lyrics
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.lyrics_offset
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
@@ -193,6 +194,7 @@ import simpmusic.composeapp.generated.resources.playing_on_device
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.radio_mix_upper
 import simpmusic.composeapp.generated.resources.rate_lyrics
+import simpmusic.composeapp.generated.resources.reload_lyrics
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.share_lyrics
 import simpmusic.composeapp.generated.resources.show
@@ -263,6 +265,22 @@ fun NowPlayingContentSpotify(
                     minimumPaddingDp
                 }
         }
+    }
+
+    val toolbarThresholdPx =
+        with(localDensity) {
+            val dpTotal = topAppBarHeightDp + middleLayoutPaddingDp * 2 + middleLayoutHeightDp + (infoLayoutHeightDp / 2)
+            if (dpTotal > 0) dpTotal.dp.toPx() else Float.MAX_VALUE
+        }
+    LaunchedEffect(state.isExpanded, toolbarThresholdPx) {
+        snapshotFlow {
+            state.isExpanded && state.mainScrollState.value > toolbarThresholdPx
+        }.distinctUntilChanged().collect { showToolbar ->
+            actions.onToolbarVisibilityChange(showToolbar)
+        }
+    }
+    val isBelowFoldActive by remember(state.mainScrollState, state.isExpanded) {
+        derivedStateOf { state.isExpanded && state.mainScrollState.value > 0 }
     }
 
     // Fullscreen overlay
@@ -1070,10 +1088,7 @@ fun NowPlayingContentSpotify(
                                         SpotifyPlaybackControls(
                                             state = state,
                                             actions = actions,
-                                            sliderModifier =
-                                                Modifier.isElementVisible {
-                                                    actions.onToolbarVisibilityChange(!it && state.isExpanded && state.mainScrollState.value > 0)
-                                                },
+                                            sliderModifier = Modifier,
                                         )
                                     } else {
                                         Spacer(Modifier.height(16.dp))
@@ -1337,135 +1352,200 @@ fun NowPlayingContentSpotify(
                         // sibling clickable.
                     }
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        // Lyrics Layout
+                        // Lyrics Layout (full preview, loading indicator, or reload on mobile timeout)
                         val lyricsCardColor = state.startColor.value.toReadableLyricsCardColor(maxLuminance = 0.15f)
+                        val lyricsData = state.screenData.lyricsData
+                        val showLyricsSlot =
+                            lyricsData != null ||
+                                ((state.screenData.isLyricsLoading || state.screenData.lyricsNotFound) && !state.isLocalDeviceTrack)
                         AnimatedVisibility(
-                            visible = state.screenData.lyricsData != null,
+                            visible = showLyricsSlot,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(150)),
                             modifier = Modifier.padding(top = 10.dp),
                         ) {
-                            ElevatedCard(
-                                onClick = {},
-                                shape = RoundedCornerShape(8.dp),
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = lyricsCardColor,
-                                    ),
-                            ) {
-                                Column(modifier = Modifier.padding(15.dp)) {
-                                    Spacer(modifier = Modifier.height(5.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (lyricsData != null) {
+                                ElevatedCard(
+                                    onClick = { actions.onShowFullscreenLyrics() },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors =
+                                        CardDefaults.elevatedCardColors().copy(
+                                            containerColor = lyricsCardColor,
+                                        ),
+                                ) {
+                                    Column(modifier = Modifier.padding(15.dp)) {
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = stringResource(Res.string.lyrics),
+                                                style = typo().labelMedium,
+                                                color = Color.White,
+                                            )
+                                            if (lyricsData.translatedLyrics?.second == LyricsProvider.AI) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                AIBadge()
+                                            }
+                                            Spacer(modifier = Modifier.weight(1f))
+                                            // Vote button — only when the lyrics or the translation came from
+                                            // SimpMusic Lyrics. The rule itself lives on the shared contract
+                                            // (canVote), so a style cannot ship without it the way the Apple
+                                            // Music tab did.
+                                            if (lyricsData.canVote()) {
+                                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            actions.onShowVoteDialog()
+                                                        },
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = SimpIcons.ThumbsUpDown,
+                                                            contentDescription = stringResource(Res.string.rate_lyrics),
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                            }
+                                            if (lyricsData.hasTiming()) {
+                                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                    IconButton(
+                                                        onClick = { showLyricsOffsetBar = !showLyricsOffsetBar },
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = SimpIcons.AvTimer,
+                                                            contentDescription = stringResource(Res.string.lyrics_offset),
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                            }
+                                            com.maxrave.simpmusic.ui.component.CompactLyricsTranslateButton(
+                                                translationStateFlow = state.lyricsTranslationStateFlow,
+                                                cardColor = lyricsCardColor,
+                                                onClick = actions.onToggleLyricsTranslation,
+                                                onLongClick = actions.onRetranslateLyrics,
+                                                trailingSpacing = 8.dp,
+                                            )
+                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                IconButton(
+                                                    onClick = { showShareLyricsSheet = true },
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SimpIcons.Share,
+                                                        contentDescription = stringResource(Res.string.share_lyrics),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                TextButton(
+                                                    onClick = {
+                                                        actions.onShowFullscreenLyrics()
+                                                    },
+                                                    contentPadding = PaddingValues(0.dp),
+                                                    modifier =
+                                                        Modifier
+                                                            .height(20.dp)
+                                                            .wrapContentWidth(),
+                                                ) {
+                                                    Text(text = stringResource(Res.string.show), color = Color.White)
+                                                }
+                                            }
+                                        }
+                                        AnimatedVisibility(
+                                            visible = showLyricsOffsetBar && lyricsData.hasTiming(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                                horizontalArrangement = Arrangement.End,
+                                            ) {
+                                                LyricsOffsetBar(
+                                                    offsetMs = state.lyricsOffsetMs.toInt(),
+                                                    onOffsetChange = actions.onLyricsOffsetChange,
+                                                )
+                                            }
+                                        }
+                                        // Lyrics Layout
+                                        Spacer(modifier = Modifier.height(18.dp))
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(300.dp),
+                                        ) {
+                                            LyricsView(
+                                                lyricsData = lyricsData,
+                                                timeLine = state.timelineFlow,
+                                                isPlaying = state.controllerState.isPlaying,
+                                                onLineClick = { actions.onShowFullscreenLyrics() },
+                                                backgroundColor = lyricsCardColor,
+                                                translationStateFlow = state.lyricsTranslationStateFlow,
+                                                userScrollEnabled = false,
+                                                isActiveOnScreen = isBelowFoldActive,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (state.screenData.isLyricsLoading) {
+                                ElevatedCard(
+                                    onClick = {},
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors =
+                                        CardDefaults.elevatedCardColors().copy(
+                                            containerColor = lyricsCardColor,
+                                        ),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 15.dp, vertical = 18.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            strokeWidth = 2.dp,
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.loading_lyrics),
+                                            style = typo().bodyMedium,
+                                            color = Color.White.copy(alpha = 0.85f),
+                                        )
+                                    }
+                                }
+                            } else if (state.screenData.lyricsNotFound) {
+                                ElevatedCard(
+                                    onClick = {},
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors =
+                                        CardDefaults.elevatedCardColors().copy(
+                                            containerColor = lyricsCardColor,
+                                        ),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 15.dp, vertical = 12.dp),
+                                    ) {
                                         Text(
                                             text = stringResource(Res.string.lyrics),
                                             style = typo().labelMedium,
                                             color = Color.White,
                                         )
-                                        if (state.screenData.lyricsData?.translatedLyrics?.second == LyricsProvider.AI) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            AIBadge()
-                                        }
                                         Spacer(modifier = Modifier.weight(1f))
-                                        // Vote button — only when the lyrics or the translation came from
-                                        // SimpMusic Lyrics. The rule itself lives on the shared contract
-                                        // (canVote), so a style cannot ship without it the way the Apple
-                                        // Music tab did.
-                                        if (state.screenData.lyricsData.canVote()) {
-                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                IconButton(
-                                                    onClick = {
-                                                        actions.onShowVoteDialog()
-                                                    },
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.ThumbsUpDown,
-                                                        contentDescription = stringResource(Res.string.rate_lyrics),
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        if (state.screenData.lyricsData.hasTiming()) {
-                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                                IconButton(
-                                                    onClick = { showLyricsOffsetBar = !showLyricsOffsetBar },
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.AvTimer,
-                                                        contentDescription = stringResource(Res.string.lyrics_offset),
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        com.maxrave.simpmusic.ui.component.CompactLyricsTranslateButton(
-                                            translationStateFlow = state.lyricsTranslationStateFlow,
-                                            cardColor = lyricsCardColor,
-                                            onClick = actions.onToggleLyricsTranslation,
-                                            onLongClick = actions.onRetranslateLyrics,
-                                            trailingSpacing = 8.dp,
-                                        )
-                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            IconButton(
-                                                onClick = { showShareLyricsSheet = true },
-                                            ) {
-                                                Icon(
-                                                    imageVector = SimpIcons.Share,
-                                                    contentDescription = stringResource(Res.string.share_lyrics),
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            TextButton(
-                                                onClick = {
-                                                    actions.onShowFullscreenLyrics()
-                                                },
-                                                contentPadding = PaddingValues(0.dp),
-                                                modifier =
-                                                    Modifier
-                                                        .height(20.dp)
-                                                        .wrapContentWidth(),
-                                            ) {
-                                                Text(text = stringResource(Res.string.show), color = Color.White)
-                                            }
-                                        }
-                                    }
-                                    AnimatedVisibility(
-                                        visible = showLyricsOffsetBar && state.screenData.lyricsData.hasTiming(),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                            horizontalArrangement = Arrangement.End,
-                                        ) {
-                                            LyricsOffsetBar(
-                                                offsetMs = state.lyricsOffsetMs.toInt(),
-                                                onOffsetChange = actions.onLyricsOffsetChange,
-                                            )
-                                        }
-                                    }
-                                    // Lyrics Layout
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(300.dp),
-                                    ) {
-                                        state.screenData.lyricsData?.let {
-                                            LyricsView(
-                                                lyricsData = it,
-                                                timeLine = state.timelineFlow,
-                                                isPlaying = state.controllerState.isPlaying,
-                                                onLineClick = { f ->
-                                                    actions.onUIEvent(UIEvent.UpdateProgress(f))
-                                                },
-                                                backgroundColor = lyricsCardColor,
-                                                translationStateFlow = state.lyricsTranslationStateFlow,
+                                        TextButton(onClick = { actions.onRetryLyrics() }) {
+                                            Text(
+                                                text = stringResource(Res.string.reload_lyrics),
+                                                color = Color.White,
                                             )
                                         }
                                     }
@@ -1473,7 +1553,11 @@ fun NowPlayingContentSpotify(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        AnimatedVisibility(visible = state.screenData.songInfoData != null) {
+                        AnimatedVisibility(
+                            visible = state.screenData.songInfoData != null,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(150)),
+                        ) {
                             ElevatedCard(
                                 onClick = {
                                     actions.onNavigateToArtist()
@@ -1569,7 +1653,11 @@ fun NowPlayingContentSpotify(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        AnimatedVisibility(visible = state.screenData.songInfoData != null) {
+                        AnimatedVisibility(
+                            visible = state.screenData.songInfoData != null,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(150)),
+                        ) {
                             ElevatedCard(
                                 onClick = {},
                                 shape = RoundedCornerShape(8.dp),
@@ -1594,7 +1682,7 @@ fun NowPlayingContentSpotify(
                                         text =
                                             stringResource(
                                                 Res.string.view_count,
-                                                "%,d".format(state.screenData.songInfoData?.viewCount),
+                                                "%,d".format(state.screenData.songInfoData?.viewCount ?: 0),
                                             ),
                                         style = typo().labelMedium,
                                         color = Color.White,

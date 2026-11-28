@@ -118,6 +118,7 @@ import simpmusic.composeapp.generated.resources.equalizer_loudness
 import simpmusic.composeapp.generated.resources.equalizer_my_profiles
 import simpmusic.composeapp.generated.resources.equalizer_per_output_desc
 import simpmusic.composeapp.generated.resources.equalizer_per_output_switch
+import simpmusic.composeapp.generated.resources.equalizer_ten_bands_title
 import simpmusic.composeapp.generated.resources.equalizer_preamp
 import simpmusic.composeapp.generated.resources.equalizer_preamp_auto_balanced
 import simpmusic.composeapp.generated.resources.equalizer_preamp_auto_strict
@@ -801,7 +802,7 @@ fun EqualizerSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "10 Bandas (0.5 dB)",
+                    text = stringResource(Res.string.equalizer_ten_bands_title),
                     style = typo().labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

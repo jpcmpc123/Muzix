@@ -283,6 +283,11 @@ fun LyricsView(
     // Optional isolated translation visibility flow: when provided, toggling translation recomposes
     // only LyricsView and the translate button, and short-circuits translated rows when hidden.
     translationStateFlow: StateFlow<LyricsTranslationUiState>? = null,
+    // Embedded cards disable internal touch scrolling so the outer player scroll glides cleanly;
+    // fullscreen lyrics keep full manual scrolling enabled.
+    userScrollEnabled: Boolean = true,
+    // Gates playhead interpolation and auto-scroll animations while the embedded card is offscreen.
+    isActiveOnScreen: Boolean = true,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
 ) {
@@ -488,16 +493,17 @@ fun LyricsView(
         rememberSmoothPlayhead(
             rawMs = 0L,
             rawMsState = currentTimeMsState,
-            enabled = effectiveSyncType == "RICH_SYNCED" && isPlaying && currentLineIndex >= 0,
-            running = isPlaying,
+            enabled = isActiveOnScreen && effectiveSyncType == "RICH_SYNCED" && isPlaying && currentLineIndex >= 0,
+            running = isActiveOnScreen && isPlaying,
         )
 
     // The Apple Music handover: rows set off one behind another instead of as one block. Per sheet,
     // so a new song's first line counts as the next line rather than as a jump.
     val stagger = remember(displayLines) { LyricsStagger() }
 
-    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
-        if (!isDragging &&
+    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger, isActiveOnScreen) {
+        if (isActiveOnScreen &&
+            !isDragging &&
             currentLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
         ) {
@@ -542,6 +548,7 @@ fun LyricsView(
         val applePaddingXPx = with(localDensity) { AppleMusicLyricPaddingX.roundToPx() }
         LazyColumn(
             state = listState,
+            userScrollEnabled = userScrollEnabled,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = tailPadding),
         ) {

@@ -667,10 +667,9 @@ class SharedViewModel(
                     if (!isLocalDeviceTrack) {
                         state.songEntity?.let { song ->
                             val currentMediaId = state.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
-                            val knownDurationSec = (seededTotal / 1000L).toInt()
+                            val knownDurationSec = (seededTotal / 1000L).toInt().coerceAtLeast(0)
                             if (song.videoId == currentMediaId &&
-                                !LiveStreamRegistry.isLive(song.videoId) &&
-                                knownDurationSec > 0
+                                !LiveStreamRegistry.isLive(song.videoId)
                             ) {
                                 lyricsRequestedFor = song.videoId
                                 startLyricsResolution(
@@ -954,6 +953,7 @@ class SharedViewModel(
         Logger.w(tag, "Start getCanvas: $videoId $duration")
         canvasJob?.cancel()
         canvasJob = viewModelScope.launch {
+            delay(350L)
             // Both sources fill the same slot, so they are tried in order rather than raced:
             // animated artwork first, and a Spotify canvas only if that found nothing AND the user
             // has that switch on too. Neither switch touches the other — a track with no animated
@@ -1504,39 +1504,50 @@ class SharedViewModel(
         }
         songInfoJob =
             viewModelScope.launch {
-                if (mediaId != null) {
-                    songRepository.getSongInfo(mediaId).collect { song ->
-                        val creditNames = LyricsHeaderSanitizer.extractCreditNamesFromDescription(song?.description)
-                        _nowPlayingScreenData.update { current ->
-                            val currentLyricsData = current.lyricsData
-                            val updatedLyricsData =
-                                if (creditNames.isNotEmpty() && currentLyricsData != null) {
-                                    val sig = LyricsQuality.contentSignature(currentLyricsData.lyrics)
-                                    if (sig !in userProtectedSignatures) {
-                                        val cleaned =
-                                            LyricsHeaderSanitizer.sanitize(
-                                                lyrics = currentLyricsData.lyrics,
-                                                songTitle = current.nowPlayingTitle,
-                                                artistName = current.artistName,
-                                                extraCreditNames = creditNames,
-                                            )
-                                        if (cleaned != currentLyricsData.lyrics) {
-                                            LyricsUiPrep.warmUp(cleaned)
-                                            currentLyricsData.copy(lyrics = cleaned)
-                                        } else {
-                                            currentLyricsData
-                                        }
+                val cleanId = mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO) ?: return@launch
+
+                fun applySongInfo(song: SongInfoEntity?) {
+                    val creditNames = LyricsHeaderSanitizer.extractCreditNamesFromDescription(song?.description)
+                    _nowPlayingScreenData.update { current ->
+                        val currentLyricsData = current.lyricsData
+                        val updatedLyricsData =
+                            if (creditNames.isNotEmpty() && currentLyricsData != null) {
+                                val sig = LyricsQuality.contentSignature(currentLyricsData.lyrics)
+                                if (sig !in userProtectedSignatures) {
+                                    val cleaned =
+                                        LyricsHeaderSanitizer.sanitize(
+                                            lyrics = currentLyricsData.lyrics,
+                                            songTitle = current.nowPlayingTitle,
+                                            artistName = current.artistName,
+                                            extraCreditNames = creditNames,
+                                        )
+                                    if (cleaned != currentLyricsData.lyrics) {
+                                        LyricsUiPrep.warmUp(cleaned)
+                                        currentLyricsData.copy(lyrics = cleaned)
                                     } else {
                                         currentLyricsData
                                     }
                                 } else {
                                     currentLyricsData
                                 }
-                            current.copy(
-                                songInfoData = song,
-                                lyricsData = updatedLyricsData,
-                            )
-                        }
+                            } else {
+                                currentLyricsData
+                            }
+                        current.copy(
+                            songInfoData = song,
+                            lyricsData = updatedLyricsData,
+                        )
+                    }
+                }
+
+                val cached = songRepository.getSongInfoEntity(cleanId).firstOrNull()
+                if (cached != null) {
+                    applySongInfo(cached)
+                }
+                delay(350L)
+                songRepository.getSongInfo(cleanId).collect { song ->
+                    if (song != null) {
+                        applySongInfo(song)
                     }
                 }
             }
@@ -1998,7 +2009,7 @@ class SharedViewModel(
         if (isLocalDeviceAudioId(song.videoId)) {
             lyricsJob?.cancel()
             translationJob?.cancel()
-            _nowPlayingScreenData.update { it.copy(lyricsData = null, lyricsNotFound = false) }
+            _nowPlayingScreenData.update { it.copy(lyricsData = null, isLyricsLoading = false, lyricsNotFound = false) }
             return
         }
 
@@ -2007,7 +2018,12 @@ class SharedViewModel(
         translationJob = null
         // A fetch in flight is not "no lyrics": switching the provider re-fetches the same song, and
         // Add lyrics offered meanwhile could be saved over the lyrics the new provider finds.
-        _nowPlayingScreenData.update { it.copy(lyricsNotFound = false) }
+        _nowPlayingScreenData.update {
+            it.copy(
+                lyricsNotFound = false,
+                isLyricsLoading = it.lyricsData == null,
+            )
+        }
         resetLyricsVoteState()
 
         lyricsJob =
@@ -2069,6 +2085,7 @@ class SharedViewModel(
                                     currentUiLyrics != null &&
                                     LyricsQuality.contentSignature(currentUiLyrics) in userProtectedSignatures
                                 ) {
+                                    _nowPlayingScreenData.update { it.copy(isLyricsLoading = false) }
                                     return@collect
                                 }
 
@@ -2095,6 +2112,7 @@ class SharedViewModel(
                                     )
                                 if (appliedLyrics != null) {
                                     pendingLyricsRetryVideoId = null
+                                    _nowPlayingScreenData.update { it.copy(isLyricsLoading = false) }
                                     pendingYoutubeTranslatedLyrics =
                                         resolution.youtubeTranslatedLyrics?.let { resolution.videoId to it }
                                     val sameLanguage = isLyricsInTargetLanguage(appliedLyrics)
@@ -2135,6 +2153,7 @@ class SharedViewModel(
                                         _nowPlayingScreenData.update {
                                             it.copy(
                                                 lyricsData = null,
+                                                isLyricsLoading = false,
                                                 lyricsNotFound = true,
                                             )
                                         }
@@ -2154,7 +2173,7 @@ class SharedViewModel(
                                     if (_nowPlayingState.value?.songEntity?.videoId == event.videoId &&
                                         _nowPlayingScreenData.value.lyricsData == null
                                     ) {
-                                        _nowPlayingScreenData.update { it.copy(lyricsNotFound = true) }
+                                        _nowPlayingScreenData.update { it.copy(isLyricsLoading = false, lyricsNotFound = true) }
                                     }
                                 }
                             }
@@ -2169,8 +2188,30 @@ class SharedViewModel(
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } finally {
+                    if (_nowPlayingState.value?.songEntity?.videoId == song.videoId) {
+                        _nowPlayingScreenData.update { it.copy(isLyricsLoading = false) }
+                    }
                 }
             }
+    }
+
+    fun retryLyrics() {
+        val state = _nowPlayingState.value ?: return
+        val song = state.songEntity ?: return
+        if (isLocalDeviceAudioId(song.videoId) || LiveStreamRegistry.isLive(song.videoId)) return
+        val durationSec =
+            (timeline.value.total / 1000L).toInt().takeIf { it > 0 }
+                ?: song.durationSeconds
+        lyricsRequestedFor = song.videoId
+        pendingLyricsRetryVideoId = null
+        startLyricsResolution(
+            song = song,
+            artistHint = state.mediaItem.metadata.artist,
+            durationSec = durationSec,
+            preferCache = false,
+            forceRefresh = true,
+        )
     }
 
     /**
@@ -3177,6 +3218,7 @@ data class NowPlayingScreenData(
     val thumbnailURL: String?,
     val canvasData: CanvasData? = null,
     val lyricsData: LyricsData? = null,
+    val isLyricsLoading: Boolean = false,
     /** Every provider and the offline cache came back empty for this song; offers Add lyrics. */
     val lyricsNotFound: Boolean = false,
     val songInfoData: SongInfoEntity? = null,
