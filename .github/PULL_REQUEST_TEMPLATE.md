@@ -1,9 +1,9 @@
-## O que foi alterado e por quê
+## What & Why
 
-<!-- Descreva resumidamente o que este PR faz e o motivo da mudança -->
+<!-- Briefly describe what this change does and why it is needed -->
 
 ## Checklist
 
-- [ ] Revisei pessoalmente todas as linhas alteradas
-- [ ] Testei a compilação/testes locais no Android
-- [ ] A mudança mantém a compatibilidade com as funcionalidades existentes do Muzix
+- [ ] I personally reviewed every line of this change
+- [ ] I verified local unit tests and Android compilation
+- [ ] I tested the change on Android (if applicable)

@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Releases do Muzix
-    url: https://github.com/jpcmpc123/Muzix/releases
-    about: Baixe a versão mais recente do Muzix antes de reportar um problema
+  - name: Muzix Releases
+    url: https://github.com/jpcmpc123/Muzix/releases/latest
+    about: Check the latest Muzix release before reporting an issue

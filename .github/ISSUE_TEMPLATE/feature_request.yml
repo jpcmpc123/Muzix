@@ -1,26 +1,26 @@
-name: Sugestão de melhoria
-description: Sugira uma nova funcionalidade ou melhoria para o Muzix
+name: Feature request
+description: Suggest an improvement or new feature for Muzix
 labels: [ "enhancement" ]
 
 body:
   - type: textarea
     id: problem
     attributes:
-      label: O que você gostaria de melhorar?
-      placeholder: Descreva o problema ou a ideia de melhoria.
+      label: Problem or Idea
+      placeholder: Describe the problem or improvement you have in mind.
     validations:
       required: true
 
   - type: textarea
     id: solution
     attributes:
-      label: Como você imagina funcionando?
-      placeholder: Explique o comportamento desejado.
+      label: Proposed Solution
+      placeholder: Explain how you would like this feature to work.
     validations:
       required: true
 
   - type: textarea
     id: context
     attributes:
-      label: Detalhes adicionais (opcional)
-      placeholder: Prints, referências ou observações extras.
+      label: Additional Context (optional)
+      placeholder: Add any screenshots, references, or extra details.

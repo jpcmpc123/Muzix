@@ -1,44 +1,44 @@
-name: Erro de reprodução
-description: A música não inicia, trava ou exibe erro ao tocar no Muzix
+name: Playback error
+description: Music fails to start, stops, or errors out during playback in Muzix
 labels: [ "bug", "playback" ]
 
 body:
   - type: checkboxes
     id: latest_release
     attributes:
-      label: Versão mais recente
-      description: Verifique a página de [Releases do Muzix](https://github.com/jpcmpc123/Muzix/releases).
+      label: Latest Release
+      description: Check the [Muzix Releases page](https://github.com/jpcmpc123/Muzix/releases/latest).
       options:
-        - label: Confirmo que estou usando a versão mais recente do Muzix.
+        - label: I confirm I am on the latest release and the issue still occurs.
           required: true
 
   - type: input
     id: version
     attributes:
-      label: Versão do Muzix
-      placeholder: ex. 1.0.59
+      label: Muzix Version
+      placeholder: e.g. 1.0.59
     validations:
       required: true
 
   - type: checkboxes
     id: context
     attributes:
-      label: Contexto
+      label: Context
       options:
-        - label: Estou logado em uma conta do YouTube Music
-        - label: O problema acontece em músicas locais ("No dispositivo")
-        - label: O problema começou após troca/queda de rede (Wi-Fi / dados móveis)
+        - label: I am signed in to a YouTube Music account
+        - label: The issue happens with local files ("On Device" tab)
+        - label: The issue started after a network switch or drop (Wi-Fi / mobile data)
 
   - type: textarea
     id: bug_description
     attributes:
-      label: Descrição do erro
-      placeholder: O que acontece ao tentar tocar a música?
+      label: Describe the Playback Error
+      placeholder: What happens when you try to play the track?
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Log exportado do Muzix
-      placeholder: Cole ou anexe o arquivo de log gerado pelo aplicativo.
+      label: Exported Muzix Log
+      placeholder: Paste or attach the log file exported from Muzix.

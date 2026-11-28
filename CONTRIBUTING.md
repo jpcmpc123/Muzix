@@ -1,20 +1,20 @@
-# Contribuindo com o Muzix
+# Contributing to Muzix
 
-Obrigado pelo interesse em contribuir com o **Muzix**!
+Thank you for your interest in contributing to **Muzix**!
 
-## Como colaborar
+## How to Contribute
 
-1. **Faça um fork e crie uma branch a partir da `main`.** A branch `main` é a branch principal do projeto.
-2. **Siga o estilo do código existente.** Convenções oficiais do Kotlin, Jetpack Compose e separação em camadas do projeto (`composeApp`, `androidApp`, `core`).
-3. **Teste antes de abrir o Pull Request.** Verifique a compilação e os testes unitários locais (`./gradlew :composeApp:jvmTest :composeApp:compileAndroidMain`) e teste no Android sempre que possível.
-4. **Preencha o template de Pull Request.** Descreva de forma clara o que foi alterado, por que foi alterado e como foi testado.
+1. **Fork the repository and branch from `main`.** `main` is the primary branch of this repository.
+2. **Follow the existing codebase conventions.** Stick to standard Kotlin conventions, Jetpack Compose best practices, and the existing module structure (`composeApp`, `androidApp`, `core`).
+3. **Test your changes before opening a Pull Request.** Verify local builds and unit tests (`./gradlew :composeApp:jvmTest :composeApp:compileAndroidMain`) and test on an Android device when possible.
+4. **Fill in the Pull Request template.** Clearly explain what changed, why it was needed, and how it was tested.
 
-## Diretrizes para Pull Requests
+## Pull Request Guidelines
 
-- Mantenha cada PR focado em uma correção ou melhoria bem definida.
-- Revise pessoalmente todas as linhas enviadas antes de abrir o PR.
-- Preserve os avisos de licença GPLv3 e os créditos ao projeto original.
+- Keep each PR focused on a clear bug fix or feature improvement.
+- Personally review every line you submit before opening the PR.
+- Preserve GPLv3 license notices and attribution to upstream projects.
 
-## Código de Conduta
+## Code of Conduct
 
-Ao participar deste projeto, você concorda em seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
+By participating in this project, you agree to abide by the [Code of Conduct](CODE_OF_CONDUCT.md).

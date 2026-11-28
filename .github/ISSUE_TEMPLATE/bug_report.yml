@@ -1,29 +1,29 @@
-name: Reportar bug
-description: Relate um erro reproduzível no Muzix
+name: Bug report
+description: Report a reproducible bug in Muzix
 labels: [ "bug" ]
 
 body:
   - type: checkboxes
     id: latest_release
     attributes:
-      label: Versão mais recente
-      description: Verifique a página de [Releases do Muzix](https://github.com/jpcmpc123/Muzix/releases) para confirmar se o problema já não foi corrigido.
+      label: Latest Release
+      description: Check the [Muzix Releases page](https://github.com/jpcmpc123/Muzix/releases/latest) to make sure this hasn't already been fixed.
       options:
-        - label: Confirmo que estou usando a versão mais recente do Muzix.
+        - label: I confirm I am on the latest release and the issue still occurs.
           required: true
 
   - type: textarea
     id: bug_description
     attributes:
-      label: Descrição do problema
-      placeholder: Descreva brevemente o erro encontrado.
+      label: Describe the Bug
+      placeholder: Briefly describe the issue you encountered.
     validations:
       required: true
 
   - type: textarea
     id: reproduce
     attributes:
-      label: Passos para reproduzir
+      label: Steps to Reproduce
       placeholder: |
         1. …
         2. …
@@ -34,21 +34,21 @@ body:
   - type: input
     id: version
     attributes:
-      label: Versão do Muzix
-      placeholder: ex. 1.0.59
+      label: Muzix Version
+      placeholder: e.g. 1.0.59
     validations:
       required: true
 
   - type: input
     id: android_version
     attributes:
-      label: Versão do Android e modelo do aparelho
-      placeholder: ex. Android 15 — Galaxy S24
+      label: Android Version & Device Model
+      placeholder: e.g. Android 15 — Galaxy S24
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs / Capturas de tela (opcional)
-      placeholder: Anexe o log exportado do Muzix ou prints se ajudarem no diagnóstico.
+      label: Logs / Screenshots (optional)
+      placeholder: Attach exported Muzix logs or screenshots if available.
