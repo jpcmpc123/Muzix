@@ -591,18 +591,14 @@ internal fun ExpressiveBelowTheFold(
         derivedStateOf { state.isExpanded && state.mainScrollState.value > 0 }
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
-        // Lyrics card (full preview, loading state, or retry on mobile timeout)
-        val lyricsData = state.screenData.lyricsData
-        val showLyricsSlot =
-            lyricsData != null ||
-                ((state.screenData.isLyricsLoading || state.screenData.lyricsNotFound) && !state.isLocalDeviceTrack)
+        // Lyrics card (only shown once lyrics are available)
         AnimatedVisibility(
-            visible = showLyricsSlot,
+            visible = state.screenData.lyricsData != null,
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(150)),
             modifier = Modifier.padding(top = 10.dp),
         ) {
-            if (lyricsData != null) {
+            state.screenData.lyricsData?.let { lyricsData ->
                 Surface(
                     onClick = { actions.onShowFullscreenLyrics() },
                     shape = ExpressiveCardShape,
@@ -714,57 +710,6 @@ internal fun ExpressiveBelowTheFold(
                                 backgroundColor = colorScheme.surfaceContainer,
                                 userScrollEnabled = false,
                                 isActiveOnScreen = isBelowFoldActive,
-                            )
-                        }
-                    }
-                }
-            } else if (state.screenData.isLyricsLoading) {
-                Surface(
-                    shape = ExpressiveCardShape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 15.dp, vertical = 18.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White.copy(alpha = 0.85f),
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = stringResource(Res.string.loading_lyrics),
-                            style = typo().bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                    }
-                }
-            } else if (state.screenData.lyricsNotFound) {
-                Surface(
-                    shape = ExpressiveCardShape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 15.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.lyrics),
-                            style = typo().labelMedium,
-                            color = Color.White,
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        TextButton(onClick = { actions.onRetryLyrics() }) {
-                            Text(
-                                text = stringResource(Res.string.reload_lyrics),
-                                color = Color.White,
                             )
                         }
                     }
