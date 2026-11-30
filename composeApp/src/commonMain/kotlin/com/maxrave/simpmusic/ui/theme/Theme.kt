@@ -315,7 +315,39 @@ fun isDarkTheme(themeMode: String): Boolean =
  * Pure (non-composable) resolver for unit tests and non-UI guards: Pure Black only activates when
  * the effective theme is dark and the user preference is enabled.
  */
-internal fun isPureBlackTheme(
+fun isPureBlackTheme(
     isDark: Boolean,
     pureBlackEnabled: Boolean,
 ): Boolean = isDark && pureBlackEnabled
+
+fun windowBackgroundArgbForScheme(
+    isDark: Boolean,
+    isPureBlack: Boolean,
+): Int =
+    when {
+        isPureBlack -> 0xFF000000.toInt()
+        isDark -> 0xFF131313.toInt()
+        else -> 0xFFFAFAFA.toInt()
+    }
+
+fun resolveIsDarkForThemeMode(
+    themeMode: String,
+    systemDark: Boolean,
+): Boolean =
+    when (themeMode) {
+        DataStoreManager.THEME_MODE_LIGHT -> false
+        DataStoreManager.THEME_MODE_SYSTEM -> systemDark
+        else -> true
+    }
+
+fun resolveWindowBackgroundArgb(
+    themeMode: String,
+    pureBlack: Boolean,
+    systemDark: Boolean,
+): Int {
+    val isDark = resolveIsDarkForThemeMode(themeMode = themeMode, systemDark = systemDark)
+    return windowBackgroundArgbForScheme(
+        isDark = isDark,
+        isPureBlack = isPureBlackTheme(isDark = isDark, pureBlackEnabled = pureBlack),
+    )
+}

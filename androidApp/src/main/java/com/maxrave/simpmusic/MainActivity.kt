@@ -43,6 +43,7 @@ import com.maxrave.logger.Logger
 import com.maxrave.media3.di.setServiceActivitySession
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
+import com.maxrave.simpmusic.theme.ThemeSnapshot
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -128,7 +129,25 @@ class MainActivity : AppCompatActivity() {
 
     @ExperimentalFoundationApi
     override fun onCreate(savedInstanceState: Bundle?) {
+        val initialThemeSnapshot = ThemeSnapshot.read(this)
+        val initialSystemDark = ThemeSnapshot.resolveNightModeDark(this)
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(
+                com.maxrave.simpmusic.ui.theme.resolveWindowBackgroundArgb(
+                    themeMode = initialThemeSnapshot.themeMode,
+                    pureBlack = initialThemeSnapshot.pureBlack,
+                    systemDark = initialSystemDark,
+                ),
+            ),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                splashScreen.setSplashScreenTheme(
+                    ThemeSnapshot.resolveSplashThemeRes(initialThemeSnapshot, initialSystemDark),
+                )
+            }
+        }
         loadKoinModules(
             module {
                 single<AppCompatActivity> { this@MainActivity }
@@ -195,16 +214,43 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val initialBarStyle =
+            if (com.maxrave.simpmusic.ui.theme.resolveIsDarkForThemeMode(
+                    initialThemeSnapshot.themeMode,
+                    initialSystemDark,
+                )
+            ) {
+                SystemBarStyle.dark(scrim = Color.Transparent.toArgb())
+            } else {
+                SystemBarStyle.light(
+                    scrim = Color.Transparent.toArgb(),
+                    darkScrim = Color.Transparent.toArgb(),
+                )
+            }
         enableEdgeToEdge(
-            navigationBarStyle =
-                SystemBarStyle.dark(
-                    scrim = Color.Transparent.toArgb(),
-                ),
-            statusBarStyle =
-                SystemBarStyle.dark(
-                    scrim = Color.Transparent.toArgb(),
-                ),
+            navigationBarStyle = initialBarStyle,
+            statusBarStyle = initialBarStyle,
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.flow
+                    .combine(
+                        viewModel.getThemeMode(),
+                        viewModel.getPureBlackTheme(),
+                    ) { mode, pureBlack ->
+                        ThemeSnapshot.Snapshot(themeMode = mode, pureBlack = pureBlack)
+                    }.collect { snap ->
+                        runCatching {
+                            splashScreen.setSplashScreenTheme(
+                                ThemeSnapshot.resolveSplashThemeRes(
+                                    snap,
+                                    ThemeSnapshot.resolveNightModeDark(this@MainActivity),
+                                ),
+                            )
+                        }
+                    }
+            }
+        }
         viewModel.checkIsRestoring()
         val request =
             PeriodicWorkRequestBuilder<NotifyWork>(
@@ -247,7 +293,11 @@ class MainActivity : AppCompatActivity() {
         // signature check is skipped so this release test APK, signed with a throwaway key, can run.
         // if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
         setContent {
-            App(viewModel)
+            App(
+                viewModel = viewModel,
+                initialThemeMode = initialThemeSnapshot.themeMode,
+                initialPureBlack = initialThemeSnapshot.pureBlack,
+            )
         }
     }
 

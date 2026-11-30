@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.expect.ui
 
-import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.compose.material3.ColorScheme
@@ -12,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.maxrave.simpmusic.extension.getActivityOrNull
+import com.maxrave.simpmusic.ui.theme.windowBackgroundArgbForScheme
 
 @Composable
 actual fun platformDynamicColorScheme(isDark: Boolean): ColorScheme? {
@@ -36,12 +36,7 @@ actual fun SystemBarAppearanceEffect(
             // Light theme → dark icons; dark theme → light icons.
             controller.isAppearanceLightStatusBars = !isDark
             controller.isAppearanceLightNavigationBars = !isDark
-            val bgArgb =
-                when {
-                    isPureBlack -> AndroidColor.BLACK
-                    isDark -> 0xFF131313.toInt()
-                    else -> 0xFFFAFAFA.toInt()
-                }
+            val bgArgb = windowBackgroundArgbForScheme(isDark = isDark, isPureBlack = isPureBlack)
             window.setBackgroundDrawable(ColorDrawable(bgArgb))
         }
     }

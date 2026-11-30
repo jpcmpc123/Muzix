@@ -2,10 +2,13 @@ package com.maxrave.simpmusic.ui.theme
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.ui.component.computeLyricSeekPercent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PureBlackThemeTest {
@@ -57,5 +60,59 @@ class PureBlackThemeTest {
         assertFalse(isPureBlackTheme(isDark = false, pureBlackEnabled = false))
         assertFalse(isPureBlackTheme(isDark = false, pureBlackEnabled = true))
         assertTrue(isPureBlackTheme(isDark = true, pureBlackEnabled = true))
+    }
+
+    @Test
+    fun `resolveWindowBackgroundArgb returns pure black, dark, or light cold-start colors`() {
+        assertEquals(
+            0xFF000000.toInt(),
+            resolveWindowBackgroundArgb(
+                themeMode = DataStoreManager.THEME_MODE_DARK,
+                pureBlack = true,
+                systemDark = false,
+            ),
+        )
+        assertEquals(
+            0xFF131313.toInt(),
+            resolveWindowBackgroundArgb(
+                themeMode = DataStoreManager.THEME_MODE_DARK,
+                pureBlack = false,
+                systemDark = false,
+            ),
+        )
+        assertEquals(
+            0xFFFAFAFA.toInt(),
+            resolveWindowBackgroundArgb(
+                themeMode = DataStoreManager.THEME_MODE_LIGHT,
+                pureBlack = true,
+                systemDark = true,
+            ),
+        )
+        assertEquals(
+            0xFF000000.toInt(),
+            resolveWindowBackgroundArgb(
+                themeMode = DataStoreManager.THEME_MODE_SYSTEM,
+                pureBlack = true,
+                systemDark = true,
+            ),
+        )
+        assertEquals(
+            0xFFFAFAFA.toInt(),
+            resolveWindowBackgroundArgb(
+                themeMode = DataStoreManager.THEME_MODE_SYSTEM,
+                pureBlack = true,
+                systemDark = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `computeLyricSeekPercent computes clamped fraction or null when invalid`() {
+        assertEquals(50f, computeLyricSeekPercent("60000", 120_000L))
+        assertEquals(0f, computeLyricSeekPercent("-500", 120_000L))
+        assertEquals(100f, computeLyricSeekPercent("150000", 120_000L))
+        assertNull(computeLyricSeekPercent("60000", 0L))
+        assertNull(computeLyricSeekPercent(null, 120_000L))
+        assertNull(computeLyricSeekPercent("abc", 120_000L))
     }
 }

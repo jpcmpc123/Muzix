@@ -706,7 +706,7 @@ internal fun ExpressiveBelowTheFold(
                                 lyricsData = lyricsData,
                                 timeLine = state.timelineFlow,
                                 isPlaying = state.controllerState.isPlaying,
-                                onLineClick = { actions.onShowFullscreenLyrics() },
+                                onLineClick = { fraction -> actions.onUIEvent(UIEvent.UpdateProgress(fraction)) },
                                 backgroundColor = colorScheme.surfaceContainer,
                                 userScrollEnabled = false,
                                 isActiveOnScreen = isBelowFoldActive,

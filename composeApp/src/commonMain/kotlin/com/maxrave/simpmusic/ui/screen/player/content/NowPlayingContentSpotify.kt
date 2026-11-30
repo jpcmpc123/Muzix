@@ -1478,7 +1478,7 @@ fun NowPlayingContentSpotify(
                                                 lyricsData = lyricsData,
                                                 timeLine = state.timelineFlow,
                                                 isPlaying = state.controllerState.isPlaying,
-                                                onLineClick = { actions.onShowFullscreenLyrics() },
+                                                onLineClick = { fraction -> actions.onUIEvent(UIEvent.UpdateProgress(fraction)) },
                                                 backgroundColor = lyricsCardColor,
                                                 translationStateFlow = state.lyricsTranslationStateFlow,
                                                 userScrollEnabled = false,

@@ -175,6 +175,8 @@ import kotlin.time.ExperimentalTime
 fun App(
     viewModel: SharedViewModel = koinInject(),
     libraryViewModel: LibraryViewModel = koinInject(),
+    initialThemeMode: String = DataStoreManager.THEME_MODE_DARK,
+    initialPureBlack: Boolean = false,
     showDesktopNotificationPermissionDialog: Boolean = false,
     onDismissDesktopNotificationPermissionDialog: (doNotShowAgain: Boolean) -> Unit = {},
     onOpenDesktopNotificationSettings: (doNotShowAgain: Boolean) -> Unit = {},
@@ -223,10 +225,10 @@ fun App(
         }
     }
 
-    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
+    val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(initialThemeMode)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
-    val pureBlackTheme by viewModel.getPureBlackTheme().collectAsStateWithLifecycle(false)
+    val pureBlackTheme by viewModel.getPureBlackTheme().collectAsStateWithLifecycle(initialPureBlack)
     val isOfficialBuild by viewModel.isOfficialBuild.collectAsStateWithLifecycle()
     // MiniPlayer visibility: derived, never stored.
     //

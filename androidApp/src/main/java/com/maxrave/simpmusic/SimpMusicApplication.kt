@@ -29,12 +29,18 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
+import com.maxrave.simpmusic.theme.ThemeSnapshot
 import com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_FAST_MS
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.AppContext
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -118,6 +124,30 @@ class SimpMusicApplication :
         val librarySyncScheduler = LibrarySyncScheduler(this, get<LibrarySyncPhoneRepository>())
         applicationScope.launch {
             librarySyncScheduler.observeAndSchedule()
+        }
+
+        if (!ThemeSnapshot.hasSnapshot(this)) {
+            runCatching {
+                runBlocking(Dispatchers.IO) {
+                    val mode = dataStoreManager.themeMode.first()
+                    val pureBlack =
+                        dataStoreManager.getString(ThemeSnapshot.DATASTORE_PURE_BLACK_KEY).first() ==
+                            DataStoreManager.TRUE
+                    ThemeSnapshot.write(this@SimpMusicApplication, mode, pureBlack)
+                }
+            }
+        }
+        applicationScope.launch {
+            combine(
+                dataStoreManager.themeMode,
+                dataStoreManager
+                    .getString(ThemeSnapshot.DATASTORE_PURE_BLACK_KEY)
+                    .map { it == DataStoreManager.TRUE },
+            ) { mode, pureBlack -> mode to pureBlack }
+                .distinctUntilChanged()
+                .collect { (mode, pureBlack) ->
+                    ThemeSnapshot.write(this@SimpMusicApplication, mode, pureBlack)
+                }
         }
 
         CaocConfig.Builder

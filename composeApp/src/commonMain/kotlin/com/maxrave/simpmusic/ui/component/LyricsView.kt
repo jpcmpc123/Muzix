@@ -613,11 +613,8 @@ fun LyricsView(
                                                 Modifier
                                             } else {
                                                 Modifier.clickable {
-                                                    val totalMs = timeLine.value.total
-                                                    val targetMs = line.startTimeMs.toLongOrNull()
-                                                    if (totalMs > 0L && targetMs != null) {
-                                                        onLineClick((targetMs.toFloat() * 100f / totalMs.toFloat()).coerceIn(0f, 100f))
-                                                    }
+                                                    computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
+                                                        ?.let(onLineClick)
                                                 }
                                             },
                                         currentTimeMsState = currentTimeMsState,
@@ -642,11 +639,8 @@ fun LyricsView(
                                         modifier =
                                             Modifier
                                                 .clickable {
-                                                    val totalMs = timeLine.value.total
-                                                    val targetMs = line.startTimeMs.toLongOrNull()
-                                                    if (totalMs > 0L && targetMs != null) {
-                                                        onLineClick((targetMs.toFloat() * 100f / totalMs.toFloat()).coerceIn(0f, 100f))
-                                                    }
+                                                    computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
+                                                        ?.let(onLineClick)
                                                 },
                                     )
                                 }
@@ -673,11 +667,8 @@ fun LyricsView(
                                     modifier =
                                         Modifier
                                             .clickable(enabled = isSynced) {
-                                                val totalMs = timeLine.value.total
-                                                val targetMs = line.startTimeMs.toLongOrNull()
-                                                if (totalMs > 0L && targetMs != null) {
-                                                    onLineClick((targetMs.toFloat() * 100f / totalMs.toFloat()).coerceIn(0f, 100f))
-                                                }
+                                                computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
+                                                    ?.let(onLineClick)
                                             },
                                 )
                             }
@@ -714,11 +705,8 @@ fun LyricsView(
                                         enabled = lyricsData.lyrics.syncType == "LINE_SYNCED" ||
                                             lyricsData.lyrics.syncType == "RICH_SYNCED",
                                     ) {
-                                        val totalMs = timeLine.value.total
-                                        val targetMs = line.startTimeMs.toLongOrNull()
-                                        if (totalMs > 0L && targetMs != null) {
-                                            onLineClick((targetMs.toFloat() * 100f / totalMs.toFloat()).coerceIn(0f, 100f))
-                                        }
+                                        computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
+                                            ?.let(onLineClick)
                                     },
                         ) {
                             // Single unified graphicsLayer (translationY + alpha + pooled RenderEffect).
@@ -1440,4 +1428,13 @@ fun FullscreenLyricsSheet(
             },
         )
     }
+}
+
+internal fun computeLyricSeekPercent(
+    startTimeMs: String?,
+    totalMs: Long,
+): Float? {
+    if (totalMs <= 0L) return null
+    val targetMs = startTimeMs?.toLongOrNull() ?: return null
+    return (targetMs.toFloat() * 100f / totalMs.toFloat()).coerceIn(0f, 100f)
 }
