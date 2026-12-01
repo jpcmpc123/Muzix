@@ -1,0 +1,4 @@
+### 🎵 Quick Picks Fiel ao seu Gosto (Estilo YouTube Music)
+- **Supermix + Prateleiras Personalizadas:** quando o `FEmusic_home` não traz o Quick picks nativo, o app agora prioriza o seu **My Supermix** combinado com prateleiras personalizadas reais da Home (~70% Supermix / ~30% Home), preservando a mistura natural de idiomas (português, inglês, etc.) e gêneros.
+- **Rádio Multi-Semente e Diversidade de Artistas:** caso o Supermix não esteja disponível, o fallback consulta até 3 sementes de artistas/prateleiras distintas em paralelo em vez de depender de uma única música. As faixas são intercaladas garantindo diversidade de artistas e evitando excesso de repetições do topo de **Ouvir novamente**.
+- **Filtro contra listas genéricas:** prateleiras editoriais ou globais (como `Trending`, `Top charts`, `New releases`) não entram na curadoria personalizada do Quick picks.
