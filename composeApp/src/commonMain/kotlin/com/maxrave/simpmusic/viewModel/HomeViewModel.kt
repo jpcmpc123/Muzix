@@ -6,6 +6,7 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
+import com.maxrave.domain.data.model.home.mergeHomeShelvesWithQuickPicks
 import com.maxrave.domain.data.model.home.prioritizeQuickPicksFirst
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.manager.DataStoreManager
@@ -325,7 +326,7 @@ class HomeViewModel(
                                 is Resource.Success -> {
                                     _continuation.value = home.data?.first
                                     val newItems = home.data?.second ?: listOf()
-                                    _homeItemList.update { (it + newItems).prioritizeQuickPicksFirst() }
+                                    _homeItemList.update { mergeHomeShelvesWithQuickPicks(it, newItems) }
                                     if (home.data?.first.isNullOrEmpty()) {
                                         _homeListState.value = ListState.PAGINATION_EXHAUST
                                     } else {

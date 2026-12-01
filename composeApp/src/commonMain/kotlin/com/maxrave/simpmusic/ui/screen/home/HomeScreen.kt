@@ -110,7 +110,7 @@ import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
-import com.maxrave.domain.data.model.home.isQuickPicksTitle
+import com.maxrave.domain.data.model.home.isQuickPicksShelf
 import com.maxrave.domain.data.model.home.prioritizeQuickPicksFirst
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.mood.Mood
@@ -298,10 +298,10 @@ fun HomeScreen(
     // string — in PT the shelf arrives as "Escolha a dedo" while the app string is "Escolhas
     // rápidas", so the exact-title match never fired and the shelf stayed wherever YouTube
     // placed it, rendered as a plain shelf. Match on the distinctive part of the name instead.
-    val isQuickPicks: (String) -> Boolean =
+    val isQuickPicks: (HomeItem) -> Boolean =
         remember(quickPicksTitle) {
-            { title ->
-                isQuickPicksTitle(title, quickPicksTitle)
+            { shelf ->
+                shelf.isQuickPicksShelf(quickPicksTitle)
             }
         }
     // Any shelf YouTube heads with the listener's own avatar over its title (Listen again is one of
@@ -318,14 +318,18 @@ fun HomeScreen(
                         } else {
                             shelf
                         }
-                    if (isQuickPicks(withoutDupAvatar.title)) {
+                    if (isQuickPicks(withoutDupAvatar)) {
                         withoutDupAvatar.copy(
                             contents =
                                 withoutDupAvatar.contents.mapNotNull { ct ->
                                     ct?.copy(
                                         artists =
                                             ct.artists?.let { art ->
-                                                if (art.size > 1) art.dropLast(1) else art
+                                                if (art.size > 1 && art.last().id == null && art.last().name.contains(Regex("\\d"))) {
+                                                    art.dropLast(1)
+                                                } else {
+                                                    art
+                                                }
                                             },
                                     )
                                 },
@@ -347,7 +351,7 @@ fun HomeScreen(
             ordered to keys
         }
     val topShelfKey = homeShelfKeys.firstOrNull()
-    val topIsQuickPicks = homeShelves.firstOrNull()?.let { isQuickPicks(it.title) } == true
+    val topIsQuickPicks = homeShelves.firstOrNull()?.let { isQuickPicks(it) } == true
     LaunchedEffect(topShelfKey, topIsQuickPicks) {
         if (topIsQuickPicks && scrollState.firstVisibleItemIndex <= 1) {
             scrollState.scrollToItem(0)
@@ -807,7 +811,7 @@ fun HomeScreen(
                             key = { index, _ -> homeShelfKeys[index] },
                             contentType = { _, item ->
                                 when {
-                                    isQuickPicks(item.title) -> "quick_picks"
+                                    isQuickPicks(item) -> "quick_picks"
                                     item.isSongCardShelf() -> "discover"
                                     else -> "shelf"
                                 }
@@ -841,7 +845,7 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (isQuickPicks(item.title)) {
+                                    if (isQuickPicks(item)) {
                                         QuickPicks(
                                             homeItem = item,
                                             navController = navController,
