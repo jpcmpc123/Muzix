@@ -111,7 +111,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.home.isQuickPicksShelf
-import com.maxrave.domain.data.model.home.prioritizeQuickPicksFirst
+import com.maxrave.domain.data.model.home.normalizeQuickPicksShelves
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.extension.now
@@ -339,7 +339,7 @@ fun HomeScreen(
                     }
                 }
             // Quick picks first: joao wants it as the first shelf on Home, wherever YouTube placed it in the feed.
-            val ordered = shelves.prioritizeQuickPicksFirst(quickPicksTitle)
+            val ordered = shelves.normalizeQuickPicksShelves(quickPicksTitle)
             val seen = HashMap<String, Int>(ordered.size)
             val keys =
                 ordered.map { item ->
@@ -809,9 +809,9 @@ fun HomeScreen(
                         itemsIndexed(
                             items = homeShelves,
                             key = { index, _ -> homeShelfKeys[index] },
-                            contentType = { _, item ->
+                            contentType = { index, item ->
                                 when {
-                                    isQuickPicks(item) -> "quick_picks"
+                                    index == 0 && isQuickPicks(item) -> "quick_picks"
                                     item.isSongCardShelf() -> "discover"
                                     else -> "shelf"
                                 }
@@ -845,7 +845,7 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (isQuickPicks(item)) {
+                                    if (index == 0 && isQuickPicks(item)) {
                                         QuickPicks(
                                             homeItem = item,
                                             navController = navController,

@@ -68,7 +68,10 @@ class ArtistViewModel(
     private val _artistScreenState: MutableStateFlow<ArtistScreenState> = MutableStateFlow(Loading)
     val artistScreenState: StateFlow<ArtistScreenState> = _artistScreenState
 
+    private var browseJob: Job? = null
+
     fun browseArtist(channelId: String) {
+        browseJob?.cancel()
         _artistScreenState.value = Loading
         _artistLogo.value = null
         _artistMotion.value = null
@@ -79,35 +82,36 @@ class ArtistViewModel(
             viewModelScope.launch {
                 songRepository.getLikedSongsByArtist(channelId).collect { _likedSongCount.value = it.size }
             }
-        viewModelScope.launch {
-            artistRepository.getArtistData(channelId).collect { browse ->
-                val data = browse.data
-                when (browse) {
-                    is Resource.Success if (data != null) -> {
-                        data.channelId?.let { channelId ->
-                            insertArtist(
-                                ArtistEntity(
-                                    channelId,
-                                    data.name,
-                                    data.thumbnails
-                                        ?.lastOrNull()
-                                        ?.url,
-                                ),
-                            )
+        browseJob =
+            viewModelScope.launch {
+                artistRepository.getArtistData(channelId).collect { browse ->
+                    val data = browse.data
+                    when (browse) {
+                        is Resource.Success if (data != null) -> {
+                            data.channelId?.let { channelId ->
+                                insertArtist(
+                                    ArtistEntity(
+                                        channelId,
+                                        data.name,
+                                        data.thumbnails
+                                            ?.lastOrNull()
+                                            ?.url,
+                                    ),
+                                )
+                            }
+                            _artistScreenState.value =
+                                Success(data.toArtistScreenData())
                         }
-                        _artistScreenState.value =
-                            Success(data.toArtistScreenData())
-                    }
 
-                    is Resource.Error ->
-                        _artistScreenState.value = Error(browse.message ?: "Error")
+                        is Resource.Error ->
+                            _artistScreenState.value = Error(browse.message ?: "Error")
 
-                    else -> {
-                        _artistScreenState.value = Error("Error")
+                        else -> {
+                            _artistScreenState.value = Error("Error")
+                        }
                     }
                 }
             }
-        }
     }
 
     /**
