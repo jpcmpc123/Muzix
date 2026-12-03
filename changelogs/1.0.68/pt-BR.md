@@ -1,0 +1,4 @@
+### 🎧 Escolhas Rápidas com Recomendações Reais de "Mixes de músicas"
+- **Mesmas recomendações do YouTube Music:** reconhecida a prateleira nativa **Mixes de músicas** (`Song mixes`) — a sucessora oficial das Escolhas rápidas no YouTube Music — promovendo diretamente suas músicas e botão **Tocar tudo** para o topo da Home, com o algoritmo oficial da sua conta (mistura natural de idiomas, estilos e descobertas).
+- **Sem vídeos e sem duplicação:** as faixas do **Mixes de músicas** continuam passando pelo filtro anti-vídeo (`ATV`, removendo videoclipes `OMV`, `UGC`, podcasts e miniaturas 16:9), a seção não aparece repetida mais abaixo na Home e o snapshot limpo é salvo no cache `v3`.
+- **Abertura da Home mais rápida:** como o **Mixes de músicas** chega na página 1 do `FEmusic_home`, o app evita prefetches e chamadas extras desnecessárias de fallback.
