@@ -232,8 +232,8 @@ fun MiniPlayer(
     val offsetX = remember { Animatable(initialValue = 0f) }
     val offsetY = remember { Animatable(0f) }
 
-    var loading by rememberSaveable {
-        mutableStateOf(true)
+    var loading by remember {
+        mutableStateOf(sharedViewModel.timeline.value.loading)
     }
 
     LaunchedEffect(key1 = true) {

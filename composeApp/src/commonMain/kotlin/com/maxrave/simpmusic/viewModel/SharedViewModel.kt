@@ -334,7 +334,7 @@ class SharedViewModel(
                 current = -1L,
                 total = -1L,
                 bufferedPercent = 0,
-                loading = true,
+                loading = false,
             ),
         )
     val timeline: StateFlow<TimeLine> = _timeline
@@ -614,7 +614,15 @@ class SharedViewModel(
                         metadataDurationMs.takeIf { it > 0L }
                             ?: mediaPlayerHandler.getPlayerDuration().takeIf { it > 0L }
                             ?: -1L
-                    _timeline.update { it.copy(total = seededTotal) }
+                    val pausedAndNotWaiting =
+                        !mediaPlayerHandler.player.playWhenReady &&
+                            !mediaPlayerHandler.player.isPlaying
+                    _timeline.update {
+                        it.copy(
+                            total = seededTotal,
+                            loading = if (pausedAndNotWaiting) false else it.loading,
+                        )
+                    }
                     val resolvedThumbnail =
                         resolveNowPlayingThumbnailUrl(
                             mediaItemArtworkUri = state.mediaItem.metadata.artworkUri,
@@ -688,36 +696,8 @@ class SharedViewModel(
             val job1 =
                 launch {
                     mediaPlayerHandler.simpleMediaState.collect { mediaState ->
+                        val wantsToPlay = mediaPlayerHandler.player.playWhenReady || mediaPlayerHandler.player.isPlaying
                         when (mediaState) {
-                            is SimpleMediaState.Buffering -> {
-                                _timeline.update {
-                                    it.copy(
-                                        loading = true,
-                                    )
-                                }
-                            }
-
-                            SimpleMediaState.Initial -> {
-                                _timeline.update { it.copy(loading = true) }
-                            }
-
-                            SimpleMediaState.Ended -> {
-                                // Park at the end of the track rather than at -1. The only formatter
-                                // for these fields renders any negative as "NA:NA", and nothing here
-                                // is guaranteed to follow: at the end of the queue the player simply
-                                // stays ended, so a -1 written here stays on screen. Worse, the
-                                // Progress branch below ignores negative values and the Loading
-                                // branch restores `total` without touching `current`, which is how
-                                // the player ends up showing a correct duration next to "NA:NA".
-                                _timeline.update {
-                                    it.copy(
-                                        current = it.total.coerceAtLeast(0L),
-                                        bufferedPercent = 0,
-                                        loading = false,
-                                    )
-                                }
-                            }
-
                             is SimpleMediaState.Progress -> {
                                 if (mediaState.progress >= 0L && mediaState.progress != _timeline.value.current) {
                                     // A live stream never reports a length (ExoPlayer: C.TIME_UNSET), so
@@ -727,7 +707,8 @@ class SharedViewModel(
                                     val progressDelta = mediaState.progress - lastPublishedProgressMs
                                     val dueByTime =
                                         lastPublishedProgressMs < 0L || progressDelta < 0L || progressDelta >= 200L
-                                    if (!dueByTime && currentTotal > 0L && hasLength != _timeline.value.loading) {
+                                    val needsLoadingClearOnPause = !wantsToPlay && _timeline.value.loading
+                                    if (!dueByTime && !needsLoadingClearOnPause && currentTotal > 0L && hasLength != _timeline.value.loading) {
                                         return@collect
                                     }
                                     val newTotal =
@@ -738,83 +719,55 @@ class SharedViewModel(
                                     // seek (backwards jump) and the first publish still go through
                                     // immediately, so nothing the UI shows lags behind the player.
                                     val slowStateChanged =
-                                        newTotal != currentTotal || hasLength == _timeline.value.loading
+                                        newTotal != currentTotal || hasLength == _timeline.value.loading || needsLoadingClearOnPause
                                     if (slowStateChanged || dueByTime) {
                                         lastPublishedProgressMs = mediaState.progress
-                                        _timeline.update {
-                                            it.copy(
-                                                total = newTotal,
-                                                current = mediaState.progress,
-                                                // A Progress publish at position 0 is not
-                                                // evidence that anything loaded: during a
-                                                // load that cannot proceed (no network) the
-                                                // position ticker keeps publishing 0, and
-                                                // clearing the flag here froze the bar at
-                                                // 0:00 over a track with zero bytes
-                                                // buffered. Only a playhead that actually
-                                                // moved past 0 (or a live stream) may clear
-                                                // it; at 0 the flag is left as the
-                                                // Buffering/Loading events set it.
-                                                loading =
-                                                    if (mediaState.progress > 0L || it.isLive) {
-                                                        !hasLength
-                                                    } else {
-                                                        it.loading
-                                                    },
+                                        _timeline.update { current ->
+                                            reduceTimelineForMediaState(
+                                                current = current,
+                                                mediaState = mediaState,
+                                                wantsToPlay = wantsToPlay,
+                                                playerDurationMs = newTotal,
+                                                readyProgressMs = current.current,
+                                                bufferedPositionMs = mediaPlayerHandler.player.bufferedPosition,
                                             )
                                         }
                                     }
+                                } else if (!wantsToPlay && _timeline.value.loading) {
+                                    _timeline.update { it.copy(loading = false) }
                                 }
                                 // When progress hasn't changed (same value polled again) or is negative,
-                                // don't modify loading state. The loading flag is already managed by
-                                // Buffering/Ready/Loading state events. Setting loading=true here would
-                                // cause rapid flickering whenever the same value arrives twice,
-                                // which it can: the handler's ticker and the adapter's position
-                                // poll both run at 50ms and are not in step, so a poll is sometimes
-                                // read twice. A repeat is not evidence of a stall, and the loading
-                                // flag belongs to the Buffering/Ready events rather than to a
-                                // guess made here.
+                                // don't set loading=true: the loading flag belongs to Buffering/Ready/Loading
+                                // events, while a paused player never stays stuck loading.
                             }
 
-                            is SimpleMediaState.Loading -> {
-                                _timeline.update {
-                                    it.copy(
-                                        bufferedPercent = mediaState.bufferedPercentage,
-                                        total = mediaState.duration,
-                                        loading = true,
-                                    )
-                                }
-                            }
-
-                            is SimpleMediaState.Ready -> {
-                                _timeline.update {
-                                    // A Ready carrying neither a duration nor any progress
-                                    // is a track that never loaded a single byte: the
-                                    // player adapter reports READY for a dead load too
-                                    // (its READY and PAUSED states both surface as
-                                    // STATE_READY, with duration still TIME_UNSET).
-                                    // Clearing the loading flag for it left a static bar
-                                    // at 0:00 over a track still waiting on the network,
-                                    // so such a Ready keeps the loading state instead.
-                                    val readyProgress = mediaPlayerHandler.getProgress()
-                                    // Duration alone is not proof either: if the network
-                                    // dies after the container was parsed, the duration is
-                                    // already known while not a single byte is playable.
-                                    // What proves readiness is progress, or buffered media
-                                    // ahead of the playhead.
-                                    val actuallyReady =
-                                        readyProgress > 0L ||
-                                            (mediaState.duration > 0L && mediaPlayerHandler.player.bufferedPosition > readyProgress)
-                                    it.copy(
-                                        current = readyProgress,
-                                        loading = !actuallyReady,
-                                        // The player's own duration wins, but ONLY when it has one.
-                                        // ExoPlayer answers C.TIME_UNSET (a large negative, not
-                                        // null) until it has parsed the container, and Ready is
-                                        // also published from onIsLoadingChanged — which fires
-                                        // before STATE_READY. Writing that would throw away the
-                                        // metadata duration seeded on the track change above.
-                                        total = mediaState.duration.takeIf { d -> d > 0L } ?: it.total,
+                            else -> {
+                                val playerDurationMs =
+                                    if (mediaState is SimpleMediaState.Ready && mediaState.duration > 0L) {
+                                        mediaState.duration
+                                    } else {
+                                        mediaPlayerHandler.getPlayerDuration()
+                                    }
+                                val readyProgressMs =
+                                    if (mediaState is SimpleMediaState.Ready) {
+                                        mediaPlayerHandler.getProgress()
+                                    } else {
+                                        _timeline.value.current
+                                    }
+                                val bufferedPositionMs =
+                                    if (mediaState is SimpleMediaState.Ready) {
+                                        mediaPlayerHandler.player.bufferedPosition
+                                    } else {
+                                        0L
+                                    }
+                                _timeline.update { current ->
+                                    reduceTimelineForMediaState(
+                                        current = current,
+                                        mediaState = mediaState,
+                                        wantsToPlay = wantsToPlay,
+                                        playerDurationMs = playerDurationMs,
+                                        readyProgressMs = readyProgressMs,
+                                        bufferedPositionMs = bufferedPositionMs,
                                     )
                                 }
                             }
@@ -827,9 +780,13 @@ class SharedViewModel(
                     mediaPlayerHandler.controlState.collectLatest {
                         Logger.w(tag, "ControlState is $it")
                         _controllerState.value = it
-                        // Propagate crossfade state to timeline so UI can react
+                        // Propagate crossfade state and clear stale loading if paused without playWhenReady
+                        val pausedAndNotWaiting = !it.isPlaying && !mediaPlayerHandler.player.playWhenReady
                         _timeline.update { timeline ->
-                            timeline.copy(isCrossfading = it.isCrossfading)
+                            timeline.copy(
+                                isCrossfading = it.isCrossfading,
+                                loading = if (pausedAndNotWaiting) false else timeline.loading,
+                            )
                         }
                     }
                 }
