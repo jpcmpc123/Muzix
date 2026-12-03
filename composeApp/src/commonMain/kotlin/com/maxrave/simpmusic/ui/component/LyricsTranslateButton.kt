@@ -39,6 +39,8 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.hide_translation
 import simpmusic.composeapp.generated.resources.translate_lyrics
 import simpmusic.composeapp.generated.resources.translation_source_ai
+import simpmusic.composeapp.generated.resources.translation_source_apple_music
+import simpmusic.composeapp.generated.resources.translation_source_deepl
 import simpmusic.composeapp.generated.resources.translation_source_google
 import simpmusic.composeapp.generated.resources.translation_source_letras
 import simpmusic.composeapp.generated.resources.translation_source_microsoft
@@ -261,6 +263,8 @@ fun LyricsTranslationSourceText(
             "vagalume" -> stringResource(Res.string.translation_source_vagalume)
             "simpmusic" -> stringResource(Res.string.translation_source_simpmusic)
             "youtube" -> stringResource(Res.string.translation_source_youtube)
+            "apple_music" -> stringResource(Res.string.translation_source_apple_music)
+            "deepl" -> stringResource(Res.string.translation_source_deepl)
             "microsoft" -> stringResource(Res.string.translation_source_microsoft)
             "google" -> stringResource(Res.string.translation_source_google)
             "ai" -> stringResource(Res.string.translation_source_ai)

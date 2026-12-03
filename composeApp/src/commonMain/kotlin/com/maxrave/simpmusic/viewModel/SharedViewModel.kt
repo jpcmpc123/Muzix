@@ -261,7 +261,7 @@ class SharedViewModel(
      */
     private val _lyricsTranslationUiState = MutableStateFlow(LyricsTranslationUiState())
     val lyricsTranslationUiState: StateFlow<LyricsTranslationUiState> = _lyricsTranslationUiState.asStateFlow()
-    private var pendingYoutubeTranslatedLyrics: Pair<String, Lyrics>? = null
+    private var pendingNativeTranslatedLyrics: Triple<String, Lyrics, String>? = null
 
     // Track ids whose canvas / lyrics were already requested. ExoPlayer refines a track's duration
     // after the container is parsed (131000 -> 130981 ms), which re-ran the timeline job and
@@ -584,7 +584,7 @@ class SharedViewModel(
                     lyricsJob = null
                     translationJob?.cancel()
                     translationJob = null
-                    pendingYoutubeTranslatedLyrics = null
+                    pendingNativeTranslatedLyrics = null
                     _lyricsTranslationUiState.value = LyricsTranslationUiState()
                     canvasRequestedFor = null
                     lyricsRequestedFor = null
@@ -1134,7 +1134,7 @@ class SharedViewModel(
             lyricsJob = null
             translationJob?.cancel()
             translationJob = null
-            pendingYoutubeTranslatedLyrics = null
+            pendingNativeTranslatedLyrics = null
             _lyricsTranslationUiState.value = LyricsTranslationUiState()
         }
         viewModelScope.launch {
@@ -1693,7 +1693,7 @@ class SharedViewModel(
         lyricsJob = null
         translationJob?.cancel()
         translationJob = null
-        pendingYoutubeTranslatedLyrics = null
+        pendingNativeTranslatedLyrics = null
         _lyricsTranslationUiState.value = LyricsTranslationUiState()
         lyricsRequestedFor = null
         pendingLyricsRetryVideoId = null
@@ -2070,8 +2070,15 @@ class SharedViewModel(
                                 if (appliedLyrics != null) {
                                     pendingLyricsRetryVideoId = null
                                     _nowPlayingScreenData.update { it.copy(isLyricsLoading = false) }
-                                    pendingYoutubeTranslatedLyrics =
-                                        resolution.youtubeTranslatedLyrics?.let { resolution.videoId to it }
+                                    pendingNativeTranslatedLyrics =
+                                        resolution.youtubeTranslatedLyrics?.let { nativeLyrics ->
+                                            val nativeEngine =
+                                                when (resolution.source) {
+                                                    LyricsSource.PAXSENIX, LyricsSource.BETTER_LYRICS -> "apple_music"
+                                                    else -> "youtube"
+                                                }
+                                            Triple(resolution.videoId, nativeLyrics, nativeEngine)
+                                        }
                                     val sameLanguage = isLyricsInTargetLanguage(appliedLyrics)
                                     _lyricsTranslationUiState.value =
                                         LyricsTranslationUiState(isSameLanguage = sameLanguage)
@@ -2102,7 +2109,7 @@ class SharedViewModel(
                                         currentLyrics != null &&
                                             LyricsQuality.contentSignature(currentLyrics) in userProtectedSignatures
                                     if (!isCurrentProtected && _nowPlayingState.value?.songEntity?.videoId == event.videoId) {
-                                        pendingYoutubeTranslatedLyrics = null
+                                        pendingNativeTranslatedLyrics = null
                                         translationJob?.cancel()
                                         translationJob = null
                                         _lyricsTranslationUiState.value = LyricsTranslationUiState()
@@ -2375,7 +2382,7 @@ class SharedViewModel(
         _lyricsTranslationUiState.update { it.copy(isLoading = true) }
         try {
             val targetLanguage = dataStoreManager.translationLanguage.first().ifBlank { "pt" }
-            val cacheLanguageKey = "${targetLanguage}#v10"
+            val cacheLanguageKey = "${targetLanguage}#v11"
 
             if (bypassCache) {
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, targetLanguage)
@@ -2387,16 +2394,19 @@ class SharedViewModel(
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v7")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v8")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v9")
+                lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v10")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, cacheLanguageKey)
             } else {
-                // 0. Local Room cache (v10 — DeepL keyless primary + zero-cutoff translation alignment).
+                // 0. Local Room cache (v11 — validated against untranslated echoes & DeepL BCP-47 fix).
                 val saved =
                     lyricsCanvasRepository
                         .getSavedTranslatedLyrics(videoId, cacheLanguageKey)
                         .firstOrNull()
                         ?.toLyrics()
                 if (saved != null && !saved.lines.isNullOrEmpty()) {
-                    if (!LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, saved)) {
+                    val outOfSync = LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, saved)
+                    val echo = LyricsTranslationSyncValidator.isUntranslatedEcho(originalLyrics, saved, targetLanguage)
+                    if (!outOfSync && !echo) {
                         val applied =
                             updateLyrics(
                                 videoId = videoId,
@@ -2409,34 +2419,40 @@ class SharedViewModel(
                                 expectedOriginalLyrics = originalLyrics,
                             )
                         if (applied != null) {
+                            Logger.i("LyricsTranslation", "Loaded cached translation for $videoId ($cacheLanguageKey)")
                             _lyricsTranslationUiState.update { it.copy(isVisible = true) }
                             return
                         }
                     } else {
+                        Logger.w("LyricsTranslation", "Evicted invalid cached translation for $videoId (outOfSync=$outOfSync, echo=$echo)")
                         lyricsCanvasRepository.removeTranslatedLyrics(videoId, cacheLanguageKey)
                     }
                 }
             }
 
-            // 1A. Pre-fetched YouTube human caption track (if already resolved with YouTube lyrics).
-            val ytTranslated =
-                pendingYoutubeTranslatedLyrics
-                    ?.takeIf { it.first == videoId }
-                    ?.second
-            if (ytTranslated != null && !LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, ytTranslated)) {
+            // 1A. Pre-fetched native provider translation (YouTube human captions or Apple Music TTML).
+            val nativeEntry = pendingNativeTranslatedLyrics?.takeIf { it.first == videoId }
+            val nativeTranslated = nativeEntry?.second
+            val nativeEngine = nativeEntry?.third ?: "youtube"
+            if (nativeTranslated != null &&
+                !LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, nativeTranslated) &&
+                !LyricsTranslationSyncValidator.isUntranslatedEcho(originalLyrics, nativeTranslated, targetLanguage)
+            ) {
                 val applied =
                     updateLyrics(
                         videoId = videoId,
                         duration = 0,
-                        inputLyrics = ytTranslated,
+                        inputLyrics = nativeTranslated,
                         isTranslatedLyrics = true,
-                        lyricsProvider = LyricsProvider.YOUTUBE,
+                        lyricsProvider =
+                            if (nativeEngine == "youtube") LyricsProvider.YOUTUBE else LyricsProvider.TRANSLATOR,
                         persistToCache = false,
                         canContributeToSimpMusic = false,
                         expectedOriginalLyrics = originalLyrics,
                     )
                 if (applied != null) {
-                    _lyricsTranslationUiState.update { it.copy(isVisible = true, sourceEngine = "youtube") }
+                    Logger.i("LyricsTranslation", "Applied native '$nativeEngine' translation for $videoId -> $targetLanguage")
+                    _lyricsTranslationUiState.update { it.copy(isVisible = true, sourceEngine = nativeEngine) }
                     return
                 }
             }
@@ -2470,6 +2486,7 @@ class SharedViewModel(
                         videoId = videoId,
                         originalLyrics = originalLyrics,
                         translated = letrasRes.lyrics,
+                        targetLanguage = targetLanguage,
                         cacheLanguageKey = cacheLanguageKey,
                         sourceEngine = letrasRes.sourceEngine ?: "letras",
                     )
@@ -2489,6 +2506,7 @@ class SharedViewModel(
                         videoId = videoId,
                         originalLyrics = originalLyrics,
                         translated = vagalumeRes.lyrics,
+                        targetLanguage = targetLanguage,
                         cacheLanguageKey = cacheLanguageKey,
                         sourceEngine = vagalumeRes.sourceEngine ?: "vagalume",
                     )
@@ -2500,7 +2518,7 @@ class SharedViewModel(
             if (_nowPlayingState.value?.songEntity?.videoId != videoId) return
 
             // 1C. Community human translation from SimpMusic Lyrics DB (for ANY lyrics provider).
-            if (simpCode.length == 2 && trySimpMusicTranslatedLyrics(videoId, originalLyrics, simpCode, cacheLanguageKey)) {
+            if (simpCode.length == 2 && trySimpMusicTranslatedLyrics(videoId, originalLyrics, simpCode, targetLanguage, cacheLanguageKey)) {
                 _lyricsTranslationUiState.update { it.copy(isVisible = true, sourceEngine = "simpmusic") }
                 return
             }
@@ -2512,7 +2530,7 @@ class SharedViewModel(
             val aiEnabled =
                 (translationMode == DataStoreManager.LYRICS_TRANSLATION_MODE_AI || dataStoreManager.useAITranslation.first() == TRUE) &&
                     dataStoreManager.aiApiKey.first().isNotEmpty()
-            if (aiEnabled && tryAiTranslatedLyrics(videoId, originalLyrics, cacheLanguageKey)) {
+            if (aiEnabled && tryAiTranslatedLyrics(videoId, originalLyrics, targetLanguage, cacheLanguageKey)) {
                 _lyricsTranslationUiState.update { it.copy(isVisible = true, sourceEngine = "ai") }
                 return
             }
@@ -2538,29 +2556,43 @@ class SharedViewModel(
 
                         is LyricsTranslationResult.Translated -> {
                             val translated = result.lyrics
-                            lyricsCanvasRepository.insertTranslatedLyrics(
-                                TranslatedLyricsEntity(
-                                    videoId = videoId,
-                                    language = cacheLanguageKey,
-                                    error = false,
-                                    lines = translated.lines,
-                                    syncType = translated.syncType,
-                                ),
-                            )
-                            val applied =
-                                updateLyrics(
-                                    videoId = videoId,
-                                    duration = 0,
-                                    inputLyrics = translated,
-                                    isTranslatedLyrics = true,
-                                    lyricsProvider = LyricsProvider.TRANSLATOR,
-                                    persistToCache = false,
-                                    canContributeToSimpMusic = false,
-                                    expectedOriginalLyrics = originalLyrics,
+                            if (LyricsTranslationSyncValidator.isUntranslatedEcho(originalLyrics, translated, targetLanguage)) {
+                                Logger.w(
+                                    "LyricsTranslation",
+                                    "Blocked untranslated echo before persist for $videoId (engine=${result.sourceEngine}, target=$targetLanguage)",
                                 )
-                            if (applied != null) {
-                                _lyricsTranslationUiState.update {
-                                    it.copy(isVisible = true, sourceEngine = result.sourceEngine ?: "microsoft")
+                                if (showToasts) {
+                                    makeToast(getString(Res.string.translation_failed))
+                                }
+                            } else {
+                                lyricsCanvasRepository.insertTranslatedLyrics(
+                                    TranslatedLyricsEntity(
+                                        videoId = videoId,
+                                        language = cacheLanguageKey,
+                                        error = false,
+                                        lines = translated.lines,
+                                        syncType = translated.syncType,
+                                    ),
+                                )
+                                val applied =
+                                    updateLyrics(
+                                        videoId = videoId,
+                                        duration = 0,
+                                        inputLyrics = translated,
+                                        isTranslatedLyrics = true,
+                                        lyricsProvider = LyricsProvider.TRANSLATOR,
+                                        persistToCache = false,
+                                        canContributeToSimpMusic = false,
+                                        expectedOriginalLyrics = originalLyrics,
+                                    )
+                                if (applied != null) {
+                                    Logger.i(
+                                        "LyricsTranslation",
+                                        "Applied '${result.sourceEngine ?: "microsoft"}' translation for $videoId -> $targetLanguage",
+                                    )
+                                    _lyricsTranslationUiState.update {
+                                        it.copy(isVisible = true, sourceEngine = result.sourceEngine ?: "microsoft")
+                                    }
                                 }
                             }
                         }
@@ -2596,10 +2628,15 @@ class SharedViewModel(
         videoId: String,
         originalLyrics: Lyrics,
         translated: Lyrics,
+        targetLanguage: String,
         cacheLanguageKey: String,
         sourceEngine: String,
     ): Boolean {
         if (_nowPlayingState.value?.songEntity?.videoId != videoId) return false
+        if (LyricsTranslationSyncValidator.isUntranslatedEcho(originalLyrics, translated, targetLanguage)) {
+            Logger.w("LyricsTranslation", "Rejected untranslated echo from '$sourceEngine' for $videoId")
+            return false
+        }
         lyricsCanvasRepository.insertTranslatedLyrics(
             TranslatedLyricsEntity(
                 videoId = videoId,
@@ -2620,6 +2657,7 @@ class SharedViewModel(
                 canContributeToSimpMusic = false,
                 expectedOriginalLyrics = originalLyrics,
             ) ?: return false
+        Logger.i("LyricsTranslation", "Applied '$sourceEngine' translation for $videoId -> $targetLanguage")
         _lyricsTranslationUiState.update {
             it.copy(isVisible = true, sourceEngine = sourceEngine)
         }
@@ -2630,6 +2668,7 @@ class SharedViewModel(
         videoId: String,
         originalLyrics: Lyrics,
         simpLanguageCode: String,
+        targetLanguage: String,
         cacheLanguageKey: String,
     ): Boolean {
         val response =
@@ -2652,8 +2691,10 @@ class SharedViewModel(
             }
             return false
         }
-        if (LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, data)) {
-            Logger.w(tag, "SimpMusic translated lyrics out of sync for $videoId; falling through")
+        if (LyricsTranslationSyncValidator.isOutOfSync(originalLyrics, data) ||
+            LyricsTranslationSyncValidator.isUntranslatedEcho(originalLyrics, data, targetLanguage)
+        ) {
+            Logger.w("LyricsTranslation", "SimpMusic translated lyrics invalid/echo for $videoId; falling through")
             val simpMusicLyricsId = data.simpMusicLyrics?.id
             if (!simpMusicLyricsId.isNullOrEmpty()) {
                 viewModelScope.launch {
@@ -2673,22 +2714,27 @@ class SharedViewModel(
                 syncType = data.syncType,
             ),
         )
-        return updateLyrics(
-            videoId = videoId,
-            duration = 0,
-            inputLyrics = data,
-            isTranslatedLyrics = true,
-            lyricsProvider = LyricsProvider.SIMPMUSIC,
-            persistToCache = false,
-            canContributeToSimpMusic = false,
-            expectedOriginalLyrics = originalLyrics,
-        ) != null
+        return (
+            updateLyrics(
+                videoId = videoId,
+                duration = 0,
+                inputLyrics = data,
+                isTranslatedLyrics = true,
+                lyricsProvider = LyricsProvider.SIMPMUSIC,
+                persistToCache = false,
+                canContributeToSimpMusic = false,
+                expectedOriginalLyrics = originalLyrics,
+            ) != null
+        ).also { ok ->
+            if (ok) Logger.i("LyricsTranslation", "Applied 'simpmusic' community translation for $videoId -> $targetLanguage")
+        }
     }
 
     private suspend fun tryAiTranslatedLyrics(
         videoId: String,
         lyrics: Lyrics,
         targetLanguage: String,
+        cacheLanguageKey: String,
     ): Boolean {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         val lyricsForAi =
@@ -2706,11 +2752,15 @@ class SharedViewModel(
             Logger.w(tag, "Get AI Translate Lyrics Error: ${response?.message}")
             return false
         }
-        Logger.d(tag, "Get AI Translate Lyrics Success")
+        if (LyricsTranslationSyncValidator.isUntranslatedEcho(lyrics, data, targetLanguage)) {
+            Logger.w("LyricsTranslation", "Rejected untranslated echo from AI translator for $videoId")
+            return false
+        }
+        Logger.i("LyricsTranslation", "Applied 'ai' translation for $videoId -> $targetLanguage")
         lyricsCanvasRepository.insertTranslatedLyrics(
             TranslatedLyricsEntity(
                 videoId = videoId,
-                language = targetLanguage,
+                language = cacheLanguageKey,
                 error = false,
                 lines = data.lines,
                 syncType = data.syncType,

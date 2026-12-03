@@ -1238,6 +1238,8 @@
     <string name="translation_source_vagalume">Human translation · Vagalume</string>
     <string name="translation_source_simpmusic">Community translation · SimpMusic</string>
     <string name="translation_source_youtube">Subtitles · YouTube</string>
+    <string name="translation_source_apple_music">Official translation · Apple Music</string>
+    <string name="translation_source_deepl">Neural translation · DeepL</string>
     <string name="translation_source_microsoft">Neural translation · Microsoft</string>
     <string name="translation_source_google">Translator · Google</string>
     <string name="translation_source_ai">Translation · AI</string>

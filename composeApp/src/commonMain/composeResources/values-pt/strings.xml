@@ -1215,6 +1215,8 @@
     <string name="translation_source_vagalume">Tradução humana · Vagalume</string>
     <string name="translation_source_simpmusic">Tradução comunitária · SimpMusic</string>
     <string name="translation_source_youtube">Legenda · YouTube</string>
+    <string name="translation_source_apple_music">Tradução oficial · Apple Music</string>
+    <string name="translation_source_deepl">Tradução neural · DeepL</string>
     <string name="translation_source_microsoft">Tradução neural · Microsoft</string>
     <string name="translation_source_google">Tradutor · Google</string>
     <string name="translation_source_ai">Tradução · IA</string>
