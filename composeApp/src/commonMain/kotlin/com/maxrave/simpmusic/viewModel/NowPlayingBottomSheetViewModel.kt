@@ -14,6 +14,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.BETTER_LYRICS
 import com.maxrave.domain.manager.DataStoreManager.Values.LRCLIB
 import com.maxrave.domain.manager.DataStoreManager.Values.NETEASE
+import com.maxrave.domain.manager.DataStoreManager.Values.PAXSENIX
 import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
 import com.maxrave.domain.manager.DataStoreManager.Values.UNISON
 import com.maxrave.domain.manager.DataStoreManager.Values.YOUTUBE
@@ -128,6 +129,10 @@ class NowPlayingBottomSheetViewModel(
 
                             LRCLIB -> {
                                 _uiState.update { it.copy(mainLyricsProvider = LRCLIB) }
+                            }
+
+                            PAXSENIX -> {
+                                _uiState.update { it.copy(mainLyricsProvider = PAXSENIX) }
                             }
 
                             UNISON -> {
@@ -395,7 +400,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.ChangeLyricsProvider -> {
-                    if (listOf(SIMPMUSIC, YOUTUBE, YTM_OFFICIAL, LRCLIB, UNISON, NETEASE, BETTER_LYRICS).contains(ev.lyricsProvider)) {
+                    if (listOf(SIMPMUSIC, YOUTUBE, YTM_OFFICIAL, LRCLIB, PAXSENIX, UNISON, NETEASE, BETTER_LYRICS).contains(ev.lyricsProvider)) {
                         dataStoreManager.setLyricsProvider(ev.lyricsProvider)
                     } else {
                         return@launch

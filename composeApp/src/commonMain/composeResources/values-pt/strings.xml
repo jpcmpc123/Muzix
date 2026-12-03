@@ -301,6 +301,7 @@
     <string name="youtube_music_official">YouTube Music (Oficial)</string>
     <string name="lyrics_provider_unison">Letra fornecida pelo Unison</string>
     <string name="lyrics_provider_netease">Letra fornecida pelo NetEase</string>
+    <string name="lyrics_provider_paxsenix">Letra fornecida pelo Apple Music (Paxsenix)</string>
     <string name="lyrics_from_unison">Letra por Unison</string>
     <string name="submitted_by">Enviada por %1$s</string>
     <string name="lyrics_provider_betterlyrics">Letra fornecida por BetterLyrics</string>

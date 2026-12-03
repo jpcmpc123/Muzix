@@ -516,7 +516,7 @@ fun LyricsView(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val tailPadding = if (appleStyle) maxHeight * 0.72f else 0.dp
+        val tailPadding = if (appleStyle) maxHeight * 0.72f else maxOf(96.dp, maxHeight * 0.35f)
         val baseBodyMedium = typo().bodyMedium
         val baseHeadlineLarge = typo().headlineLarge
         val appleMainStyle =

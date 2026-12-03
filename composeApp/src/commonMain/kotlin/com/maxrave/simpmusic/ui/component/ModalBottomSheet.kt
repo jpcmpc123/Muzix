@@ -210,6 +210,7 @@ import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.better_lyrics
+import simpmusic.composeapp.generated.resources.paxsenix
 import simpmusic.composeapp.generated.resources.bitrate
 import simpmusic.composeapp.generated.resources.bpm
 import simpmusic.composeapp.generated.resources.can_not_be_empty
@@ -1577,6 +1578,7 @@ fun NowPlayingBottomSheet(
                     DataStoreManager.YTM_OFFICIAL -> 4
                     DataStoreManager.UNISON -> 5
                     DataStoreManager.NETEASE -> 6
+                    DataStoreManager.PAXSENIX -> 7
                     else -> 1
                 },
             )
@@ -1616,6 +1618,18 @@ fun NowPlayingBottomSheet(
                         RadioButton(selected = selected == 1, onClick = { selected = 1 })
                         Spacer(modifier = Modifier.size(10.dp))
                         Text(text = stringResource(Res.string.lrclib), style = typo().labelSmall)
+                    }
+                    Row(
+                        modifier =
+                            Modifier
+                                .padding(horizontal = 4.dp)
+                                .fillMaxWidth()
+                                .clickable { selected = 7 },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selected == 7, onClick = { selected = 7 })
+                        Spacer(modifier = Modifier.size(10.dp))
+                        Text(text = stringResource(Res.string.paxsenix), style = typo().labelSmall)
                     }
                     Row(
                         modifier =
@@ -1692,6 +1706,7 @@ fun NowPlayingBottomSheet(
                                     4 -> DataStoreManager.YTM_OFFICIAL
                                     5 -> DataStoreManager.UNISON
                                     6 -> DataStoreManager.NETEASE
+                                    7 -> DataStoreManager.PAXSENIX
                                     else -> DataStoreManager.LRCLIB
                                 },
                             ),

@@ -225,6 +225,7 @@ import simpmusic.composeapp.generated.resources.backup_downloaded_description
 import simpmusic.composeapp.generated.resources.backup_frequency
 import simpmusic.composeapp.generated.resources.balance_media_loudness
 import simpmusic.composeapp.generated.resources.better_lyrics
+import simpmusic.composeapp.generated.resources.paxsenix
 import simpmusic.composeapp.generated.resources.blog_notification_description
 import simpmusic.composeapp.generated.resources.blog_notification_title
 import simpmusic.composeapp.generated.resources.buy_me_a_coffee
@@ -1780,6 +1781,7 @@ fun SettingScreen(
                             DataStoreManager.YOUTUBE -> stringResource(Res.string.youtube_transcript)
                             DataStoreManager.YTM_OFFICIAL -> stringResource(Res.string.youtube_music_official)
                             DataStoreManager.LRCLIB -> stringResource(Res.string.lrclib)
+                            DataStoreManager.PAXSENIX -> stringResource(Res.string.paxsenix)
                             DataStoreManager.UNISON -> stringResource(Res.string.unison)
                             DataStoreManager.NETEASE -> stringResource(Res.string.netease)
                             DataStoreManager.BETTER_LYRICS -> stringResource(Res.string.better_lyrics)
@@ -1796,6 +1798,7 @@ fun SettingScreen(
                                                 (mainLyricsProvider == DataStoreManager.YTM_OFFICIAL) to
                                                     runBlocking { getString(Res.string.youtube_music_official) },
                                                 (mainLyricsProvider == DataStoreManager.LRCLIB) to runBlocking { getString(Res.string.lrclib) },
+                                                (mainLyricsProvider == DataStoreManager.PAXSENIX) to runBlocking { getString(Res.string.paxsenix) },
                                                 (mainLyricsProvider == DataStoreManager.UNISON) to runBlocking { getString(Res.string.unison) },
                                                 (mainLyricsProvider == DataStoreManager.NETEASE) to runBlocking { getString(Res.string.netease) },
                                                 (mainLyricsProvider == DataStoreManager.SIMPMUSIC) to
@@ -1812,6 +1815,7 @@ fun SettingScreen(
                                             when (state.selectOne?.getSelected()) {
                                                 runBlocking { getString(Res.string.youtube_music_official) } -> DataStoreManager.YTM_OFFICIAL
                                                 runBlocking { getString(Res.string.lrclib) } -> DataStoreManager.LRCLIB
+                                                runBlocking { getString(Res.string.paxsenix) } -> DataStoreManager.PAXSENIX
                                                 runBlocking { getString(Res.string.unison) } -> DataStoreManager.UNISON
                                                 runBlocking { getString(Res.string.netease) } -> DataStoreManager.NETEASE
                                                 runBlocking { getString(Res.string.simpmusic_lyrics) } -> DataStoreManager.SIMPMUSIC

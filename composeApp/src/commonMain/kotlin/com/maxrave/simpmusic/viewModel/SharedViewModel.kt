@@ -184,7 +184,7 @@ import kotlin.time.Duration.Companion.days
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 private const val USER_PROTECTED_SIGNATURES_KEY = "user_protected_lyrics_signatures"
 private const val MAX_PERSISTED_PROTECTED_SIGNATURES = 500
-private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v5_revalidated_ids"
+private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v6_revalidated_ids"
 private const val MAX_PERSISTED_REVALIDATED_V2_IDS = 400
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -2344,6 +2344,7 @@ class SharedViewModel(
             DataStoreManager.YOUTUBE -> LyricsSource.YOUTUBE
             DataStoreManager.YTM_OFFICIAL -> LyricsSource.YTM_OFFICIAL
             DataStoreManager.LRCLIB -> LyricsSource.LRCLIB
+            DataStoreManager.PAXSENIX -> LyricsSource.PAXSENIX
             DataStoreManager.UNISON -> LyricsSource.UNISON
             DataStoreManager.NETEASE -> LyricsSource.NETEASE
             DataStoreManager.BETTER_LYRICS -> LyricsSource.BETTER_LYRICS
@@ -2357,6 +2358,7 @@ class SharedViewModel(
             LyricsSource.YTM_OFFICIAL -> LyricsProvider.YTM_OFFICIAL
             LyricsSource.SPOTIFY -> LyricsProvider.SPOTIFY
             LyricsSource.LRCLIB -> LyricsProvider.LRCLIB
+            LyricsSource.PAXSENIX -> LyricsProvider.PAXSENIX
             LyricsSource.UNISON -> LyricsProvider.UNISON
             LyricsSource.NETEASE -> LyricsProvider.NETEASE
             LyricsSource.BETTER_LYRICS -> LyricsProvider.BETTER_LYRICS
@@ -2373,7 +2375,7 @@ class SharedViewModel(
         _lyricsTranslationUiState.update { it.copy(isLoading = true) }
         try {
             val targetLanguage = dataStoreManager.translationLanguage.first().ifBlank { "pt" }
-            val cacheLanguageKey = "${targetLanguage}#v9"
+            val cacheLanguageKey = "${targetLanguage}#v10"
 
             if (bypassCache) {
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, targetLanguage)
@@ -2384,9 +2386,10 @@ class SharedViewModel(
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v6")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v7")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v8")
+                lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v9")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, cacheLanguageKey)
             } else {
-                // 0. Local Room cache (v9 — NMT tautology repair + conservative 2-column Letras support).
+                // 0. Local Room cache (v10 — DeepL keyless primary + zero-cutoff translation alignment).
                 val saved =
                     lyricsCanvasRepository
                         .getSavedTranslatedLyrics(videoId, cacheLanguageKey)
@@ -3155,6 +3158,7 @@ enum class LyricsProvider {
     YTM_OFFICIAL,
     SPOTIFY,
     LRCLIB,
+    PAXSENIX,
     UNISON,
     NETEASE,
     BETTER_LYRICS,

@@ -74,6 +74,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_letras
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_netease
+import simpmusic.composeapp.generated.resources.lyrics_provider_paxsenix
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_unison
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
@@ -355,6 +356,7 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.YTM_OFFICIAL -> stringResource(Res.string.lyrics_provider_ytm_official)
         LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify_lyrics_provider)
         LyricsProvider.OFFLINE -> stringResource(Res.string.offline_mode)
+        LyricsProvider.PAXSENIX -> stringResource(Res.string.lyrics_provider_paxsenix)
         LyricsProvider.BETTER_LYRICS -> stringResource(Res.string.lyrics_provider_betterlyrics)
         LyricsProvider.LETRAS -> stringResource(Res.string.lyrics_provider_letras)
         LyricsProvider.AI, LyricsProvider.TRANSLATOR -> ""
