@@ -1780,7 +1780,11 @@ class SharedViewModel(
                     LyricsUiPrep.warmUp(cleaned)
                     cleaned
                 } else {
-                    val cleanedTranslated = LyricsHeaderSanitizer.sanitizeTranslatedLyrics(decoded)
+                    val cleanedTranslated =
+                        LyricsHeaderSanitizer.sanitizeTranslatedLyrics(
+                            lyrics = decoded,
+                            originalLyrics = baselineForWarmup,
+                        )
                     if (baselineForWarmup != null) {
                         LyricsUiPrep.warmUpTranslation(baselineForWarmup, cleanedTranslated)
                     }
@@ -2433,7 +2437,7 @@ class SharedViewModel(
         _lyricsTranslationUiState.update { it.copy(isLoading = true) }
         try {
             val targetLanguage = dataStoreManager.translationLanguage.first().ifBlank { "pt" }
-            val cacheLanguageKey = "${targetLanguage}#v12"
+            val cacheLanguageKey = "${targetLanguage}#v13"
 
             if (bypassCache) {
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, targetLanguage)
@@ -2447,9 +2451,10 @@ class SharedViewModel(
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v9")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v10")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v11")
+                lyricsCanvasRepository.removeTranslatedLyrics(videoId, "${targetLanguage}#v12")
                 lyricsCanvasRepository.removeTranslatedLyrics(videoId, cacheLanguageKey)
             } else {
-                // 0. Local Room cache (v12 — Vagalume removed, Letras quality guard, persisted engine badge).
+                // 0. Local Room cache (v13 — polished capitalization, ellipsis matching & clean clause joins).
                 val saved =
                     lyricsCanvasRepository
                         .getSavedTranslatedLyrics(videoId, cacheLanguageKey)
