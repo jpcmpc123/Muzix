@@ -1,11 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.create_playlist_action
 import kotlin.math.roundToInt
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Columns for every grid built on [GridLibraryPlaylist] — the Library tabs, Wrapped and Mix for you.
@@ -232,15 +230,12 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                         style = typo().titleSmall,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
                                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                                .padding(top = 8.dp)
-                                                .basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
+                                                .padding(top = 8.dp),
                                     )
                                 }
                             }

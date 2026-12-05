@@ -122,6 +122,8 @@
     <string name="top_artists">Melhores artistas</string>
     <string name="your_playlist">Sua playlist</string>
     <string name="lyrics">Letras</string>
+    <string name="lyrics_preview">Prévia da letra</string>
+    <string name="show_lyrics">Mostrar letra</string>
     <string name="all">Todos</string>
     <string name="videos">Vídeos</string>
     <string name="content">Conteúdo</string>

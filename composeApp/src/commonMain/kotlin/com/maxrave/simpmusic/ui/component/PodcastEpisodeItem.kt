@@ -1,10 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.MarqueeAnimationMode
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +29,7 @@ import com.maxrave.simpmusic.utils.THUMB_SMALL_PX
 import com.maxrave.simpmusic.utils.rememberOptimizedImageRequest
 import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun PodcastEpisodeFullWidthItem(
@@ -78,30 +76,24 @@ fun PodcastEpisodeFullWidthItem(
                     text = episode.title,
                     style = typo().labelMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 Text(
                     text = "${episode.createdDay ?: ""}${if (!episode.durationString.isNullOrEmpty()) " • ${episode.durationString}" else ""}",
                     style = typo().bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 val description = episode.description
@@ -110,15 +102,12 @@ fun PodcastEpisodeFullWidthItem(
                         text = description,
                         style = typo().bodyMedium,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
             }

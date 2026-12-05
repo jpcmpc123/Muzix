@@ -286,6 +286,9 @@ fun LyricsView(
     // Embedded cards disable internal touch scrolling so the outer player scroll glides cleanly;
     // fullscreen lyrics keep full manual scrolling enabled.
     userScrollEnabled: Boolean = true,
+    // Embedded preview cards disable tapping individual lines/links so touching the preview
+    // never accidentally seeks or opens external URLs while scrolling.
+    lineClickEnabled: Boolean = true,
     // Gates playhead interpolation and auto-scroll animations while the embedded card is offscreen.
     isActiveOnScreen: Boolean = true,
     dataStoreManager: DataStoreManager = koinInject(),
@@ -609,7 +612,7 @@ fun LyricsView(
                                         customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
                                         wrappedLineSpacing = if (appleStyle) AppleMusicWrappedLineSpacing else 0.dp,
                                         modifier =
-                                            if (appleStyle) {
+                                            if (appleStyle || !lineClickEnabled) {
                                                 Modifier
                                             } else {
                                                 Modifier.clickable {
@@ -637,11 +640,14 @@ fun LyricsView(
                                         isCurrent = index == currentLineIndex,
                                         romanizedWords = romanizedWords,
                                         modifier =
-                                            Modifier
-                                                .clickable {
+                                            if (lineClickEnabled) {
+                                                Modifier.clickable {
                                                     computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
                                                         ?.let(onLineClick)
-                                                },
+                                                }
+                                            } else {
+                                                Modifier
+                                            },
                                     )
                                 }
                             }
@@ -665,11 +671,14 @@ fun LyricsView(
                                     isBold = index <= currentLineIndex || !isSynced,
                                     isCurrent = index == currentLineIndex || !isSynced,
                                     modifier =
-                                        Modifier
-                                            .clickable(enabled = isSynced) {
+                                        if (lineClickEnabled) {
+                                            Modifier.clickable(enabled = isSynced) {
                                                 computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
                                                     ?.let(onLineClick)
-                                            },
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
                                 )
                             }
                         }
@@ -693,21 +702,34 @@ fun LyricsView(
                                 subStyle = appleSubLineStyle,
                                 textMeasurer = softwareTextMeasurer,
                             )
+                        val canClickAppleLine =
+                            lineClickEnabled &&
+                                (lyricsData.lyrics.syncType == "LINE_SYNCED" ||
+                                    lyricsData.lyrics.syncType == "RICH_SYNCED")
                         Column(
                             modifier =
                                 Modifier
                                     .background(
-                                        color = if (linePressed) AppleMusicLyricPressedBackground else Color.Transparent,
+                                        color =
+                                            if (canClickAppleLine && linePressed) {
+                                                AppleMusicLyricPressedBackground
+                                            } else {
+                                                Color.Transparent
+                                            },
                                         shape = RoundedCornerShape(AppleMusicLyricCornerRadius),
-                                    ).clickable(
-                                        interactionSource = lineInteraction,
-                                        indication = null,
-                                        enabled = lyricsData.lyrics.syncType == "LINE_SYNCED" ||
-                                            lyricsData.lyrics.syncType == "RICH_SYNCED",
-                                    ) {
-                                        computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
-                                            ?.let(onLineClick)
-                                    },
+                                    ).then(
+                                        if (canClickAppleLine) {
+                                            Modifier.clickable(
+                                                interactionSource = lineInteraction,
+                                                indication = null,
+                                            ) {
+                                                computeLyricSeekPercent(line.startTimeMs, timeLine.value.total)
+                                                    ?.let(onLineClick)
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                         ) {
                             // Single unified graphicsLayer (translationY + alpha + pooled RenderEffect).
                             // On Android < 12, draws the pre-blurred 0.5x ImageBitmap across the full width
@@ -753,7 +775,7 @@ fun LyricsView(
             val effectiveFooter: (@Composable () -> Unit)? =
                 footerContent
                     ?: lyricsData.attribution?.let { attr ->
-                        { LyricsAttributionFooter(attribution = attr) }
+                        { LyricsAttributionFooter(attribution = attr, clickEnabled = lineClickEnabled) }
                     }
             effectiveFooter?.let { footer ->
                 item {
@@ -786,7 +808,10 @@ fun LyricsView(
 }
 
 @Composable
-private fun LyricsAttributionFooter(attribution: LyricsAttribution) {
+private fun LyricsAttributionFooter(
+    attribution: LyricsAttribution,
+    clickEnabled: Boolean = true,
+) {
     val uriHandler = LocalUriHandler.current
     Column(
         modifier =
@@ -800,9 +825,9 @@ private fun LyricsAttributionFooter(attribution: LyricsAttribution) {
             text = songLabel,
             style = typo().labelSmall,
             color = Color.White,
-            textDecoration = if (!attribution.songUrl.isNullOrBlank()) TextDecoration.Underline else null,
+            textDecoration = if (clickEnabled && !attribution.songUrl.isNullOrBlank()) TextDecoration.Underline else null,
             modifier =
-                if (!attribution.songUrl.isNullOrBlank()) {
+                if (clickEnabled && !attribution.songUrl.isNullOrBlank()) {
                     Modifier.clickable {
                         attribution.songUrl?.let { url ->
                             runCatching { uriHandler.openUri(url) }
@@ -819,9 +844,9 @@ private fun LyricsAttributionFooter(attribution: LyricsAttribution) {
                 text = submittedLabel,
                 style = typo().labelSmall,
                 color = Color.White.copy(alpha = 0.85f),
-                textDecoration = if (!attribution.contributorUrl.isNullOrBlank()) TextDecoration.Underline else null,
+                textDecoration = if (clickEnabled && !attribution.contributorUrl.isNullOrBlank()) TextDecoration.Underline else null,
                 modifier =
-                    if (!attribution.contributorUrl.isNullOrBlank()) {
+                    if (clickEnabled && !attribution.contributorUrl.isNullOrBlank()) {
                         Modifier.clickable {
                             attribution.contributorUrl?.let { url ->
                                 runCatching { uriHandler.openUri(url) }

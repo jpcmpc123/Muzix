@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -916,12 +915,7 @@ fun HomeItemContentPlaylist(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }
@@ -997,11 +991,6 @@ fun QuickPicksItem(
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .padding(
                                 bottom = 3.dp,
-                            ).basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
                             ),
                 )
                 Row(
@@ -1028,12 +1017,7 @@ fun QuickPicksItem(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    initialDelayMillis = 2000,
-                                    repeatDelayMillis = 2000,
-                                    velocity = 25.dp,
-                                ),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
             }
@@ -1146,11 +1130,7 @@ fun HomeItemSong(
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ).padding(vertical = 3.dp),
+                            .padding(vertical = 3.dp),
                 )
             }
         }
@@ -1246,12 +1226,7 @@ fun HomeItemVideo(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }
@@ -1347,12 +1322,7 @@ fun HomeItemArtist(
                 textAlign = TextAlign.Center,
                 modifier =
                     textWidth
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(
-                            initialDelayMillis = 2000,
-                            repeatDelayMillis = 2000,
-                            velocity = 25.dp,
-                        ),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
         }
     }
@@ -1486,11 +1456,7 @@ fun ItemVideoChart(
                             Modifier
                                 .width(210.dp)
                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    initialDelayMillis = 2000,
-                                    repeatDelayMillis = 2000,
-                                    velocity = 25.dp,
-                                ).padding(vertical = 3.dp),
+                                .padding(vertical = 3.dp),
                     )
                 }
             }
@@ -1586,12 +1552,7 @@ fun ItemArtistChart(
                     overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }
@@ -1691,12 +1652,7 @@ fun ItemTrackChart(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }

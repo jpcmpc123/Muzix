@@ -2,7 +2,6 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -254,11 +253,11 @@ private fun SuggestionTrackRow(
                 style = typo().titleSmall,
                 color = Color.White,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (track.isLive) LiveBadge(modifier = Modifier.padding(end = 6.dp))
@@ -267,11 +266,11 @@ private fun SuggestionTrackRow(
                     style = typo().bodySmall,
                     color = Color(0xC4FFFFFF),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
         }

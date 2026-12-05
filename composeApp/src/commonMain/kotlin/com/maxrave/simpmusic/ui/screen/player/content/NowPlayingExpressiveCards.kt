@@ -8,11 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
@@ -53,7 +48,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -67,13 +61,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -88,29 +85,22 @@ import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
-import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AIBadge
+import com.maxrave.simpmusic.ui.component.CompactLyricsTranslateButton
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
-import com.maxrave.simpmusic.ui.component.LyricsOffsetBar
 import com.maxrave.simpmusic.ui.component.LyricsView
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
-import com.maxrave.simpmusic.ui.component.hasTiming
-import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
-import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AvTimer
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
 import com.maxrave.simpmusic.ui.icon.Replay5
-import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Subtitles
 import com.maxrave.simpmusic.ui.icon.SubtitlesOff
-import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
 import com.maxrave.simpmusic.ui.theme.blackMoreOverlay
 import com.maxrave.simpmusic.ui.theme.overlay
 import com.maxrave.simpmusic.ui.theme.typo
@@ -123,19 +113,16 @@ import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
 import simpmusic.composeapp.generated.resources.loading_lyrics
-import simpmusic.composeapp.generated.resources.lyrics
-import simpmusic.composeapp.generated.resources.lyrics_offset
+import simpmusic.composeapp.generated.resources.lyrics_preview
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.published_at
-import simpmusic.composeapp.generated.resources.rate_lyrics
 import simpmusic.composeapp.generated.resources.reload_lyrics
 import simpmusic.composeapp.generated.resources.rich_synced
-import simpmusic.composeapp.generated.resources.share_lyrics
-import simpmusic.composeapp.generated.resources.show
+import simpmusic.composeapp.generated.resources.show_lyrics
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
 import simpmusic.composeapp.generated.resources.unsynced
 import simpmusic.composeapp.generated.resources.view_count
@@ -585,8 +572,6 @@ internal fun ExpressiveBelowTheFold(
     val colorScheme = MaterialTheme.colorScheme
     val localDensity = LocalDensity.current
     val uriHandler = LocalUriHandler.current
-    var showShareLyricsSheet by rememberSaveable { mutableStateOf(false) }
-    var showLyricsOffsetBar by rememberSaveable { mutableStateOf(false) }
     val isBelowFoldActive by remember(state.mainScrollState, state.isExpanded) {
         derivedStateOf { state.isExpanded && state.mainScrollState.value > 0 }
     }
@@ -599,17 +584,24 @@ internal fun ExpressiveBelowTheFold(
             modifier = Modifier.padding(top = 10.dp),
         ) {
             state.screenData.lyricsData?.let { lyricsData ->
+                val cardContainerColor = colorScheme.surfaceContainer
                 Surface(
-                    onClick = { actions.onShowFullscreenLyrics() },
                     shape = ExpressiveCardShape,
-                    color = colorScheme.surfaceContainer,
+                    color = cardContainerColor,
                 ) {
-                    Column(modifier = Modifier.padding(15.dp)) {
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = stringResource(Res.string.lyrics),
-                                style = typo().labelMedium,
+                                text = stringResource(Res.string.lyrics_preview),
+                                style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
                             )
                             if (lyricsData.translatedLyrics?.second == LyricsProvider.AI) {
@@ -617,99 +609,77 @@ internal fun ExpressiveBelowTheFold(
                                 AIBadge()
                             }
                             Spacer(modifier = Modifier.weight(1f))
-                            // Vote button — only when the lyrics or the translation come from SimpMusic
-                            // Lyrics. The rule itself lives on the shared contract (canVote), so a style
-                            // cannot ship without it the way the Apple Music tab did.
-                            if (lyricsData.canVote()) {
-                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    IconButton(
-                                        onClick = {
-                                            actions.onShowVoteDialog()
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.ThumbsUpDown,
-                                            contentDescription = stringResource(Res.string.rate_lyrics),
-                                            tint = colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            if (lyricsData.hasTiming()) {
-                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    IconButton(
-                                        onClick = { showLyricsOffsetBar = !showLyricsOffsetBar },
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.AvTimer,
-                                            contentDescription = stringResource(Res.string.lyrics_offset),
-                                            tint = colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                IconButton(
-                                    onClick = { showShareLyricsSheet = true },
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.Share,
-                                        contentDescription = stringResource(Res.string.share_lyrics),
-                                        tint = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                TextButton(
-                                    onClick = {
-                                        actions.onShowFullscreenLyrics()
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier =
-                                        Modifier
-                                            .height(20.dp)
-                                            .wrapContentWidth(),
-                                ) {
-                                    Text(text = stringResource(Res.string.show), color = Color.White)
-                                }
-                            }
+                            CompactLyricsTranslateButton(
+                                translationStateFlow = state.lyricsTranslationStateFlow,
+                                cardColor = cardContainerColor,
+                                onClick = actions.onToggleLyricsTranslation,
+                                onLongClick = actions.onRetranslateLyrics,
+                                spotifyCircleStyle = true,
+                            )
                         }
-                        AnimatedVisibility(
-                            visible = showLyricsOffsetBar && lyricsData.hasTiming(),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                LyricsOffsetBar(
-                                    offsetMs = state.lyricsOffsetMs.toInt(),
-                                    onOffsetChange = actions.onLyricsOffsetChange,
-                                    containerColor = colorScheme.surfaceContainerHighest,
-                                    contentColor = colorScheme.onSurface,
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(300.dp),
+                                    .height(256.dp)
+                                    .clipToBounds(),
                         ) {
                             LyricsView(
                                 lyricsData = lyricsData,
                                 timeLine = state.timelineFlow,
                                 isPlaying = state.controllerState.isPlaying,
-                                onLineClick = { fraction -> actions.onUIEvent(UIEvent.UpdateProgress(fraction)) },
-                                backgroundColor = colorScheme.surfaceContainer,
+                                onLineClick = {},
+                                backgroundColor = cardContainerColor,
+                                translationStateFlow = state.lyricsTranslationStateFlow,
                                 userScrollEnabled = false,
+                                lineClickEnabled = false,
                                 isActiveOnScreen = isBelowFoldActive,
+                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(28.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors =
+                                                    listOf(
+                                                        cardContainerColor,
+                                                        cardContainerColor.copy(alpha = 0f),
+                                                    ),
+                                            ),
+                                        ),
+                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                        .align(Alignment.BottomCenter)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors =
+                                                    listOf(
+                                                        cardContainerColor.copy(alpha = 0f),
+                                                        cardContainerColor,
+                                                    ),
+                                            ),
+                                        ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            onClick = { actions.onShowFullscreenLyrics() },
+                            shape = CircleShape,
+                            color = Color.White,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.show_lyrics),
+                                style = typo().labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = Color.Black,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             )
                         }
                     }
@@ -882,20 +852,6 @@ internal fun ExpressiveBelowTheFold(
                 ),
         )
     }
-
-    state.screenData.lyricsData?.let { lyricsData ->
-        if (showShareLyricsSheet) {
-            ShareLyricsSheet(
-                lines = lyricsData.toShareLyricsLines(),
-                songTitle = state.screenData.nowPlayingTitle,
-                artistName = state.screenData.artistName,
-                artwork = state.screenData.bitmap,
-                seedColor = state.startColor.value,
-                initialLineIndex = state.currentLyricLineIndex,
-                onDismiss = { showShareLyricsSheet = false },
-            )
-        }
-    }
 }
 
 /**
@@ -956,50 +912,38 @@ internal fun ExpressiveCollapsedToolbar(
                                 style = typo().bodyMedium,
                                 color = Color.White,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .wrapContentHeight(
                                             align = Alignment.CenterVertically,
-                                        ).basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
+                                        ),
                             )
-                            val artistRowState = rememberLazyListState()
-                            LazyRow(
-                                modifier = Modifier.mouseDragScroll(artistRowState),
-                                state = artistRowState,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                item {
-                                    AnimatedVisibility(visible = state.screenData.isExplicit) {
-                                        ExplicitBadge(
-                                            modifier =
-                                                Modifier
-                                                    .size(20.dp)
-                                                    .padding(end = 4.dp),
-                                        )
-                                    }
-                                }
-                                item(
-                                    key = state.screenData.artistName,
-                                ) {
-                                    Text(
-                                        text = state.screenData.artistName,
-                                        style = typo().bodySmall,
-                                        maxLines = 1,
+                                AnimatedVisibility(visible = state.screenData.isExplicit) {
+                                    ExplicitBadge(
                                         modifier =
                                             Modifier
-                                                .fillMaxWidth()
-                                                .wrapContentHeight(
-                                                    align = Alignment.CenterVertically,
-                                                ).basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
+                                                .size(20.dp)
+                                                .padding(end = 4.dp),
                                     )
                                 }
+                                Text(
+                                    text = state.screenData.artistName,
+                                    style = typo().bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .wrapContentHeight(
+                                                align = Alignment.CenterVertically,
+                                            ),
+                                )
                             }
                         }
                     }

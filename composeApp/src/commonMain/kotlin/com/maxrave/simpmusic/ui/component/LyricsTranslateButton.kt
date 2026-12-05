@@ -162,6 +162,7 @@ fun CompactLyricsTranslateButton(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     trailingSpacing: Dp = 0.dp,
+    spotifyCircleStyle: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val uiState by translationStateFlow.collectAsStateWithLifecycle()
@@ -178,11 +179,13 @@ fun CompactLyricsTranslateButton(
         } else {
             stringResource(Res.string.translate_lyrics)
         }
+    val buttonSize = if (spotifyCircleStyle) 36.dp else 28.dp
 
     Box(
         modifier =
             modifier
-                .size(28.dp)
+                .size(buttonSize)
+                .clip(CircleShape)
                 .semantics { contentDescription = description }
                 .combinedClickable(
                     role = Role.Button,
@@ -193,18 +196,37 @@ fun CompactLyricsTranslateButton(
     ) {
         when {
             uiState.isLoading -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    color = Color.White,
-                    strokeWidth = 1.8.dp,
-                )
+                if (spotifyCircleStyle) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.25f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = Color.White,
+                            strokeWidth = 1.8.dp,
+                        )
+                    }
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = Color.White,
+                        strokeWidth = 1.8.dp,
+                    )
+                }
             }
 
             uiState.isVisible -> {
+                val circleSize = if (spotifyCircleStyle) 34.dp else 24.dp
+                val iconSize = if (spotifyCircleStyle) 18.dp else 14.dp
                 Box(
                     modifier =
                         Modifier
-                            .size(24.dp)
+                            .size(circleSize)
                             .clip(CircleShape)
                             .background(Color.White),
                     contentAlignment = Alignment.Center,
@@ -213,14 +235,14 @@ fun CompactLyricsTranslateButton(
                         imageVector = SimpIcons.Translate,
                         contentDescription = null,
                         tint = glyphColor,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
                 Box(
                     modifier =
                         Modifier
                             .align(Alignment.TopEnd)
-                            .size(12.dp)
+                            .size(if (spotifyCircleStyle) 14.dp else 12.dp)
                             .clip(CircleShape)
                             .background(Color.White)
                             .border(width = 1.5.dp, color = glyphColor, shape = CircleShape),
@@ -230,18 +252,36 @@ fun CompactLyricsTranslateButton(
                         imageVector = SimpIcons.Close,
                         contentDescription = null,
                         tint = glyphColor,
-                        modifier = Modifier.size(7.dp),
+                        modifier = Modifier.size(if (spotifyCircleStyle) 8.dp else 7.dp),
                     )
                 }
             }
 
             else -> {
-                Icon(
-                    imageVector = SimpIcons.Translate,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
-                )
+                if (spotifyCircleStyle) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.25f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Translate,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = SimpIcons.Translate,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
         }
     }

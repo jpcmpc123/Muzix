@@ -10,13 +10,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -349,17 +346,7 @@ fun SongFullWidthItems(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .then(
-                                    if (isPlaying) {
-                                        Modifier.basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 2000,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isDownloaded) {
@@ -388,17 +375,7 @@ fun SongFullWidthItems(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .then(
-                                        if (isPlaying) {
-                                            Modifier.basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                initialDelayMillis = 2000,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
+                                    .wrapContentHeight(align = Alignment.CenterVertically),
                         )
                     }
                 }
@@ -495,17 +472,7 @@ fun SuggestItems(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .then(
-                                if (isPlaying) {
-                                    Modifier.basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 2000,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (track.isLive) LiveBadge(modifier = Modifier.padding(end = 6.dp))
@@ -518,17 +485,7 @@ fun SuggestItems(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .then(
-                                    if (isPlaying) {
-                                        Modifier.basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 2000,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
             }
@@ -673,15 +630,12 @@ fun PlaylistFullWidthItems(
                     text = title,
                     style = typo().titleSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -700,15 +654,12 @@ fun PlaylistFullWidthItems(
                         text = "$firstSubtitle${if (secondSubtitle.isNotEmpty()) " • $secondSubtitle" else ""}",
                         style = typo().bodySmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = subtitleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    initialDelayMillis = 2000,
-                                ),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
 
@@ -717,15 +668,12 @@ fun PlaylistFullWidthItems(
                         text = thirdRowSubtitle,
                         style = typo().bodySmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = subtitleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    initialDelayMillis = 2000,
-                                ),
+                                .wrapContentHeight(align = Alignment.CenterVertically),
                     )
                 }
             }
@@ -794,30 +742,24 @@ fun ArtistFullWidthItems(
                     text = name,
                     style = typo().titleSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 
                 Text(
                     text = stringResource(Res.string.artists),
                     style = typo().bodySmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = subtitleColor,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                            ),
+                            .wrapContentHeight(align = Alignment.CenterVertically),
                 )
             }
             if (rightView != null) {

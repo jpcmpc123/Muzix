@@ -6,11 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -441,29 +438,23 @@ fun ItemAlbumNotification(
                 style = typo().titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
                         .width(150.dp)
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .padding(top = 10.dp)
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        .padding(top = 10.dp),
             )
             Text(
                 text = if (isAlbum) stringResource(Res.string.album) else stringResource(Res.string.singles),
                 style = typo().bodySmall,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
                         .width(150.dp)
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .padding(top = 10.dp)
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        .padding(top = 10.dp),
             )
         }
     }

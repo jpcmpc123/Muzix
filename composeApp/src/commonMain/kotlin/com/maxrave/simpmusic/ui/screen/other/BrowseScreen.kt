@@ -7,10 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -88,6 +85,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.http.Url
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.ui.text.style.TextOverflow
 
 private val RowGap = 10.dp
 
@@ -315,14 +313,12 @@ fun BrowseScreen(
                         text = (uiState as? BrowseUIState.Success)?.page?.title ?: title.orEmpty(),
                         style = typo().titleMedium,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .wrapContentHeight(
                                     align = Alignment.CenterVertically,
-                                ).basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
                                 ),
                     )
                 },

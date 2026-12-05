@@ -1,7 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +35,7 @@ import com.maxrave.simpmusic.utils.THUMB_CARD_PX
 import com.maxrave.simpmusic.utils.findExistingArtworkBitmap
 import com.maxrave.simpmusic.utils.rememberOptimizedImageRequest
 import com.maxrave.simpmusic.utils.rememberRamFirstTransform
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Two [LibraryPlaylistGridItem]s side by side — one line of the grid layout. A lone last playlist
@@ -118,11 +118,11 @@ fun LibraryPlaylistGridItem(
             text = title,
             style = typo().titleSmall,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
+                    .fillMaxWidth(),
         )
         Row(
             verticalAlignment = Alignment.Top,
