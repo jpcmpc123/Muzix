@@ -3,24 +3,24 @@
     <style name="Theme.SimpMusic" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/simpmusic_cold_start_background</item>
         <item name="android:windowSplashScreenBackground">@color/simpmusic_cold_start_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
     </style>
 
     <style name="Theme.SimpMusic.Splash.PureBlack" parent="Theme.SimpMusic">
         <item name="android:windowBackground">@color/simpmusic_cold_start_background</item>
         <item name="android:windowSplashScreenBackground">@color/simpmusic_cold_start_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
     </style>
 
     <style name="Theme.SimpMusic.Splash.Dark" parent="Theme.SimpMusic">
         <item name="android:windowBackground">@color/simpmusic_dark_background</item>
         <item name="android:windowSplashScreenBackground">@color/simpmusic_dark_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
     </style>
 
     <style name="Theme.SimpMusic.Splash.Light" parent="Theme.SimpMusic">
         <item name="android:windowBackground">@color/simpmusic_light_background</item>
         <item name="android:windowSplashScreenBackground">@color/simpmusic_light_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
     </style>
 </resources>
