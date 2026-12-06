@@ -81,7 +81,7 @@ jobs:
 
       - name: Build Muzix Windows MSI installer and portable distributable
         run: |
-          ./gradlew :desktopApp:packageReleaseMsi :desktopApp:createReleaseDistributable --no-configuration-cache
+          ./gradlew :desktopApp:packageMsi :desktopApp:createDistributable --no-configuration-cache
 
       - name: Stage Windows release artifacts (.msi + portable .zip)
         run: |
@@ -89,14 +89,14 @@ jobs:
           VERSION=$(grep '^version-name' gradle/libs.versions.toml | head -1 | cut -d'"' -f2)
           mkdir -p dist-windows
 
-          MSI_PATH=$(find desktopApp/build/compose/binaries/main-release/msi -maxdepth 1 -name '*.msi' | head -1)
+          MSI_PATH=$(find desktopApp/build/compose/binaries/main/msi -maxdepth 1 -name '*.msi' | head -1)
           if [ -z "$MSI_PATH" ]; then
-            echo "::error::No .msi produced under desktopApp/build/compose/binaries/main-release/msi"
+            echo "::error::No .msi produced under desktopApp/build/compose/binaries/main/msi"
             exit 1
           fi
           cp "$MSI_PATH" "dist-windows/Muzix-${VERSION}-windows-x64.msi"
 
-          APP_DIR="desktopApp/build/compose/binaries/main-release/app/Muzix"
+          APP_DIR="desktopApp/build/compose/binaries/main/app/Muzix"
           if [ ! -d "$APP_DIR" ]; then
             echo "::error::Portable app directory missing at $APP_DIR"
             exit 1
