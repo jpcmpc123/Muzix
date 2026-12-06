@@ -765,11 +765,14 @@ internal fun ExpressiveTrackInfoRow(
                 style = typo().titleMedium,
                 color = Color.White,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically),
+                        .wrapContentHeight(align = Alignment.CenterVertically)
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            animationMode = MarqueeAnimationMode.Immediately,
+                        ).focusable(),
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(
@@ -789,11 +792,14 @@ internal fun ExpressiveTrackInfoRow(
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                            ).focusable()
                             .clickable {
                                 actions.onNavigateToArtist()
                             },

@@ -1692,13 +1692,15 @@ fun NowPlayingContentSpotify(
                                     style = typo().bodyMedium,
                                     color = Color.White,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
                                             .wrapContentHeight(
                                                 align = Alignment.CenterVertically,
-                                            ),
+                                            ).basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ).focusable(),
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1715,13 +1717,16 @@ fun NowPlayingContentSpotify(
                                         text = state.screenData.artistName,
                                         style = typo().bodySmall,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             Modifier
                                                 .weight(1f)
                                                 .wrapContentHeight(
                                                     align = Alignment.CenterVertically,
-                                                ).graphicsLayer { },
+                                                ).graphicsLayer { }
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    animationMode = MarqueeAnimationMode.Immediately,
+                                                ).focusable(),
                                     )
                                 }
                             }
@@ -1837,12 +1842,15 @@ internal fun NowPlayingTrackInfoRow(
                 text = state.screenData.nowPlayingTitle,
                 style = typo().titleMedium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = Color.White,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically),
+                        .wrapContentHeight(align = Alignment.CenterVertically)
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            animationMode = MarqueeAnimationMode.Immediately,
+                        ).focusable(),
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(
@@ -1862,12 +1870,15 @@ internal fun NowPlayingTrackInfoRow(
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .graphicsLayer { }
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                            ).focusable()
                             .clickable {
                                 actions.onNavigateToArtist()
                             },
