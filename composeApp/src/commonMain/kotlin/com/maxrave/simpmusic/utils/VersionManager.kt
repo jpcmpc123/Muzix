@@ -36,11 +36,18 @@ object VersionManager {
  * build is already ahead of it (dev and beta builds run ahead of the latest release). A hotfix
  * ("2.3.0-hf") has the same numbers as the release it fixes, so only its name tells it apart.
  */
+internal fun normalizeReleaseTagVersion(tag: String): String {
+    val trimmed = tag.trim()
+    val prefixes = listOf("desktop-v", "windows-v", "android-v", "v")
+    val match = prefixes.firstOrNull { trimmed.startsWith(it, ignoreCase = true) }
+    return if (match != null) trimmed.substring(match.length) else trimmed
+}
+
 internal fun isNewerRelease(
     current: String,
     tag: String,
 ): Boolean {
-    val release = tag.trim().removePrefix("v")
+    val release = normalizeReleaseTagVersion(tag)
     return release != current && compareVersions(current, release) <= 0
 }
 

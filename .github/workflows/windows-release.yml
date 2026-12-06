@@ -10,6 +10,8 @@ on:
   push:
     tags:
       - 'v*'
+      - 'desktop-v*'
+      - 'windows-v*'
 
 permissions:
   contents: write
@@ -62,6 +64,9 @@ jobs:
 
       - name: Generate aboutLibraries.json
         run: ./gradlew exportLibraryDefinitions
+
+      - name: Run composeApp JVM unit tests
+        run: ./gradlew :composeApp:jvmTest --build-cache
 
       - name: Download and verify Windows x64 libmpv natives
         run: |
@@ -118,7 +123,7 @@ jobs:
           path: dist-windows/Muzix-*
 
       - name: Attach Windows installers to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(github.ref, 'refs/tags/windows-v') || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
@@ -129,7 +134,13 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
           fi
-          VERSION="${TAG#v}"
+          VERSION="${TAG#desktop-v}"
+          VERSION="${VERSION#windows-v}"
+          VERSION="${VERSION#v}"
+          IS_DESKTOP_ONLY=false
+          case "$TAG" in
+            desktop-v*|windows-v*) IS_DESKTOP_ONLY=true ;;
+          esac
           NOTES_FILE="changelogs/${VERSION}/pt-BR.md"
           if [ ! -f "$NOTES_FILE" ]; then
             NOTES_FILE="/tmp/release-notes.md"
@@ -137,6 +148,14 @@ jobs:
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber dist-windows/Muzix-*
+          elif [ "$IS_DESKTOP_ONLY" = "true" ]; then
+            # PC-only releases keep GitHub /releases/latest pointing at the latest Android release
+            # so already-installed phones never get prompted for Windows-only updates.
+            gh release create "$TAG" \
+              --title "Muzix Desktop v${VERSION}" \
+              --latest=false \
+              --notes-file "$NOTES_FILE" \
+              dist-windows/Muzix-*
           else
             gh release create "$TAG" \
               --title "Muzix ${TAG}" \

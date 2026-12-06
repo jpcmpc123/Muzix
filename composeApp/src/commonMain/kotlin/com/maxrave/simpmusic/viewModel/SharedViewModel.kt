@@ -1528,45 +1528,22 @@ class SharedViewModel(
                 System.currentTimeMillis().toString(),
             )
             try {
+                val currentPlatform = getPlatform()
                 val update =
                     withContext(Dispatchers.IO) {
                         HttpClient(CIO).use { client ->
                             val httpResponse =
-                                client.get("https://api.github.com/repos/jpcmpc123/Muzix/releases/latest") {
+                                client.get("https://api.github.com/repos/jpcmpc123/Muzix/releases?per_page=15") {
                                     header(HttpHeaders.Accept, "application/vnd.github+json")
                                     header(HttpHeaders.UserAgent, "Muzix")
                                 }
                             if (!httpResponse.status.isSuccess()) {
                                 error("GitHub release check failed: HTTP ${httpResponse.status.value}")
                             }
-                            val obj = Json.parseToJsonElement(httpResponse.bodyAsText()).jsonObject
-                            val tagName = obj["tag_name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@use null
-                            val assets =
-                                obj["assets"]
-                                    ?.jsonArray
-                                    ?.mapNotNull { element ->
-                                        val assetObj = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
-                                        val name = assetObj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.endsWith(".apk", ignoreCase = true) } ?: return@mapNotNull null
-                                        val downloadUrl = assetObj["browser_download_url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                        val sizeBytes = assetObj["size"]?.jsonPrimitive?.longOrNull ?: 0L
-                                        val digestRaw = assetObj["digest"]?.jsonPrimitive?.contentOrNull
-                                        val sha256 =
-                                            digestRaw
-                                                ?.substringAfter("sha256:", missingDelimiterValue = "")
-                                                ?.takeIf { it.length == 64 }
-                                        ReleaseAsset(
-                                            name = name,
-                                            downloadUrl = downloadUrl,
-                                            sizeBytes = sizeBytes,
-                                            sha256 = sha256,
-                                        )
-                                    }.orEmpty()
-                            UpdateData(
-                                tagName = tagName,
-                                releaseTime = obj["published_at"]?.jsonPrimitive?.contentOrNull,
-                                body = obj["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                                releaseUrl = obj["html_url"]?.jsonPrimitive?.contentOrNull,
-                                assets = assets,
+                            com.maxrave.simpmusic.utils.selectLatestUpdateForPlatform(
+                                releasesJson = httpResponse.bodyAsText(),
+                                platform = currentPlatform,
+                                desktopOsName = currentPlatform.osName(),
                             )
                         }
                     }
