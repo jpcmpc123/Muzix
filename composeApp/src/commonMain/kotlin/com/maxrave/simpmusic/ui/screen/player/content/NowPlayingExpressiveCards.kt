@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -601,7 +602,7 @@ internal fun ExpressiveBelowTheFold(
                         ) {
                             Text(
                                 text = stringResource(Res.string.lyrics_preview),
-                                style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = typo().titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                                 color = Color.White,
                             )
                             if (lyricsData.translatedLyrics?.second == LyricsProvider.AI) {
@@ -677,9 +678,14 @@ internal fun ExpressiveBelowTheFold(
                         ) {
                             Text(
                                 text = stringResource(Res.string.show_lyrics),
-                                style = typo().labelLarge.copy(fontWeight = FontWeight.Bold),
+                                style =
+                                    typo().titleSmall.copy(
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
                                 color = Color.Black,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
                             )
                         }
                     }
