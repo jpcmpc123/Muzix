@@ -477,7 +477,7 @@ fun MiniPlayer(
                             ) { target ->
                                 if (target != null) {
                                     val isCurrentTarget = target.videoId == songEntity?.videoId
-                                    val artistText = target.artistName.connectArtists()
+                                    val artistText = target.artistName?.connectArtists().orEmpty()
                                     Column(
                                         Modifier
                                             .wrapContentHeight()
