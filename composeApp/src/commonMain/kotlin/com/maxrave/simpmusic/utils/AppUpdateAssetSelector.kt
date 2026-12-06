@@ -131,6 +131,7 @@ internal fun selectLatestUpdateForPlatform(
             when (platform) {
                 Platform.Android -> allAssets.filter { it.name.endsWith(".apk", ignoreCase = true) }
                 Platform.Desktop -> allAssets.filter { isDesktopAssetForOs(it.name, desktopOsName) }
+                Platform.iOS -> allAssets.filter { it.name.endsWith(".ipa", ignoreCase = true) }
             }
         if (platformAssets.isEmpty()) continue
 
