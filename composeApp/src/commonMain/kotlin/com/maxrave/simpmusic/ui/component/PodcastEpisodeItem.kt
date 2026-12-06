@@ -5,12 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.maxrave.domain.data.model.podcast.PodcastBrowse
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -29,7 +29,6 @@ import com.maxrave.simpmusic.utils.THUMB_SMALL_PX
 import com.maxrave.simpmusic.utils.rememberOptimizedImageRequest
 import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
-import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun PodcastEpisodeFullWidthItem(
@@ -38,6 +37,7 @@ fun PodcastEpisodeFullWidthItem(
     onClick: (String) -> Unit,
     onMoreClickListener: (() -> Unit)? = null,
 ) {
+    val hasTrailingAction = onMoreClickListener != null
     Box(
         modifier =
             modifier
@@ -46,10 +46,14 @@ fun PodcastEpisodeFullWidthItem(
     ) {
         Row(
             Modifier
-                .padding(vertical = 10.dp, horizontal = 15.dp)
-                .fillMaxWidth(),
+                .padding(
+                    start = 16.dp,
+                    end = if (hasTrailingAction) 4.dp else 16.dp,
+                    top = 8.dp,
+                    bottom = 8.dp,
+                ).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(10.dp))
             Box(modifier = Modifier.size(50.dp)) {
                 val thumbRequest =
                     rememberOptimizedImageRequest(
@@ -69,13 +73,13 @@ fun PodcastEpisodeFullWidthItem(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 20.dp, end = 10.dp)
+                    .padding(start = 14.dp, end = if (hasTrailingAction) 2.dp else 0.dp)
                     .align(Alignment.CenterVertically),
             ) {
                 Text(
                     text = episode.title,
-                    style = typo().labelMedium,
-                    maxLines = 1,
+                    style = typo().labelMedium.copy(lineHeight = 20.sp),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier =
@@ -93,6 +97,7 @@ fun PodcastEpisodeFullWidthItem(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .padding(top = 2.dp)
                             .wrapContentHeight(align = Alignment.CenterVertically),
                 )
 

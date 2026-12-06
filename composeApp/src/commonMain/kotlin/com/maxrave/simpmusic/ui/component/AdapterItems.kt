@@ -935,7 +935,7 @@ fun QuickPicksItem(
         modifier =
             Modifier
                 .wrapContentHeight()
-                .width(widthDp - 30.dp)
+                .width(widthDp - 24.dp)
                 .focusable(true)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
@@ -948,7 +948,12 @@ fun QuickPicksItem(
                 Modifier
                     .fillMaxWidth()
                     // 44dp artwork plus this padding is the grid's cell: 64dp, or 56dp on Android.
-                    .padding(horizontal = 10.dp, vertical = if (compactCards) 6.dp else 10.dp),
+                    .padding(
+                        start = 8.dp,
+                        end = 6.dp,
+                        top = if (compactCards) 6.dp else 10.dp,
+                        bottom = if (compactCards) 6.dp else 10.dp,
+                    ),
         ) {
             val imageRequest =
                 rememberOptimizedImageRequest(
@@ -971,8 +976,9 @@ fun QuickPicksItem(
             )
             Column(
                 Modifier
+                    .weight(1f)
                     .padding(
-                        start = 16.dp,
+                        start = 12.dp,
                     ).align(Alignment.CenterVertically),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -1623,8 +1629,9 @@ fun ItemTrackChart(
             )
             Column(
                 Modifier
+                    .weight(1f)
                     .padding(
-                        start = 20.dp,
+                        start = 14.dp,
                     ).align(Alignment.CenterVertically),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {

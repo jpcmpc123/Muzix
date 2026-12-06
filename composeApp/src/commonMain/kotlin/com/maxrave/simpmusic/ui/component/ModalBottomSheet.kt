@@ -1150,7 +1150,7 @@ fun QueueBottomSheet(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(10.dp),
+                            .padding(vertical = 4.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

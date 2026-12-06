@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_FAST_MS
@@ -246,13 +247,17 @@ fun SongFullWidthItems(
                         },
                     ),
         ) {
+            val hasTrailingControl = (onMoreClickListener != null && !selectionMode) || rightView != null || shouldShowDragHandle
             Row(
                 Modifier
-                    .padding(vertical = 6.dp, horizontal = 15.dp)
-                    .fillMaxWidth(),
+                    .padding(
+                        start = 16.dp,
+                        end = if (hasTrailingControl) 4.dp else 16.dp,
+                        top = 6.dp,
+                        bottom = 6.dp,
+                    ).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(modifier = Modifier.width(8.dp))
                 if (selectionMode) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -333,14 +338,14 @@ fun SongFullWidthItems(
                 Column(
                     Modifier
                         .weight(1f)
-                        .padding(start = 12.dp, end = 10.dp)
+                        .padding(start = 14.dp, end = if (hasTrailingControl) 2.dp else 0.dp)
                         .align(Alignment.CenterVertically),
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     Text(
                         text = track?.title ?: songEntity?.title ?: "",
-                        style = typo().titleSmall,
-                        maxLines = 1,
+                        style = typo().titleSmall.copy(lineHeight = 18.sp),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = contentColor,
                         modifier =
@@ -348,6 +353,7 @@ fun SongFullWidthItems(
                                 .fillMaxWidth()
                                 .wrapContentHeight(align = Alignment.CenterVertically),
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isDownloaded) {
                             Icon(
@@ -460,13 +466,13 @@ fun SuggestItems(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 12.dp, end = 10.dp)
+                    .padding(start = 12.dp, end = 2.dp)
                     .align(Alignment.CenterVertically),
             ) {
                 Text(
                     text = track.title,
-                    style = typo().titleSmall,
-                    maxLines = 1,
+                    style = typo().titleSmall.copy(lineHeight = 18.sp),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
@@ -474,6 +480,7 @@ fun SuggestItems(
                             .fillMaxWidth()
                             .wrapContentHeight(align = Alignment.CenterVertically),
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (track.isLive) LiveBadge(modifier = Modifier.padding(end = 6.dp))
                     Text(
@@ -596,14 +603,13 @@ fun PlaylistFullWidthItems(
         Row(
             Modifier
                 .padding(
-                    vertical = if (compactStartPadding) 8.dp else 10.dp,
-                    horizontal = if (compactStartPadding) 16.dp else 15.dp,
+                    start = 16.dp,
+                    end = if (rightView != null) 4.dp else 16.dp,
+                    top = if (compactStartPadding) 8.dp else 10.dp,
+                    bottom = if (compactStartPadding) 8.dp else 10.dp,
                 ).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!compactStartPadding) {
-                Spacer(modifier = Modifier.width(8.dp))
-            }
             Box(modifier = Modifier.size(thumbSize)) {
                 AsyncImage(
                     model = imageRequest,
@@ -623,13 +629,13 @@ fun PlaylistFullWidthItems(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = if (compactStartPadding) 14.dp else 12.dp, end = 10.dp)
+                    .padding(start = 14.dp, end = if (rightView != null) 2.dp else 0.dp)
                     .align(Alignment.CenterVertically),
             ) {
                 Text(
                     text = title,
-                    style = typo().titleSmall,
-                    maxLines = 1,
+                    style = typo().titleSmall.copy(lineHeight = 18.sp),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
@@ -637,6 +643,7 @@ fun PlaylistFullWidthItems(
                             .fillMaxWidth()
                             .wrapContentHeight(align = Alignment.CenterVertically),
                 )
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (shouldPin) {
@@ -714,11 +721,14 @@ fun ArtistFullWidthItems(
     ) {
         Row(
             Modifier
-                .padding(vertical = 10.dp, horizontal = 15.dp)
-                .fillMaxWidth(),
+                .padding(
+                    start = 16.dp,
+                    end = if (rightView != null) 4.dp else 16.dp,
+                    top = 10.dp,
+                    bottom = 10.dp,
+                ).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
                     model = imageRequest,
@@ -735,13 +745,13 @@ fun ArtistFullWidthItems(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 12.dp, end = 10.dp)
+                    .padding(start = 14.dp, end = if (rightView != null) 2.dp else 0.dp)
                     .align(Alignment.CenterVertically),
             ) {
                 Text(
                     text = name,
-                    style = typo().titleSmall,
-                    maxLines = 1,
+                    style = typo().titleSmall.copy(lineHeight = 18.sp),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     modifier =
@@ -749,6 +759,7 @@ fun ArtistFullWidthItems(
                             .fillMaxWidth()
                             .wrapContentHeight(align = Alignment.CenterVertically),
                 )
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = stringResource(Res.string.artists),
