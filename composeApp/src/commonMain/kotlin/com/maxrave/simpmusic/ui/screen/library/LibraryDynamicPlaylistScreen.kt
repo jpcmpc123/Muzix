@@ -99,7 +99,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.cached
 import simpmusic.composeapp.generated.resources.downloaded
@@ -568,14 +567,11 @@ fun LibraryDynamicPlaylistScreen(
         // library total while the user is typing in the search bar.
         val subtitle =
             when (type) {
-                LibraryDynamicPlaylistType.Favorite ->
-                    stringResource(Res.string.album_length, favorite.size.toString(), "")
-                LibraryDynamicPlaylistType.MostPlayed ->
-                    stringResource(Res.string.album_length, mostPlayed.size.toString(), "")
-                LibraryDynamicPlaylistType.Downloaded ->
-                    stringResource(Res.string.album_length, downloaded.size.toString(), "")
-                LibraryDynamicPlaylistType.Cached ->
-                    stringResource(Res.string.album_length, cached.size.toString(), "")
+                LibraryDynamicPlaylistType.Favorite,
+                LibraryDynamicPlaylistType.MostPlayed,
+                LibraryDynamicPlaylistType.Downloaded,
+                LibraryDynamicPlaylistType.Cached,
+                -> null
                 LibraryDynamicPlaylistType.Followed ->
                     "${followed.size} ${stringResource(Res.string.artists)}"
                 is LibraryDynamicPlaylistType.MonthlyRecap ->

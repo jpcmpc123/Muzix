@@ -1407,4 +1407,6 @@
     <string name="desktop_header_search_placeholder">Search songs, artists, albums… (Ctrl+K)</string>
     <string name="desktop_header_sign_in">Sign in</string>
     <string name="desktop_tray_minimized_notice">Muzix continues running in the system tray</string>
+    <string name="duration_hours_short">hr</string>
+    <string name="duration_minutes_short">min</string>
 </resources>

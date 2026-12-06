@@ -1384,4 +1384,6 @@
     <string name="desktop_header_search_placeholder">Buscar músicas, artistas, álbuns… (Ctrl+K)</string>
     <string name="desktop_header_sign_in">Entrar</string>
     <string name="desktop_tray_minimized_notice">O Muzix continua rodando na bandeja do sistema</string>
+    <string name="duration_hours_short">h</string>
+    <string name="duration_minutes_short">min</string>
 </resources>

@@ -203,7 +203,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.change_order
@@ -1262,18 +1261,7 @@ fun LocalPlaylistScreen(
                                         }
                                     }
                                 }
-                                Text(
-                                    text =
-                                        stringResource(
-                                            Res.string.album_length,
-                                            (uiState.trackCount).toString(),
-                                            "",
-                                        ),
-                                    color = Color.White,
-                                    style = typo().bodyMedium,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                                Column {
+                                Column(modifier = Modifier.padding(top = 8.dp)) {
                                     Row(horizontalArrangement = Arrangement.SpaceBetween) {
                                         // Match the Apple Music action buttons: flat white@12% pill, white content.
                                         Row(
@@ -1335,8 +1323,10 @@ fun LocalPlaylistScreen(
                 }
             }
         }
-        item(key = "local_add_a_song_row", contentType = "add_a_song_row") {
-            AddSongToPlaylistRow(onClick = { showAddSongSheet = true })
+        if (!selectionState.isActive) {
+            item(key = "local_add_a_song_row", contentType = "add_a_song_row") {
+                AddSongToPlaylistRow(onClick = { showAddSongSheet = true })
+            }
         }
         if (trackPagingItems.itemCount == 0 && uiState.loadState != LocalPlaylistState.PlaylistLoadState.Loading) {
             item(key = "local_playlist_no_tracks_yet", contentType = "empty_hint") {

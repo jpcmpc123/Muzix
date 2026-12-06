@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import com.maxrave.domain.data.model.browse.album.Track
@@ -63,8 +64,8 @@ import simpmusic.composeapp.generated.resources.related_playlists
 import simpmusic.composeapp.generated.resources.suggestions
 
 /**
- * Full-width "+ Add a song" row shown in editable playlists, matching YouTube Music's layout
- * while adopting Muzix's translucent white tile over the dark blurred playlist backdrop.
+ * Full-width "+ Add a song" row shown in editable playlists, matching [SongFullWidthItems]
+ * geometry pixel-for-pixel (48dp tile at 16dp start padding, 14dp gap, 6dp vertical padding).
  */
 @Composable
 fun AddSongToPlaylistRow(
@@ -76,10 +77,9 @@ fun AddSongToPlaylistRow(
             modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 6.dp, horizontal = 15.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.width(8.dp))
         Box(
             modifier =
                 Modifier
@@ -97,9 +97,14 @@ fun AddSongToPlaylistRow(
         }
         Text(
             text = stringResource(Res.string.add_a_song),
-            style = typo().titleSmall,
+            style = typo().titleSmall.copy(lineHeight = 18.sp),
             color = Color.White,
-            modifier = Modifier.padding(start = 12.dp, end = 10.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp),
         )
     }
 }

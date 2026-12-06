@@ -133,16 +133,17 @@ import org.jetbrains.compose.resources.stringResource
 import com.maxrave.domain.repository.SongRepository
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.maxrave.simpmusic.utils.buildCollectionMetadataSubtitle
+import com.maxrave.simpmusic.utils.formatCollectionDurationLabel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
-import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.album_recommendations_title
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
-import simpmusic.composeapp.generated.resources.no_description
+import simpmusic.composeapp.generated.resources.duration_hours_short
+import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.other_version
-import simpmusic.composeapp.generated.resources.year_and_category
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -459,12 +460,23 @@ fun AlbumScreen(
                                                             },
                                                     )
                                                     Spacer(modifier = Modifier.height(2.dp))
+                                                    val hoursShort = stringResource(Res.string.duration_hours_short)
+                                                    val minutesShort = stringResource(Res.string.duration_minutes_short)
+                                                    val albumDurationLabel =
+                                                        remember(uiState.listTrack, uiState.length, hoursShort, minutesShort) {
+                                                            formatCollectionDurationLabel(
+                                                                tracks = uiState.listTrack,
+                                                                fallbackRawLength = uiState.length,
+                                                                hoursShort = hoursShort,
+                                                                minutesShort = minutesShort,
+                                                            )
+                                                        }
                                                     Text(
                                                         text =
-                                                            stringResource(
-                                                                Res.string.year_and_category,
-                                                                uiState.year,
+                                                            buildCollectionMetadataSubtitle(
                                                                 stringResource(Res.string.album),
+                                                                uiState.year,
+                                                                albumDurationLabel,
                                                             ),
                                                         style = typo().bodyMedium,
                                                         color = Color(0xC4FFFFFF),
@@ -610,12 +622,23 @@ fun AlbumScreen(
                                                                 },
                                                         )
                                                         Spacer(modifier = Modifier.height(6.dp))
+                                                        val hoursShort = stringResource(Res.string.duration_hours_short)
+                                                        val minutesShort = stringResource(Res.string.duration_minutes_short)
+                                                        val albumDurationLabel =
+                                                            remember(uiState.listTrack, uiState.length, hoursShort, minutesShort) {
+                                                                formatCollectionDurationLabel(
+                                                                    tracks = uiState.listTrack,
+                                                                    fallbackRawLength = uiState.length,
+                                                                    hoursShort = hoursShort,
+                                                                    minutesShort = minutesShort,
+                                                                )
+                                                            }
                                                         Text(
                                                             text =
-                                                                stringResource(
-                                                                    Res.string.year_and_category,
-                                                                    uiState.year,
+                                                                buildCollectionMetadataSubtitle(
                                                                     stringResource(Res.string.album),
+                                                                    uiState.year,
+                                                                    albumDurationLabel,
                                                                 ),
                                                             style = typo().labelMedium,
                                                             color = Color(0xC4FFFFFF),
@@ -972,32 +995,21 @@ fun AlbumScreen(
                                                     }
                                                 }
                                             }
-                                            DescriptionView(
-                                                text =
-                                                    uiState.description?.let {
-                                                        it.ifEmpty { null }
-                                                    } ?: stringResource(Res.string.no_description),
-                                                onTimeClicked = { raw ->
-                                                    // Don't handle time click
-                                                },
-                                                onURLClicked = { url ->
-                                                    uriHandler.openUri(
-                                                        url,
-                                                    )
-                                                },
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                            )
-                                            Text(
-                                                text =
-                                                    stringResource(
-                                                        Res.string.album_length,
-                                                        (uiState.trackCount).toString(),
-                                                        uiState.length,
-                                                    ),
-                                                color = Color.White,
-                                                style = typo().bodyMedium,
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                            )
+                                            val albumDescription = uiState.description?.trim().orEmpty()
+                                            if (albumDescription.isNotEmpty()) {
+                                                DescriptionView(
+                                                    text = albumDescription,
+                                                    onTimeClicked = { raw ->
+                                                        // Don't handle time click
+                                                    },
+                                                    onURLClicked = { url ->
+                                                        uriHandler.openUri(
+                                                            url,
+                                                        )
+                                                    },
+                                                    modifier = Modifier.padding(vertical = 8.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }

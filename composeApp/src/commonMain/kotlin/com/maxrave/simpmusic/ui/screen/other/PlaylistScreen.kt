@@ -161,13 +161,15 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.maxrave.simpmusic.utils.buildCollectionMetadataSubtitle
+import com.maxrave.simpmusic.utils.formatCollectionDurationLabel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
+import simpmusic.composeapp.generated.resources.duration_hours_short
+import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.error
-import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlist_no_tracks_yet
 import simpmusic.composeapp.generated.resources.radio
@@ -611,14 +613,38 @@ fun PlaylistScreen(
                                                             }
                                                         }
                                                         Spacer(modifier = Modifier.height(2.dp))
-                                                        Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
+                                                        val hoursShort = stringResource(Res.string.duration_hours_short)
+                                                        val minutesShort = stringResource(Res.string.duration_minutes_short)
+                                                        val playlistDurationLabel =
+                                                            remember(tracks, tracksListState, data.trackCount, data.isRadio, hoursShort, minutesShort) {
+                                                                if (!data.isRadio &&
+                                                                    tracks.isNotEmpty() &&
+                                                                    (tracksListState == ListState.PAGINATION_EXHAUST || tracks.size >= data.trackCount)
+                                                                ) {
+                                                                    formatCollectionDurationLabel(
+                                                                        tracks = tracks,
+                                                                        fallbackRawLength = null,
+                                                                        hoursShort = hoursShort,
+                                                                        minutesShort = minutesShort,
+                                                                    )
                                                                 } else {
-                                                                    stringResource(Res.string.playlist)
+                                                                    null
                                                                 }
-                                                            } • ${data.year}",
+                                                            }
+                                                        val categoryLabel =
+                                                            if (data.isRadio) {
+                                                                stringResource(Res.string.radio)
+                                                            } else {
+                                                                stringResource(Res.string.playlist)
+                                                            }
+                                                        val unlimitedLabel = if (data.isRadio) stringResource(Res.string.unlimited) else null
+                                                        Text(
+                                                            text =
+                                                                if (data.isRadio) {
+                                                                    buildCollectionMetadataSubtitle(categoryLabel, unlimitedLabel)
+                                                                } else {
+                                                                    buildCollectionMetadataSubtitle(categoryLabel, data.year, playlistDurationLabel)
+                                                                },
                                                             style = typo().bodyMedium,
                                                             color = Color(0xC4FFFFFF),
                                                             textAlign = TextAlign.Center,
@@ -776,14 +802,38 @@ fun PlaylistScreen(
                                                                     },
                                                             )
                                                             Spacer(modifier = Modifier.height(6.dp))
-                                                            Text(
-                                                                text = "${
-                                                                    if (data.isRadio) {
-                                                                        stringResource(Res.string.radio)
+                                                            val hoursShort = stringResource(Res.string.duration_hours_short)
+                                                            val minutesShort = stringResource(Res.string.duration_minutes_short)
+                                                            val playlistDurationLabel =
+                                                                remember(tracks, tracksListState, data.trackCount, data.isRadio, hoursShort, minutesShort) {
+                                                                    if (!data.isRadio &&
+                                                                        tracks.isNotEmpty() &&
+                                                                        (tracksListState == ListState.PAGINATION_EXHAUST || tracks.size >= data.trackCount)
+                                                                    ) {
+                                                                        formatCollectionDurationLabel(
+                                                                            tracks = tracks,
+                                                                            fallbackRawLength = null,
+                                                                            hoursShort = hoursShort,
+                                                                            minutesShort = minutesShort,
+                                                                        )
                                                                     } else {
-                                                                        stringResource(Res.string.playlist)
+                                                                        null
                                                                     }
-                                                                } • ${data.year}",
+                                                                }
+                                                            val categoryLabel =
+                                                                if (data.isRadio) {
+                                                                    stringResource(Res.string.radio)
+                                                                } else {
+                                                                    stringResource(Res.string.playlist)
+                                                                }
+                                                            val unlimitedLabel = if (data.isRadio) stringResource(Res.string.unlimited) else null
+                                                            Text(
+                                                                text =
+                                                                    if (data.isRadio) {
+                                                                        buildCollectionMetadataSubtitle(categoryLabel, unlimitedLabel)
+                                                                    } else {
+                                                                        buildCollectionMetadataSubtitle(categoryLabel, data.year, playlistDurationLabel)
+                                                                    },
                                                                 style = typo().labelMedium,
                                                                 color = Color(0xC4FFFFFF),
                                                             )
@@ -1167,41 +1217,22 @@ fun PlaylistScreen(
                                                     }
                                                 }
                                                 val uriHandler = LocalUriHandler.current
-                                                DescriptionView(
-                                                    modifier =
-                                                        Modifier
-                                                            .padding(
-                                                                top = 8.dp,
-                                                            ),
-                                                    text =
-                                                        state.data.description.let {
-                                                            if (!it.isNullOrEmpty()) {
-                                                                it
-                                                            } else {
-                                                                stringResource(Res.string.no_description)
-                                                            }
+                                                val playlistDescription = state.data.description?.trim().orEmpty()
+                                                if (playlistDescription.isNotEmpty()) {
+                                                    DescriptionView(
+                                                        modifier =
+                                                            Modifier
+                                                                .padding(
+                                                                    top = 8.dp,
+                                                                ),
+                                                        text = playlistDescription,
+                                                        limitLine = 3,
+                                                        onTimeClicked = {},
+                                                        onURLClicked = { url ->
+                                                            uriHandler.openUri(url)
                                                         },
-                                                    limitLine = 3,
-                                                    onTimeClicked = {},
-                                                    onURLClicked = { url ->
-                                                        uriHandler.openUri(url)
-                                                    },
-                                                )
-                                                Text(
-                                                    text =
-                                                        if (data.isRadio) {
-                                                            stringResource(Res.string.unlimited)
-                                                        } else {
-                                                            stringResource(
-                                                                Res.string.album_length,
-                                                                (data.trackCount).toString(),
-                                                                "",
-                                                            )
-                                                        },
-                                                    color = Color.White,
-                                                    style = typo().bodyMedium,
-                                                    modifier = Modifier.padding(vertical = 8.dp),
-                                                )
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1220,8 +1251,10 @@ fun PlaylistScreen(
                     }
                     val isEditablePlaylist = isYourYouTubePlaylist && !data.isRadio && data.id.removePrefix("VL") != "LM"
                     if (!showSearchBar && isEditablePlaylist) {
-                        item(key = "add_a_song_row", contentType = "add_a_song_row") {
-                            AddSongToPlaylistRow(onClick = { showAddSongSheet = true })
+                        if (!selectionState.isActive) {
+                            item(key = "add_a_song_row", contentType = "add_a_song_row") {
+                                AddSongToPlaylistRow(onClick = { showAddSongSheet = true })
+                            }
                         }
                         if (filteredTrack.isEmpty() && tracksListState == ListState.PAGINATION_EXHAUST) {
                             item(key = "playlist_no_tracks_yet", contentType = "empty_hint") {
