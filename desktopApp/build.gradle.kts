@@ -128,8 +128,8 @@ tasks.named<hydraulic.conveyor.gradle.WriteConveyorConfigTask>("writeConveyorCon
     doLast {
         destination.get().asFile.appendText(
             """
-            |app.fsname = simpmusic
-            |app.display-name = SimpMusic
+            |app.fsname = muzix
+            |app.display-name = Muzix
             |app.rdns-name = com.maxrave.simpmusic
             |
             |// Override the Gradle-detected classpath with the ProGuard'd
@@ -167,7 +167,9 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            packageName = "SimpMusic"
+            packageName = "Muzix"
+            description = "Muzix - Desktop YouTube Music Client"
+            vendor = "Muzix"
             macOS {
                 val formatedDate =
                     Instant.now().let {
@@ -214,6 +216,12 @@ compose.desktop {
                         .get()
                         .removeSuffix("-hf")
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
+                menuGroup = "Muzix"
+                menu = true
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "c7d41b36-4f2e-4c9a-9f51-6e2b7a91c082"
             }
             linux {
                 includeAllModules = true

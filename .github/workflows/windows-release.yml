@@ -1,0 +1,145 @@
+name: Muzix Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub release tag (e.g. v1.0.82) to attach Windows installers to'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    name: Build Muzix Windows Installer (.msi) & Portable (.zip)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Swap core submodule for the three-layers fix fork
+        run: |
+          rm -rf core
+          git clone --depth 1 --branch fix/playback-three-layers https://github.com/jpcmpc123/core.git core
+          if [ -s .github/patches/core-optimizations.patch ]; then
+            git -C core apply ../.github/patches/core-optimizations.patch
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+          cache: 'gradle'
+
+      - name: Write optional secrets
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_JVM }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+        run: |
+          echo "SENTRY_DSN=${SENTRY_DSN}" > ./local.properties
+          echo "SENTRY_AUTH_TOKEN=${SENTRY_AUTH_TOKEN}" >> ./local.properties
+          echo "LASTFM_API_KEY=${LASTFM_API_KEY}" >> ./local.properties
+          echo "LASTFM_SECRET=${LASTFM_SECRET}" >> ./local.properties
+          echo "DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID}" >> ./local.properties
+
+      - name: Update build product flavor
+        run: |
+          echo "" >> ./gradle.properties
+          echo "isFullBuild=true" >> ./gradle.properties
+
+      - name: Generate aboutLibraries.json
+        run: ./gradlew exportLibraryDefinitions
+
+      - name: Download and verify Windows x64 libmpv natives
+        run: |
+          set -euo pipefail
+          mkdir -p mpv-natives
+          ARCHIVE="mpv-natives-windows-x64.tar.gz"
+          EXPECTED_SHA="256f17cf402c7583b8684d5a7cf585ad1b59695469219671f4887b9d8d272a99"
+          curl -fSL -o "$ARCHIVE" "https://github.com/maxrave-dev/simpmusic-files/releases/download/abc/mpv-natives-windows-x64.tar.gz"
+          ACTUAL_SHA=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::SHA-256 mismatch for $ARCHIVE: expected $EXPECTED_SHA, got $ACTUAL_SHA"
+            exit 1
+          fi
+          tar -xzf "$ARCHIVE" -C mpv-natives
+          rm -f "$ARCHIVE"
+          ls -lh mpv-natives/windows-x64/
+
+      - name: Build Muzix Windows MSI installer and portable distributable
+        run: |
+          ./gradlew :desktopApp:packageReleaseMsi :desktopApp:createReleaseDistributable --no-configuration-cache
+
+      - name: Stage Windows release artifacts (.msi + portable .zip)
+        run: |
+          set -euo pipefail
+          VERSION=$(grep '^version-name' gradle/libs.versions.toml | head -1 | cut -d'"' -f2)
+          mkdir -p dist-windows
+
+          MSI_PATH=$(find desktopApp/build/compose/binaries/main-release/msi -maxdepth 1 -name '*.msi' | head -1)
+          if [ -z "$MSI_PATH" ]; then
+            echo "::error::No .msi produced under desktopApp/build/compose/binaries/main-release/msi"
+            exit 1
+          fi
+          cp "$MSI_PATH" "dist-windows/Muzix-${VERSION}-windows-x64.msi"
+
+          APP_DIR="desktopApp/build/compose/binaries/main-release/app/Muzix"
+          if [ ! -d "$APP_DIR" ]; then
+            echo "::error::Portable app directory missing at $APP_DIR"
+            exit 1
+          fi
+          # Verify libmpv DLL was bundled into app resources so audio/video playback works out of the box
+          if ! find "$APP_DIR" -iname '*mpv*.dll' | grep -q .; then
+            echo "::error::libmpv DLL not found inside packaged Windows app directory!"
+            find "$APP_DIR" -maxdepth 4
+            exit 1
+          fi
+
+          pwsh -NoProfile -Command "Compress-Archive -Path '${APP_DIR}' -DestinationPath 'dist-windows/Muzix-${VERSION}-windows-x64-portable.zip' -Force"
+          ls -lh dist-windows/
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzix-windows-release
+          path: dist-windows/Muzix-*
+
+      - name: Attach Windows installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          NOTES_FILE="changelogs/${VERSION}/pt-BR.md"
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE="/tmp/release-notes.md"
+            printf 'Muzix %s\n\nBaseado no SimpMusic, de maxrave-dev, licenciado sob a GPLv3.\n' "$TAG" > "$NOTES_FILE"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber dist-windows/Muzix-*
+          else
+            gh release create "$TAG" \
+              --title "Muzix ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              dist-windows/Muzix-*
+          fi
