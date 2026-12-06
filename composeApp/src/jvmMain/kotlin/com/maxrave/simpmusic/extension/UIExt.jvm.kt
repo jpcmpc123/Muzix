@@ -1,6 +1,9 @@
 package com.maxrave.simpmusic.extension
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -18,21 +21,33 @@ import kotlin.math.roundToInt
  */
 object DesktopWindowChrome {
     const val TITLE_BAR_HEIGHT_DP = 40
+    const val TOP_HEADER_HEIGHT_DP = 48
 
-    @Volatile
-    var customTitleBarVisible: Boolean = false
+    var customTitleBarVisible by mutableStateOf(false)
+    var topHeaderVisible by mutableStateOf(false)
+}
+
+actual fun setDesktopTopHeaderVisible(visible: Boolean) {
+    DesktopWindowChrome.topHeaderVisible = visible
 }
 
 @Composable
 actual fun getScreenSizeInfo(): ScreenSizeInfo {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current
-    val chromeTopPx =
+    val titleBarPx =
         if (DesktopWindowChrome.customTitleBarVisible) {
             with(density) { DesktopWindowChrome.TITLE_BAR_HEIGHT_DP.dp.roundToPx() }
         } else {
             0
         }
+    val topHeaderPx =
+        if (DesktopWindowChrome.topHeaderVisible) {
+            with(density) { DesktopWindowChrome.TOP_HEADER_HEIGHT_DP.dp.roundToPx() }
+        } else {
+            0
+        }
+    val chromeTopPx = titleBarPx + topHeaderPx
     val contentHeightPx = (window.containerSize.height - chromeTopPx).coerceAtLeast(0)
     return ScreenSizeInfo(
         hDP = with(density) {

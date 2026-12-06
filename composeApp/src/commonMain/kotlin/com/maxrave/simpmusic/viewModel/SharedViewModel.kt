@@ -2941,6 +2941,24 @@ class SharedViewModel(
     // Drives the Mix for you tab: YouTube hands an anonymous session no mixes at all.
     fun getYouTubeLoggedIn() = dataStoreManager.loggedIn
 
+    fun getAccountName(): Flow<String?> = dataStoreManager.getString("AccountName")
+
+    fun getAccountThumbUrl(): Flow<String?> = dataStoreManager.getString("AccountThumbUrl")
+
+    private val _desktopSubmittedSearch = MutableStateFlow<String?>(null)
+    val desktopSubmittedSearch: StateFlow<String?> = _desktopSubmittedSearch.asStateFlow()
+
+    fun submitDesktopSearch(query: String) {
+        val clean = query.trim()
+        if (clean.isNotEmpty()) {
+            _desktopSubmittedSearch.value = clean
+        }
+    }
+
+    fun consumeDesktopSearch() {
+        _desktopSubmittedSearch.value = null
+    }
+
     fun getThemeMode() = dataStoreManager.themeMode
 
     fun getThemeColorSource() = dataStoreManager.themeColorSource

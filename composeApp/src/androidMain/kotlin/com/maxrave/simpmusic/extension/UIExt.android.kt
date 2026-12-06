@@ -84,6 +84,8 @@ actual fun KeepScreenOn() {
     }
 }
 
+actual fun setDesktopTopHeaderVisible(visible: Boolean) = Unit
+
 fun Context.findActivity(): ComponentActivity {
     var context = this
     while (context is ContextWrapper) {

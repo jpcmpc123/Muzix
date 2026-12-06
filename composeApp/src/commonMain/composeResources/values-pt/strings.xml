@@ -1368,4 +1368,20 @@
     <string name="equalizer_ten_bands_title">10 Bandas (0.5 dB)</string>
     <string name="loading_lyrics">Carregando letra...</string>
     <string name="reload_lyrics">Recarregar letra</string>
+    <string name="desktop_login_recommended_title">Entrar com uma janela do navegador</string>
+    <string name="desktop_login_recommended_desc">Abre uma janela isolada para entrar no %1$s (Edge/Chrome) e importa sua sessão automaticamente ao concluir.</string>
+    <string name="desktop_login_open_window">Abrir janela de login do %1$s</string>
+    <string name="desktop_login_waiting_window">Aguardando concluir o login na janela do navegador…</string>
+    <string name="desktop_login_no_chromium">Nenhum navegador Chromium (Edge/Chrome) foi encontrado neste PC. Use a sincronização pelo celular (QR Code) ou o cookie manual abaixo.</string>
+    <string name="desktop_login_debug_failed">Não foi possível capturar a sessão automaticamente. Feche outras janelas de login e tente novamente, ou use o QR Code / cookie manual abaixo.</string>
+    <string name="desktop_login_or_phone_title">Entrar usando o Muzix do celular (QR Code)</string>
+    <string name="desktop_login_or_phone_desc">Já está conectado no Android? Transfira seu login do YouTube/Spotify e suas playlists em segundos.</string>
+    <string name="desktop_login_open_qr">Mostrar QR Code</string>
+    <string name="desktop_login_manual_cookie">Colar cookie manualmente</string>
+    <string name="desktop_login_browser_profiles_title">Ou importar de um perfil de navegador</string>
+    <string name="desktop_header_back">Voltar</string>
+    <string name="desktop_header_forward">Avançar</string>
+    <string name="desktop_header_search_placeholder">Buscar músicas, artistas, álbuns… (Ctrl+K)</string>
+    <string name="desktop_header_sign_in">Entrar</string>
+    <string name="desktop_tray_minimized_notice">O Muzix continua rodando na bandeja do sistema</string>
 </resources>

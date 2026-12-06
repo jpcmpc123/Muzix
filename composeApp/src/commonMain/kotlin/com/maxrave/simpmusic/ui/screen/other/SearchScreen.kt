@@ -323,6 +323,18 @@ fun SearchScreen(
             sharedViewModel.requestSongRecognition(false)
         }
     }
+    val desktopSubmittedSearch by sharedViewModel.desktopSubmittedSearch.collectAsStateWithLifecycle()
+    LaunchedEffect(desktopSubmittedSearch) {
+        val query = desktopSubmittedSearch ?: return@LaunchedEffect
+        sharedViewModel.consumeDesktopSearch()
+        searchText = query
+        isFocused = false
+        isExpanded = false
+        isSearchSubmitted = true
+        searchViewModel.insertSearchHistory(query)
+        searchViewModel.searchAll(query, forceRefresh = true)
+        focusManager.clearFocus()
+    }
     val currentVideoId by searchViewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val chipRowState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()

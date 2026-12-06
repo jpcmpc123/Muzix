@@ -3387,7 +3387,6 @@ fun DevLogInBottomSheet(
     type: DevLogInType,
     onDone: (String) -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -3400,6 +3399,43 @@ fun DevLogInBottomSheet(
         }
     val processingLabel = stringResource(Res.string.processing)
     val emptyLabel = stringResource(Res.string.can_not_be_empty)
+    val submitValue = {
+        if (value.isNotEmpty() && value.isNotBlank()) {
+            showToast(processingLabel, ToastGravity.Bottom)
+            onDismiss()
+            onDone(value)
+        } else {
+            showToast(emptyLabel, ToastGravity.Bottom)
+        }
+    }
+
+    if (com.maxrave.simpmusic.getPlatform() == com.maxrave.simpmusic.Platform.Desktop) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(text = devTitle, style = typo().titleSmall)
+            },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { value = it },
+                    maxLines = 3,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = submitValue) {
+                    Text(text = stringResource(Res.string.set), style = typo().labelSmall)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
+                }
+            },
+        )
+        return
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -3433,15 +3469,7 @@ fun DevLogInBottomSheet(
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 TextButton(
-                    onClick = {
-                        if (value.isNotEmpty() && value.isNotBlank()) {
-                            showToast(processingLabel, ToastGravity.Bottom)
-                            onDismiss()
-                            onDone(value)
-                        } else {
-                            showToast(emptyLabel, ToastGravity.Bottom)
-                        }
-                    },
+                    onClick = submitValue,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 ) {
                     Text(text = stringResource(Res.string.set), style = typo().labelSmall)
@@ -3460,10 +3488,55 @@ fun DevCookieLogInBottomSheet(
     type: DevLogInType,
     cookies: List<Pair<String, String?>>,
 ) {
-    val clipboardManager = LocalClipboard.current
-    val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val cookieRows: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            cookies.forEach { cookie ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(12.dp),
+                ) {
+                    Text(text = cookie.first, style = typo().bodyMedium, modifier = Modifier.weight(1f))
+                    SelectionContainer(modifier = Modifier.weight(2f)) {
+                        Text(text = cookie.second ?: "", style = typo().bodyMedium)
+                    }
+                    val copied = stringResource(Res.string.copied_to_clipboard)
+                    IconButton(onClick = {
+                        copyToClipboard(cookie.first, cookie.second ?: "")
+                        showToast(copied, ToastGravity.Bottom)
+                    }) {
+                        Icon(imageVector = SimpIcons.ContentCopy, contentDescription = "Copy")
+                    }
+                }
+            }
+        }
+    }
+
+    if (com.maxrave.simpmusic.getPlatform() == com.maxrave.simpmusic.Platform.Desktop) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(
+                    text = stringResource(Res.string.list_all_cookies_of_this_page),
+                    style = typo().titleSmall,
+                )
+            },
+            text = {
+                Box(modifier = Modifier.height(320.dp).verticalScroll(rememberScrollState())) {
+                    cookieRows()
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(Res.string.ok), style = typo().labelSmall)
+                }
+            },
+        )
+        return
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -3491,25 +3564,7 @@ fun DevCookieLogInBottomSheet(
                     text = stringResource(Res.string.list_all_cookies_of_this_page),
                     style = typo().labelSmall,
                 )
-                cookies.forEach { cookie ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(12.dp),
-                    ) {
-                        Text(text = cookie.first, style = typo().bodyMedium, modifier = Modifier.weight(1f))
-                        SelectionContainer(modifier = Modifier.weight(2f)) {
-                            Text(text = cookie.second ?: "", style = typo().bodyMedium)
-                        }
-                        val copied = stringResource(Res.string.copied_to_clipboard)
-                        IconButton(onClick = {
-                            copyToClipboard(cookie.first, cookie.second ?: "")
-                            showToast(copied, ToastGravity.Bottom)
-                        }) {
-                            Icon(imageVector = SimpIcons.ContentCopy, contentDescription = "Copy")
-                        }
-                    }
-                }
+                cookieRows()
                 EndOfModalBottomSheet()
             }
         }

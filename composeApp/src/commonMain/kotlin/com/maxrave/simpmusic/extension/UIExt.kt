@@ -622,6 +622,8 @@ suspend fun LazyListState.animateScrollAndCentralizeItem(index: Int) {
 @Composable
 expect fun KeepScreenOn()
 
+expect fun setDesktopTopHeaderVisible(visible: Boolean)
+
 private class ScrollPositionTracker(
     var index: Int,
     var offset: Int,

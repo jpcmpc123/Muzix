@@ -35,7 +35,10 @@ import com.maxrave.common.Config
 import com.maxrave.domain.repository.BrowserLoginTarget
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.expect.DesktopLoginStatus
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.expect.rememberDesktopBrowserAuthController
+import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.PlatformWebView
 import com.maxrave.simpmusic.expect.ui.createWebViewCookieManager
 import com.maxrave.simpmusic.expect.ui.rememberWebViewState
@@ -88,6 +91,9 @@ fun SpotifyLoginScreen(
     var showCookiesBottomSheet by rememberSaveable {
         mutableStateOf(false)
     }
+    var showLibrarySyncDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
 
     // Hide bottom navigation when entering this screen
     LaunchedEffect(Unit) {
@@ -104,6 +110,7 @@ fun SpotifyLoginScreen(
     // Handle login success
     LaunchedEffect(spotifyStatus) {
         if (spotifyStatus) {
+            showLibrarySyncDialog = false
             settingsViewModel.setSpotifyLogIn(true)
             viewModel.makeToast(getString(Res.string.login_success))
             navController.navigateUp()
@@ -112,9 +119,12 @@ fun SpotifyLoginScreen(
 
     val state = rememberWebViewState()
     val cookieManager = createWebViewCookieManager()
-    val browserViewModel = if (getPlatform() == Platform.Desktop) koinViewModel<BrowserLoginViewModel>() else null
+    val isDesktop = getPlatform() == Platform.Desktop
+    val browserViewModel = if (isDesktop) koinViewModel<BrowserLoginViewModel>() else null
     val browserState = browserViewModel?.state?.collectAsStateWithLifecycle()?.value
     val isMacOS = browserViewModel != null && getPlatform().osName().lowercase().let { "mac" in it || "darwin" in it }
+    val desktopAuthController = rememberDesktopBrowserAuthController()
+    val desktopAuthState by desktopAuthController.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(browserViewModel) {
         browserViewModel?.refresh(BrowserLoginTarget.SPOTIFY)
@@ -122,6 +132,11 @@ fun SpotifyLoginScreen(
     if (browserViewModel != null && isMacOS) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             browserViewModel.onResumeAfterFileAccess()
+        }
+    }
+    DisposableEffect(desktopAuthController) {
+        onDispose {
+            desktopAuthController.cancel()
         }
     }
 
@@ -165,28 +180,35 @@ fun SpotifyLoginScreen(
             )
             val desktopState = browserState
             if (browserViewModel != null && desktopState != null) {
-                if (!desktopState.loading && desktopState.profiles.isEmpty() && desktopState.error == null) {
-                    PlatformWebView(state, Config.SPOTIFY_LOG_IN_URL, aboveContent = {}, clearCookies = false, onPageFinished = {})
-                } else {
-                    BrowserLoginPanel(
-                        state = desktopState,
-                        target = BrowserLoginTarget.SPOTIFY,
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        isMacOS = isMacOS,
-                        onRefresh = browserViewModel::refresh,
-                        onOpenFileAccess = {
-                            browserViewModel.onFileAccessRequested()
-                            openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-                        },
-                        onSelect = { profile ->
-                            browserViewModel.importProfile(profile, BrowserLoginTarget.SPOTIFY) { cookies ->
-                                val save = viewModel.saveSpotifySpdc(cookies.cookie)
-                                save.join()
-                                !save.isCancelled && viewModel.spotifyStatus.value
-                            }
-                        },
-                    )
-                }
+                DesktopInteractiveLoginContent(
+                    browserState = desktopState,
+                    desktopAuthState = desktopAuthState,
+                    target = BrowserLoginTarget.SPOTIFY,
+                    bottomPadding = innerPadding.calculateBottomPadding(),
+                    isMacOS = isMacOS,
+                    onLaunchBrowserWindow = {
+                        desktopAuthController.start(BrowserLoginTarget.SPOTIFY) { cookieHeader, _ ->
+                            val save = viewModel.saveSpotifySpdc(cookieHeader)
+                            save.join()
+                            !save.isCancelled && viewModel.spotifyStatus.value
+                        }
+                    },
+                    onCancelBrowserWindow = desktopAuthController::cancel,
+                    onOpenQrSync = { showLibrarySyncDialog = true },
+                    onOpenManualCookie = { devLoginSheet = true },
+                    onRefreshProfiles = browserViewModel::refresh,
+                    onOpenFileAccess = {
+                        browserViewModel.onFileAccessRequested()
+                        openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+                    },
+                    onSelectProfile = { profile ->
+                        browserViewModel.importProfile(profile, BrowserLoginTarget.SPOTIFY) { cookies ->
+                            val save = viewModel.saveSpotifySpdc(cookies.cookie)
+                            save.join()
+                            !save.isCancelled && viewModel.spotifyStatus.value
+                        }
+                    },
+                )
             } else {
                 // Android keeps the original WebView and its sign-in callback.
                 PlatformWebView(
@@ -224,6 +246,9 @@ fun SpotifyLoginScreen(
         }
 
         if (browserViewModel != null) loginOverlays()
+        if (isDesktop && showLibrarySyncDialog) {
+            LibrarySyncDialog(onDismiss = { showLibrarySyncDialog = false })
+        }
 
         // Top App Bar with haze effect
         TopAppBar(
@@ -251,7 +276,8 @@ fun SpotifyLoginScreen(
             },
             actions = {
                 IconButton(
-                    enabled = browserState?.importingId == null,
+                    enabled = browserState?.importingId == null &&
+                        desktopAuthState.status != DesktopLoginStatus.IMPORTING,
                     onClick = {
                         devLoginSheet = true
                     },

@@ -1391,4 +1391,20 @@
     <string name="equalizer_ten_bands_title">10 Bands (0.5 dB)</string>
     <string name="loading_lyrics">Loading lyrics...</string>
     <string name="reload_lyrics">Reload lyrics</string>
+    <string name="desktop_login_recommended_title">Sign in with a browser window</string>
+    <string name="desktop_login_recommended_desc">Opens an isolated %1$s sign-in window (Edge/Chrome) and imports your session automatically once completed.</string>
+    <string name="desktop_login_open_window">Open %1$s sign-in window</string>
+    <string name="desktop_login_waiting_window">Waiting for sign-in to complete in the browser window…</string>
+    <string name="desktop_login_no_chromium">No Chromium browser (Edge/Chrome) was found on this PC. Use phone sync (QR Code) or manual cookie import below.</string>
+    <string name="desktop_login_debug_failed">Could not read the browser session automatically. Close other login windows and try again, or use QR Code / manual cookie below.</string>
+    <string name="desktop_login_or_phone_title">Pair with Muzix on your phone (QR Code)</string>
+    <string name="desktop_login_or_phone_desc">Already signed in on Android? Transfer your YouTube or Spotify session and playlists in seconds.</string>
+    <string name="desktop_login_open_qr">Show QR Code</string>
+    <string name="desktop_login_manual_cookie">Paste cookie manually</string>
+    <string name="desktop_login_browser_profiles_title">Or import from a browser profile</string>
+    <string name="desktop_header_back">Back</string>
+    <string name="desktop_header_forward">Forward</string>
+    <string name="desktop_header_search_placeholder">Search songs, artists, albums… (Ctrl+K)</string>
+    <string name="desktop_header_sign_in">Sign in</string>
+    <string name="desktop_tray_minimized_notice">Muzix continues running in the system tray</string>
 </resources>

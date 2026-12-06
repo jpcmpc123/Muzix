@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -30,6 +32,9 @@ import coil3.request.crossfade
 import coil3.request.maxBitmapSize
 import coil3.size.Size
 import com.maxrave.common.AppIdentity
+import com.maxrave.common.SELECTED_LANGUAGE
+import com.maxrave.common.SUPPORTED_LANGUAGE
+import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -41,6 +46,12 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.ui.LibrarySyncLoginPrompt
 import com.maxrave.simpmusic.extension.DesktopWindowChrome
+import com.maxrave.simpmusic.extension.MIN_WINDOW_HEIGHT_DP
+import com.maxrave.simpmusic.extension.MIN_WINDOW_WIDTH_DP
+import com.maxrave.simpmusic.extension.SavedWindowGeometry
+import com.maxrave.simpmusic.extension.WindowsWindowPrefs
+import com.maxrave.simpmusic.extension.applyWindowsWindowTheme
+import com.maxrave.simpmusic.extension.bringWindowsFrameToFront
 import com.maxrave.simpmusic.ui.component.CustomTitleBar
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerManager
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerWindow
@@ -61,6 +72,7 @@ import io.sentry.protocol.User
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -73,6 +85,7 @@ import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okio.FileSystem
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -87,6 +100,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import simpmusic.composeapp.generated.resources.close_miniplayer
+import simpmusic.composeapp.generated.resources.desktop_tray_minimized_notice
 import simpmusic.composeapp.generated.resources.explicit_content_blocked
 import simpmusic.composeapp.generated.resources.open_app
 import simpmusic.composeapp.generated.resources.open_miniplayer
@@ -94,6 +108,7 @@ import simpmusic.composeapp.generated.resources.quit_app
 import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import java.awt.Canvas
 import java.awt.Container
+import java.awt.Dimension
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
@@ -219,13 +234,29 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         loadKoinModules(viewModelModule)
     }
 
+    val systemLocale = Locale.getDefault()
+    val dataStoreManager = getKoin().get<DataStoreManager>()
     val language =
         runBlocking {
-            getKoin()
-                .get<DataStoreManager>()
-                .language
-                .first()
-                .substring(0..1)
+            val savedLanguage = dataStoreManager.getString(SELECTED_LANGUAGE).first()
+            val resolvedCode =
+                if (savedLanguage.isNullOrBlank()) {
+                    val detected =
+                        SUPPORTED_LANGUAGE.resolveCode(systemLocale.toLanguageTag())
+                            ?: SUPPORTED_LANGUAGE.resolveCode(systemLocale.language)
+                            ?: SUPPORTED_LANGUAGE.codes.first()
+                    dataStoreManager.putString(SELECTED_LANGUAGE, detected)
+                    val systemCountry = systemLocale.country.uppercase()
+                    if (systemCountry.isNotBlank() &&
+                        SUPPORTED_LOCATION.items.any { it.toString().equals(systemCountry, ignoreCase = true) }
+                    ) {
+                        dataStoreManager.setLocation(systemCountry)
+                    }
+                    detected
+                } else {
+                    savedLanguage
+                }
+            resolvedCode.substring(0..1)
         }
     changeLanguageNative(language)
 
@@ -294,11 +325,45 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 
     governedApplication {
         // Main Window
+        val initialGeometry = remember { WindowsWindowPrefs.loadGeometry() }
         val windowState =
             rememberWindowState(
-                size = DpSize(1500.dp, 860.dp),
+                placement =
+                    if (initialGeometry.isMaximized) {
+                        WindowPlacement.Maximized
+                    } else {
+                        WindowPlacement.Floating
+                    },
+                position =
+                    if (initialGeometry.xDp != null && initialGeometry.yDp != null) {
+                        WindowPosition(initialGeometry.xDp.dp, initialGeometry.yDp.dp)
+                    } else {
+                        WindowPosition.PlatformDefault
+                    },
+                size = DpSize(initialGeometry.widthDp.dp, initialGeometry.heightDp.dp),
             )
         var isVisible by remember { mutableStateOf(true) }
+        val trayMinimizedNotice = stringResource(Res.string.desktop_tray_minimized_notice)
+        val saveCurrentGeometry: () -> Unit = {
+            val isMax = windowState.placement == WindowPlacement.Maximized
+            val pos = windowState.position
+            WindowsWindowPrefs.saveGeometry(
+                SavedWindowGeometry(
+                    widthDp = windowState.size.width.value.toInt(),
+                    heightDp = windowState.size.height.value.toInt(),
+                    xDp = if (!isMax && pos is WindowPosition.Absolute) pos.x.value.toInt() else null,
+                    yDp = if (!isMax && pos is WindowPosition.Absolute) pos.y.value.toInt() else null,
+                    isMaximized = isMax,
+                ),
+            )
+        }
+        val hideToTray: () -> Unit = {
+            saveCurrentGeometry()
+            isVisible = false
+            if (WindowsWindowPrefs.shouldShowTrayNoticeAndMark()) {
+                showToast(trayMinimizedNotice)
+            }
+        }
         val showNotificationPermissionDialog by
             desktopNotificationManager.shouldShowPermissionDialog.collectAsState()
         // The single-instance guard now runs before startKoin (top of
@@ -360,6 +425,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             }
             Divider()
             Item(quitAppString) {
+                saveCurrentGeometry()
                 mediaPlayerHandler.release()
                 Sentry.endSession()
                 exitApplication()
@@ -374,9 +440,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             DesktopWindowChrome.customTitleBarVisible = !nativeTitleBar
         }
         Window(
-            onCloseRequest = {
-                isVisible = false
-            },
+            onCloseRequest = hideToTray,
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.circle_app_icon),
             undecorated = !nativeTitleBar,
@@ -384,6 +448,27 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             state = windowState,
             visible = isVisible,
         ) {
+            val themeMode by sharedViewModel
+                .getThemeMode()
+                .collectAsState(DataStoreManager.THEME_MODE_DARK)
+            val isPureBlack by sharedViewModel
+                .getPureBlackTheme()
+                .collectAsState(false)
+            val isDark = isDarkTheme(themeMode)
+
+            LaunchedEffect(window) {
+                window.minimumSize = Dimension(MIN_WINDOW_WIDTH_DP, MIN_WINDOW_HEIGHT_DP)
+            }
+            LaunchedEffect(window, isDark, isPureBlack, isVisible) {
+                if (isVisible) {
+                    applyWindowsWindowTheme(window, isDark = isDark, isPureBlack = isPureBlack)
+                }
+            }
+            LaunchedEffect(windowState.size, windowState.position, windowState.placement) {
+                delay(500)
+                saveCurrentGeometry()
+            }
+
             // Returning from macOS System Settings is the only reliable time to learn whether the
             // user enabled notifications after denying the one-shot system prompt.
             DisposableEffect(window) {
@@ -447,7 +532,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         window.toFront()
                         window.requestFocus()
                     } else {
-                        window.toFront()
+                        bringWindowsFrameToFront(window)
                     }
                 }
             }
@@ -467,17 +552,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     // The bar sits outside AppTheme, so the colours are resolved here from the
                     // same stored setting AppTheme uses and handed down. Pure black / pure white
                     // to match the window colour the shell paints behind the panels.
-                    val themeMode by sharedViewModel
-                        .getThemeMode()
-                        .collectAsState(DataStoreManager.THEME_MODE_DARK)
-                    val isDark = isDarkTheme(themeMode)
                     CustomTitleBar(
                         title = stringResource(Res.string.app_name),
                         windowState = windowState,
                         window = window,
-                        onCloseRequest = {
-                            isVisible = false
-                        },
+                        onCloseRequest = hideToTray,
                         containerColor = if (isDark) Color.Black else Color.White,
                         titleColor = if (isDark) Color.White else Color.Black,
                     )

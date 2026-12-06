@@ -45,7 +45,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -80,9 +89,12 @@ import com.maxrave.simpmusic.expect.ui.SystemBarAppearanceEffect
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
+import com.maxrave.simpmusic.extension.setDesktopTopHeaderVisible
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
 import com.maxrave.simpmusic.ui.component.DesktopSidebar
+import com.maxrave.simpmusic.ui.component.DesktopTopBar
+import com.maxrave.simpmusic.ui.component.rememberDesktopNavHistoryController
 import com.maxrave.simpmusic.ui.component.LiquidGlassAppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled
@@ -203,6 +215,10 @@ fun App(
     // same condition that used to hide the chip inside Library.
     val isYouTubeLoggedIn by viewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showMixForYouTab = isYouTubeLoggedIn == TRUE
+    val accountName by viewModel.getAccountName().collectAsStateWithLifecycle(null)
+    val accountThumbUrl by viewModel.getAccountThumbUrl().collectAsStateWithLifecycle(null)
+    val desktopSearchFocusRequester = remember { FocusRequester() }
+    val desktopHistoryController = rememberDesktopNavHistoryController(navController)
     val preloadedYouTubePlaylists by libraryViewModel.youTubePlaylist.collectAsStateWithLifecycle()
     LaunchedEffect(isYouTubeLoggedIn) {
         if (isYouTubeLoggedIn == TRUE) {
@@ -606,6 +622,10 @@ fun App(
                 isPureBlack -> androidx.compose.ui.graphics.Color.Black
                 else -> desktopPanelDark
             }
+        val showDesktopTopBar = isDesktopShell && !isInFullscreen
+        LaunchedEffect(showDesktopTopBar) {
+            setDesktopTopHeaderVisible(showDesktopTopBar)
+        }
 
         // Backdrop base must match the page, so glass over an empty area reads as the page itself.
         // On Desktop the page is the panel: its colour is painted outside the recorded layer, and
@@ -626,7 +646,41 @@ fun App(
             com.maxrave.simpmusic.ui.component.LocalIsPlaybackActive provides isPlaybackActive,
             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
         ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (isDesktopShell) {
+                            Modifier.onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown) {
+                                    val mod = event.isCtrlPressed || event.isMetaPressed
+                                    when {
+                                        mod && (event.key == Key.K || event.key == Key.F) && !isInFullscreen -> {
+                                            desktopSearchFocusRequester.requestFocus()
+                                            true
+                                        }
+                                        event.isAltPressed && event.key == Key.DirectionLeft && !isInFullscreen -> {
+                                            desktopHistoryController.goBack()
+                                        }
+                                        event.isAltPressed && event.key == Key.DirectionRight && !isInFullscreen -> {
+                                            desktopHistoryController.goForward()
+                                        }
+                                        event.key == Key.Escape && isShowNowPlaylistScreen && !isTabletLandscape -> {
+                                            isShowNowPlaylistScreen = false
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else {
+                                    false
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+        ) {
         Scaffold(
             // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
             // layers of their own, so a press inside one (closing the update dialog, say) does not count.
@@ -764,9 +818,31 @@ fun App(
                             )
                         }
                     }
-                    Row(
+                    Column(
                         Modifier.fillMaxSize(),
                     ) {
+                        if (showDesktopTopBar) {
+                            DesktopTopBar(
+                                navController = navController,
+                                historyController = desktopHistoryController,
+                                searchFocusRequester = desktopSearchFocusRequester,
+                                containerColor = desktopWindow,
+                                isSignedIn = isYouTubeLoggedIn == TRUE,
+                                accountName = accountName,
+                                accountThumbUrl = accountThumbUrl,
+                                onSubmitSearch = { query ->
+                                    viewModel.submitDesktopSearch(query)
+                                    if (navBackStackEntry?.destination?.hierarchy?.any { it.hasRoute(SearchDestination::class) } != true) {
+                                        navController.navigate(SearchDestination) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        Row(
+                            Modifier.weight(1f).fillMaxWidth(),
+                        ) {
                         // Everything left of Now Playing. On Desktop the capsule player sits on the centre of
                         // this whole area, sidebar included, so it lives here rather than in the content panel,
                         // which is both narrower than the capsule and clipped; and the area is what its glass
@@ -934,6 +1010,7 @@ fun App(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

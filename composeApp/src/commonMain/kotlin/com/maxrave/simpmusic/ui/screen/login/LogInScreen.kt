@@ -1,8 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.login
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,14 +11,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,27 +43,34 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import com.maxrave.common.Config
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.BrowserLoginFailure
 import com.maxrave.domain.repository.BrowserLoginTarget
 import com.maxrave.domain.repository.BrowserProfile
 import com.maxrave.domain.repository.BrowserProfileStatus
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
-import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
-import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.expect.DesktopBrowserLoginState
+import com.maxrave.simpmusic.expect.DesktopLoginFailureReason
+import com.maxrave.simpmusic.expect.DesktopLoginStatus
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.expect.rememberDesktopBrowserAuthController
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.PlatformWebView
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.createWebViewCookieManager
 import com.maxrave.simpmusic.expect.ui.rememberWebViewState
-import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.extension.ultraThinBarBlur
+import com.maxrave.simpmusic.extension.ultraThinBarStyle
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.DevLogInBottomSheet
 import com.maxrave.simpmusic.ui.component.DevLogInType
 import com.maxrave.simpmusic.ui.component.EndOfPage
@@ -63,13 +78,17 @@ import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.icon.Cookie
 import com.maxrave.simpmusic.ui.icon.LogoDev
+import com.maxrave.simpmusic.ui.icon.OpenInNew
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.Smartphone
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.BrowserLoginUiState
+import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
 import com.maxrave.simpmusic.viewModel.LogInViewModel
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
-import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
-import com.maxrave.simpmusic.viewModel.BrowserLoginUiState
+import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.requiresFileAccess
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -78,6 +97,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.browser_login_busy
@@ -87,19 +107,31 @@ import simpmusic.composeapp.generated.resources.browser_login_full_disk_access
 import simpmusic.composeapp.generated.resources.browser_login_importing
 import simpmusic.composeapp.generated.resources.browser_login_key_unavailable
 import simpmusic.composeapp.generated.resources.browser_login_missing
-import simpmusic.composeapp.generated.resources.browser_login_permission
 import simpmusic.composeapp.generated.resources.browser_login_open_settings
+import simpmusic.composeapp.generated.resources.browser_login_permission
 import simpmusic.composeapp.generated.resources.browser_login_refresh
 import simpmusic.composeapp.generated.resources.browser_login_rejected
 import simpmusic.composeapp.generated.resources.browser_login_unreadable
 import simpmusic.composeapp.generated.resources.browser_login_unsupported
 import simpmusic.composeapp.generated.resources.browser_login_youtube
+import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.desktop_login_browser_profiles_title
+import simpmusic.composeapp.generated.resources.desktop_login_debug_failed
+import simpmusic.composeapp.generated.resources.desktop_login_manual_cookie
+import simpmusic.composeapp.generated.resources.desktop_login_no_chromium
+import simpmusic.composeapp.generated.resources.desktop_login_open_qr
+import simpmusic.composeapp.generated.resources.desktop_login_open_window
+import simpmusic.composeapp.generated.resources.desktop_login_or_phone_desc
+import simpmusic.composeapp.generated.resources.desktop_login_or_phone_title
+import simpmusic.composeapp.generated.resources.desktop_login_recommended_desc
+import simpmusic.composeapp.generated.resources.desktop_login_recommended_title
+import simpmusic.composeapp.generated.resources.desktop_login_waiting_window
 import simpmusic.composeapp.generated.resources.developer_mode
-import simpmusic.composeapp.generated.resources.spotify
 import simpmusic.composeapp.generated.resources.loading
 import simpmusic.composeapp.generated.resources.log_in
 import simpmusic.composeapp.generated.resources.login_failed
 import simpmusic.composeapp.generated.resources.login_success
+import simpmusic.composeapp.generated.resources.spotify
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,12 +148,33 @@ fun LoginScreen(
     var devLoginSheet by rememberSaveable {
         mutableStateOf(false)
     }
+    var showLibrarySyncDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
 
     val state = rememberWebViewState()
     // Resolve the Desktop-only dependency only on Desktop. Android keeps its existing WebView.
-    val browserViewModel = if (getPlatform() == Platform.Desktop) koinViewModel<BrowserLoginViewModel>() else null
+    val isDesktop = getPlatform() == Platform.Desktop
+    val browserViewModel = if (isDesktop) koinViewModel<BrowserLoginViewModel>() else null
     val browserState = browserViewModel?.state?.collectAsStateWithLifecycle()?.value
     val isMacOS = browserViewModel != null && getPlatform().osName().lowercase().let { "mac" in it || "darwin" in it }
+    val desktopAuthController = rememberDesktopBrowserAuthController()
+    val desktopAuthState by desktopAuthController.state.collectAsStateWithLifecycle()
+    val sharedViewModel: SharedViewModel = koinInject()
+    val youTubeLoggedIn by sharedViewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(initialValue = null)
+    var initialLoggedInSnapshot by remember { mutableStateOf<Boolean?>(null) }
+
+    LaunchedEffect(youTubeLoggedIn, showLibrarySyncDialog) {
+        val current = youTubeLoggedIn ?: return@LaunchedEffect
+        val isNowLoggedIn = current == DataStoreManager.TRUE
+        if (initialLoggedInSnapshot == null) {
+            initialLoggedInSnapshot = isNowLoggedIn
+        } else if (showLibrarySyncDialog && isNowLoggedIn && initialLoggedInSnapshot == false) {
+            showLibrarySyncDialog = false
+            viewModel.makeToast(getString(Res.string.login_success))
+            navController.navigateUp()
+        }
+    }
 
     if (browserViewModel != null && isMacOS) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -136,6 +189,18 @@ fun LoginScreen(
         if (browserState?.completed == true) {
             viewModel.makeToast(getString(Res.string.login_success))
             navController.navigateUp()
+        }
+    }
+    LaunchedEffect(desktopAuthState.status) {
+        if (desktopAuthState.status == DesktopLoginStatus.COMPLETED) {
+            desktopAuthController.reset()
+            viewModel.makeToast(getString(Res.string.login_success))
+            navController.navigateUp()
+        }
+    }
+    DisposableEffect(desktopAuthController) {
+        onDispose {
+            desktopAuthController.cancel()
         }
     }
 
@@ -197,27 +262,31 @@ fun LoginScreen(
             )
             val desktopState = browserState
             if (browserViewModel != null && desktopState != null) {
-                if (!desktopState.loading && desktopState.profiles.isEmpty() && desktopState.error == null) {
-                    // No browser found: retain the exact existing guide text and blog button.
-                    PlatformWebView(state, Config.LOG_IN_URL, aboveContent = {}, clearCookies = false, onPageFinished = {})
-                } else {
-                    BrowserLoginPanel(
-                        state = desktopState,
-                        target = BrowserLoginTarget.YOUTUBE,
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        isMacOS = isMacOS,
-                        onRefresh = browserViewModel::refresh,
-                        onOpenFileAccess = {
-                            browserViewModel.onFileAccessRequested()
-                            openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-                        },
-                        onSelect = { profile ->
-                            browserViewModel.importProfile(profile, BrowserLoginTarget.YOUTUBE) { cookies ->
-                                settingsViewModel.addAccount(cookies.cookie, cookies.netscapeCookie)
-                            }
-                        },
-                    )
-                }
+                DesktopInteractiveLoginContent(
+                    browserState = desktopState,
+                    desktopAuthState = desktopAuthState,
+                    target = BrowserLoginTarget.YOUTUBE,
+                    bottomPadding = innerPadding.calculateBottomPadding(),
+                    isMacOS = isMacOS,
+                    onLaunchBrowserWindow = {
+                        desktopAuthController.start(BrowserLoginTarget.YOUTUBE) { cookieHeader, netscapeCookie ->
+                            settingsViewModel.addAccount(cookie = cookieHeader, netscapeCookie = netscapeCookie)
+                        }
+                    },
+                    onCancelBrowserWindow = desktopAuthController::cancel,
+                    onOpenQrSync = { showLibrarySyncDialog = true },
+                    onOpenManualCookie = { devLoginSheet = true },
+                    onRefreshProfiles = browserViewModel::refresh,
+                    onOpenFileAccess = {
+                        browserViewModel.onFileAccessRequested()
+                        openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+                    },
+                    onSelectProfile = { profile ->
+                        browserViewModel.importProfile(profile, BrowserLoginTarget.YOUTUBE) { cookies ->
+                            settingsViewModel.addAccount(cookies.cookie, cookies.netscapeCookie)
+                        }
+                    },
+                )
             } else {
                 // WebView for YouTube Music login, unchanged on Android.
                 PlatformWebView(
@@ -255,6 +324,9 @@ fun LoginScreen(
         }
 
         if (browserViewModel != null) manualLogin()
+        if (isDesktop && showLibrarySyncDialog) {
+            LibrarySyncDialog(onDismiss = { showLibrarySyncDialog = false })
+        }
 
         // Top App Bar with haze effect
         TopAppBar(
@@ -282,7 +354,8 @@ fun LoginScreen(
             },
             actions = {
                 IconButton(
-                    enabled = browserState?.importingId == null,
+                    enabled = browserState?.importingId == null &&
+                        desktopAuthState.status != DesktopLoginStatus.IMPORTING,
                     onClick = {
                         devLoginSheet = true
                     },
@@ -297,6 +370,299 @@ fun LoginScreen(
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                 ),
+        )
+    }
+}
+
+@Composable
+internal fun DesktopInteractiveLoginContent(
+    browserState: BrowserLoginUiState,
+    desktopAuthState: DesktopBrowserLoginState,
+    target: BrowserLoginTarget,
+    bottomPadding: Dp,
+    isMacOS: Boolean,
+    onLaunchBrowserWindow: () -> Unit,
+    onCancelBrowserWindow: () -> Unit,
+    onOpenQrSync: () -> Unit,
+    onOpenManualCookie: () -> Unit,
+    onRefreshProfiles: () -> Unit,
+    onOpenFileAccess: () -> Unit,
+    onSelectProfile: (BrowserProfile) -> Unit,
+) {
+    val profileBusy = browserState.loading || browserState.importingId != null
+    val windowBusy =
+        desktopAuthState.status == DesktopLoginStatus.LAUNCHING ||
+            desktopAuthState.status == DesktopLoginStatus.WAITING_FOR_SIGN_IN ||
+            desktopAuthState.status == DesktopLoginStatus.IMPORTING
+    val anyBusy = profileBusy || windowBusy
+    val serviceName = stringResource(if (target == BrowserLoginTarget.YOUTUBE) Res.string.browser_login_youtube else Res.string.spotify)
+    val listState = rememberLazyListState()
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding + 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "desktop_recommended_card") {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.OpenInNew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(Res.string.desktop_login_recommended_title),
+                                style = typo().titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = stringResource(Res.string.desktop_login_recommended_desc, serviceName),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (windowBusy) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                                Text(
+                                    text =
+                                        when (desktopAuthState.status) {
+                                            DesktopLoginStatus.IMPORTING -> stringResource(Res.string.browser_login_importing)
+                                            else -> stringResource(Res.string.desktop_login_waiting_window)
+                                        },
+                                    style = typo().bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedButton(onClick = onCancelBrowserWindow) {
+                                    Text(stringResource(Res.string.cancel))
+                                }
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Button(
+                                    onClick = onLaunchBrowserWindow,
+                                    enabled = !profileBusy,
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.OpenInNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(Res.string.desktop_login_open_window, serviceName))
+                                }
+                            }
+                        }
+                        val failure = desktopAuthState.failureReason
+                        if (desktopAuthState.status == DesktopLoginStatus.FAILED && failure != null) {
+                            val failureRes =
+                                when (failure) {
+                                    DesktopLoginFailureReason.NO_BROWSER_FOUND -> Res.string.desktop_login_no_chromium
+                                    DesktopLoginFailureReason.REJECTED -> Res.string.browser_login_rejected
+                                    DesktopLoginFailureReason.CONNECTION_FAILED -> Res.string.desktop_login_debug_failed
+                                }
+                            Text(
+                                text = stringResource(failureRes),
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "desktop_qr_card") {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.Smartphone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                            Text(
+                                text = stringResource(Res.string.desktop_login_or_phone_title),
+                                style = typo().titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = stringResource(Res.string.desktop_login_or_phone_desc),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilledTonalButton(
+                                onClick = onOpenQrSync,
+                                enabled = !anyBusy,
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.Smartphone,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(Res.string.desktop_login_open_qr))
+                            }
+                            OutlinedButton(
+                                onClick = onOpenManualCookie,
+                                enabled = !anyBusy,
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.Cookie,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(Res.string.desktop_login_manual_cookie))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (browserState.profiles.isNotEmpty() || browserState.error != null || browserState.rejectedSession || profileBusy) {
+                item(key = "profiles_header") {
+                    Column(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
+                        Text(
+                            text = stringResource(Res.string.desktop_login_browser_profiles_title),
+                            style = typo().titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(Res.string.browser_login_description, serviceName),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (profileBusy) {
+                    item(key = "profile_progress") {
+                        Row(
+                            Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                            Text(
+                                stringResource(if (browserState.loading) Res.string.loading else Res.string.browser_login_importing),
+                                style = typo().bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                browserState.profiles.groupBy { it.browser }.forEach { (browser, profiles) ->
+                    item(key = "browser:$browser") {
+                        Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
+                            SettingGroup(title = browser) {
+                                profiles.forEach { profile ->
+                                    val needsFileAccess = browserState.requiresFileAccess(profile, isMacOS)
+                                    val subtitle =
+                                        when (profile.status) {
+                                            BrowserProfileStatus.COOKIES_FOUND -> Res.string.browser_login_found
+                                            BrowserProfileStatus.NO_COOKIES -> Res.string.browser_login_missing
+                                            BrowserProfileStatus.PERMISSION_REQUIRED ->
+                                                if (isMacOS) Res.string.browser_login_full_disk_access else Res.string.browser_login_permission
+                                            BrowserProfileStatus.UNREADABLE -> Res.string.browser_login_unreadable
+                                            BrowserProfileStatus.UNSUPPORTED -> Res.string.browser_login_unsupported
+                                        }
+                                    SettingItem(
+                                        title = profile.name,
+                                        subtitle =
+                                            if (profile.status == BrowserProfileStatus.COOKIES_FOUND || profile.status == BrowserProfileStatus.NO_COOKIES) {
+                                                stringResource(subtitle, serviceName)
+                                            } else {
+                                                stringResource(subtitle)
+                                            },
+                                        isEnable = !anyBusy && profile.status != BrowserProfileStatus.UNSUPPORTED,
+                                        onClick = { if (needsFileAccess) onOpenFileAccess() else onSelectProfile(profile) },
+                                        otherView =
+                                            if (needsFileAccess) {
+                                                {
+                                                    TextButton(onClick = onOpenFileAccess, enabled = !anyBusy) {
+                                                        Text(stringResource(Res.string.browser_login_open_settings), color = LocalContentColor.current)
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                val error = browserState.error
+                if (error != null || browserState.rejectedSession) {
+                    item(key = "profile_error") {
+                        val message =
+                            when {
+                                browserState.rejectedSession -> Res.string.browser_login_rejected
+                                error == BrowserLoginFailure.FILE_ACCESS_DENIED ->
+                                    if (isMacOS) Res.string.browser_login_full_disk_access else Res.string.browser_login_permission
+                                error == BrowserLoginFailure.ACCESS_DENIED -> Res.string.browser_login_permission
+                                error == BrowserLoginFailure.KEY_UNAVAILABLE -> Res.string.browser_login_key_unavailable
+                                error == BrowserLoginFailure.UNSUPPORTED_ENCRYPTION -> Res.string.browser_login_unsupported
+                                error == BrowserLoginFailure.DATABASE_BUSY -> Res.string.browser_login_busy
+                                error == BrowserLoginFailure.NO_COOKIES -> Res.string.browser_login_missing
+                                else -> Res.string.browser_login_unreadable
+                            }
+                        Text(
+                            text = if (error == BrowserLoginFailure.NO_COOKIES) stringResource(message, serviceName) else stringResource(message),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+                        )
+                    }
+                }
+                item(key = "profile_refresh") {
+                    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
+                        TextButton(onClick = onRefreshProfiles, enabled = !anyBusy) {
+                            Text(stringResource(Res.string.browser_login_refresh), color = LocalContentColor.current)
+                        }
+                    }
+                }
+            }
+            item(key = "end_of_list") {
+                EndOfPage()
+            }
+        }
+        VerticalScrollBar(
+            scrollState = listState,
+            modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
         )
     }
 }
