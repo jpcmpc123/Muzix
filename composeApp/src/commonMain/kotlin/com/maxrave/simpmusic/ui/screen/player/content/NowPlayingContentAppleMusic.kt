@@ -88,6 +88,7 @@ import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.LyricsUiPrep
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
+import com.maxrave.simpmusic.ui.component.PersistentMarqueeState
 import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Forward5
@@ -604,7 +605,12 @@ private fun AppleMusicMainView(
                                 with(localDensity) { coords.size.height.toDp().value.toInt() }
                         },
             ) {
-                AppleMusicMainTitleRow(state = state, actions = actions, typography = typography)
+                AppleMusicMainTitleRow(
+                    state = state,
+                    actions = actions,
+                    typography = typography,
+                    marqueeActive = state.isMarqueeActive && (!fullscreenCanvas || state.showControlLayout),
+                )
                 Spacer(modifier = Modifier.height(20.dp))
                 AppleMusicLyricStrip(
                     state = state,
@@ -762,16 +768,18 @@ private fun AppleMusicMainView(
                                     SmoothMarqueeText(
                                         text = state.screenData.nowPlayingTitle,
                                         style = typography.compactTitle,
-                                        trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                                        isActive = state.isExpanded,
+                                        state = state.marqueeStates.toolbarTitle,
+                                        trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                                        isActive = state.isMarqueeActive && !state.showControlLayout,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     SmoothMarqueeText(
                                         text = state.screenData.artistName,
                                         style = typography.compactArtist,
-                                        trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                                        isActive = state.isExpanded,
+                                        state = state.marqueeStates.toolbarArtist,
+                                        trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                                        isActive = state.isMarqueeActive && !state.showControlLayout,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -895,6 +903,9 @@ internal fun AppleMusicMainTitleRow(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     typography: AppleMusicTypography,
+    marqueeActive: Boolean = state.isMarqueeActive,
+    titleMarqueeState: PersistentMarqueeState = state.marqueeStates.title,
+    artistMarqueeState: PersistentMarqueeState = state.marqueeStates.artist,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -904,8 +915,9 @@ internal fun AppleMusicMainTitleRow(
             SmoothMarqueeText(
                 text = state.screenData.nowPlayingTitle,
                 style = typography.mainTitle,
-                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                isActive = state.isExpanded,
+                state = titleMarqueeState,
+                trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                isActive = marqueeActive,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -916,8 +928,9 @@ internal fun AppleMusicMainTitleRow(
                 SmoothMarqueeText(
                     text = state.screenData.artistName,
                     style = typography.mainArtist,
-                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                    isActive = state.isExpanded,
+                    state = artistMarqueeState,
+                    trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                    isActive = marqueeActive,
                     modifier = Modifier.clickable { actions.onNavigateToArtist() },
                 )
             }

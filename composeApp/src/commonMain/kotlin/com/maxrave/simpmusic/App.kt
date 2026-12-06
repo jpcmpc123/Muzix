@@ -76,6 +76,7 @@ import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.deviceSupportedAbis
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.supportsInAppApkUpdate
+import com.maxrave.simpmusic.expect.ui.SystemBarAppearanceEffect
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
@@ -106,6 +107,7 @@ import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.screen.other.UnofficialBuildScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
+import com.maxrave.simpmusic.ui.screen.player.NowPlayingSessionUiState
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
@@ -251,6 +253,9 @@ fun App(
     var isShowNowPlaylistScreen by rememberSaveable {
         mutableStateOf(false)
     }
+    // Hoisted above NowPlayingScreen so reopening the full player on the same track preserves
+    // marquee offset/phase and backdrop palette color without restarting from 0f or flashing black.
+    val nowPlayingSessionUiState = remember { NowPlayingSessionUiState() }
 
     // Fullscreen
     var isInFullscreen by rememberSaveable {
@@ -611,10 +616,17 @@ fun App(
                 .distinctUntilChanged()
         }.collectAsStateWithLifecycle(false)
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
+        // Keep system bar icons legible (light) while the dark single-window Now Playing overlay is open
+        // even when the app itself is running in Light Theme.
+        SystemBarAppearanceEffect(
+            isDark = !isLightScheme || (isShowNowPlaylistScreen && !isTabletLandscape),
+            isPureBlack = isPureBlack,
+        )
         CompositionLocalProvider(
             com.maxrave.simpmusic.ui.component.LocalIsPlaybackActive provides isPlaybackActive,
             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
         ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
             // layers of their own, so a press inside one (closing the update dialog, say) does not count.
@@ -914,6 +926,7 @@ fun App(
                                                 sharedViewModel = viewModel,
                                                 isExpanded = true,
                                                 dismissIcon = SimpIcons.ArrowForwardIos,
+                                                sessionUiState = nowPlayingSessionUiState,
                                             ) {
                                                 isShowNowPlaylistScreen = false
                                             }
@@ -921,16 +934,6 @@ fun App(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                if (isShowNowPlaylistScreen && !isTabletLandscape) {
-                    ForceDarkContent {
-                        NowPlayingScreen(
-                            navController = navController,
-                        ) {
-                            isShowNowPlaylistScreen = false
                         }
                     }
                 }
@@ -1368,6 +1371,20 @@ fun App(
                 }
             },
         )
+        if (!isTabletLandscape) {
+            ForceDarkContent {
+                NowPlayingScreen(
+                    visible = isShowNowPlaylistScreen,
+                    sessionUiState = nowPlayingSessionUiState,
+                    sharedViewModel = viewModel,
+                    navController = navController,
+                    onDismiss = {
+                        isShowNowPlaylistScreen = false
+                    },
+                )
+            }
+        }
+        }
         }
     }
 }

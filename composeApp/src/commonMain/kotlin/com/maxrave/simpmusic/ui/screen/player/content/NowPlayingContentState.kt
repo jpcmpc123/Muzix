@@ -284,6 +284,11 @@ data class NowPlayingContentState(
     val videoId: String? = null,
     /** Isolated lyrics translation visibility/loading state flow to avoid recomposing the player. */
     val lyricsTranslationStateFlow: StateFlow<LyricsTranslationUiState> = EmptyLyricsTranslationStateFlow,
+    /** Whether marquee text should actively advance frames (false while sheet is opening, dragging, or behind fullscreen lyrics). */
+    val isMarqueeActive: Boolean = isExpanded,
+    /** Hoisted marquee states preserving scroll offset/phase across player close & reopen on the same track. */
+    val marqueeStates: com.maxrave.simpmusic.ui.screen.player.NowPlayingMarqueeStates =
+        com.maxrave.simpmusic.ui.screen.player.NowPlayingMarqueeStates(),
 )
 
 internal val NowPlayingContentState.isLocalDeviceTrack: Boolean

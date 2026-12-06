@@ -917,8 +917,9 @@ internal fun ExpressiveCollapsedToolbar(
                                 text = state.screenData.nowPlayingTitle,
                                 style = typo().bodyMedium,
                                 color = Color.White,
-                                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                                isActive = state.isExpanded && state.shouldShowToolbar,
+                                state = state.marqueeStates.toolbarTitle,
+                                trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                                isActive = state.isMarqueeActive && state.shouldShowToolbar,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -941,8 +942,9 @@ internal fun ExpressiveCollapsedToolbar(
                                 SmoothMarqueeText(
                                     text = state.screenData.artistName,
                                     style = typo().bodySmall,
-                                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                                    isActive = state.isExpanded && state.shouldShowToolbar,
+                                    state = state.marqueeStates.toolbarArtist,
+                                    trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                                    isActive = state.isMarqueeActive && state.shouldShowToolbar,
                                     modifier =
                                         Modifier
                                             .weight(1f)

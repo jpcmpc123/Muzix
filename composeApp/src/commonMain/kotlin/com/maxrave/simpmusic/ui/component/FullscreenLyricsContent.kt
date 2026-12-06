@@ -356,7 +356,8 @@ fun FullscreenLyricsContent(
                                 text = screenDataState.nowPlayingTitle,
                                 style = typo().labelSmall,
                                 color = Color.White,
-                                trackKey = "${screenDataState.nowPlayingTitle}|${screenDataState.thumbnailURL.orEmpty()}",
+                                state = state.marqueeStates.title,
+                                trackKey = "${state.videoId.orEmpty()}:${screenDataState.nowPlayingTitle}",
                                 isActive = true,
                             )
 
@@ -397,7 +398,8 @@ fun FullscreenLyricsContent(
                                     text = screenDataState.artistName,
                                     style = typo().bodySmall,
                                     color = Color.White.copy(alpha = 0.7f),
-                                    trackKey = "${screenDataState.artistName}|${screenDataState.thumbnailURL.orEmpty()}",
+                                    state = state.marqueeStates.artist,
+                                    trackKey = "${state.videoId.orEmpty()}:${screenDataState.artistName}",
                                     isActive = true,
                                 )
                             }
@@ -974,6 +976,7 @@ private fun FullscreenLyricsLandscape(
                                             state = state,
                                             actions = actions,
                                             showCanvasThumbnail = false,
+                                            marqueeActive = true,
                                         )
                                         // Shuffle and repeat live in the connected group on Now
                                         // Playing, which this page leaves out — so the transport
@@ -988,7 +991,12 @@ private fun FullscreenLyricsLandscape(
 
                             DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC -> {
                                 val typography = rememberAppleMusicTypography()
-                                AppleMusicMainTitleRow(state = state, actions = actions, typography = typography)
+                                AppleMusicMainTitleRow(
+                                    state = state,
+                                    actions = actions,
+                                    typography = typography,
+                                    marqueeActive = true,
+                                )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 // The gutter and top inset AppleMusicBottomCluster gives these
                                 // controls on the Now Playing page; the controls leave both to
@@ -1015,6 +1023,7 @@ private fun FullscreenLyricsLandscape(
                                     state = state,
                                     actions = actions,
                                     showCanvasThumbnail = false,
+                                    marqueeActive = true,
                                 )
                                 SpotifyPlaybackControls(state = state, actions = actions)
                             }

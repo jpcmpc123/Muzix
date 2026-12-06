@@ -20,17 +20,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,15 +49,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -69,6 +78,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
 import com.maxrave.simpmusic.expect.ui.rememberVideoAspectRatio
 import com.maxrave.simpmusic.extension.GradientAngle
 import com.maxrave.simpmusic.extension.GradientOffset
@@ -131,50 +141,257 @@ private const val TAG = "NowPlayingScreen"
 private const val FULLSCREEN_LYRICS_ENTER_MS = 300
 private const val FULLSCREEN_LYRICS_EXIT_MS = 220
 
+// Single-window Now Playing overlay motion constants (YouTube Music-style transitions).
+private const val SHEET_OPEN_DURATION_MS = 280
+private const val SHEET_CLOSE_MIN_DURATION_MS = 120
+private const val SHEET_CLOSE_MAX_DURATION_MS = 240
+private val SHEET_DISMISS_DISTANCE = 130.dp
+private val SHEET_DISMISS_VELOCITY = 450.dp
+
 @OptIn(ExperimentalFoundationApi::class)
-@ExperimentalMaterial3Api
 @Composable
 fun NowPlayingScreen(
+    visible: Boolean,
+    sessionUiState: NowPlayingSessionUiState = remember { NowPlayingSessionUiState() },
     sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
     onDismiss: () -> Unit = {},
 ) {
+    // Keep mounted while opening, open, or animating closed; dispose completely once hidden
+    // so video surfaces, KeepScreenOn, and background effects consume zero resources when closed.
+    var isMounted by remember { mutableStateOf(visible) }
+    if (!visible && !isMounted) return
+
     val coroutineScope = rememberCoroutineScope()
-    val sheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
+    val density = LocalDensity.current
+    val dismissDistancePx = with(density) { SHEET_DISMISS_DISTANCE.toPx() }
+    val dismissVelocityPxPerSec = with(density) { SHEET_DISMISS_VELOCITY.toPx() }
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
 
-    val hideSheet: () -> Unit = {
-        coroutineScope.launch {
-            sheetState.hide()
-            onDismiss()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val containerHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val latestHeightPx by rememberUpdatedState(containerHeightPx)
+
+        // Start cleanly offscreen below on Frame 1 (height is already known from BoxWithConstraints),
+        // preventing any 1-frame full-screen flash before the slide-up animation begins.
+        val sheetController = remember { NowPlayingSheetController(initialOffsetPx = containerHeightPx) }
+
+        val animateDismiss: (Float) -> Unit = { initialVelocity ->
+            sheetController.launchAnimation(coroutineScope) {
+                sheetController.isExpanded = false
+                sheetController.isDragging = false
+                val targetHeight = latestHeightPx
+                val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
+                val duration =
+                    computeSheetSettleDurationMs(
+                        distancePx = remaining,
+                        containerHeightPx = targetHeight,
+                        minDurationMs = SHEET_CLOSE_MIN_DURATION_MS,
+                        maxDurationMs = SHEET_CLOSE_MAX_DURATION_MS,
+                    )
+                sheetController.animateOffsetTo(
+                    targetPx = targetHeight,
+                    durationMillis = duration,
+                    initialVelocityPxPerSec = initialVelocity.coerceAtLeast(0f),
+                )
+                isMounted = false
+                latestOnDismiss()
+            }
         }
-    }
 
-    ModalBottomSheet(
-        modifier =
-            Modifier
-                .fillMaxHeight(),
-        onDismissRequest = {
-            onDismiss()
-        },
-        containerColor = Color.Black,
-        dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        shape = RectangleShape,
-    ) {
-        NowPlayingScreenContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            isExpanded = sheetState.currentValue == SheetValue.Expanded,
-            dismissIcon = SimpIcons.KeyboardArrowDown,
-            onDismiss = {
-                hideSheet()
-            },
+        val animateOpen: (Float) -> Unit = { initialVelocity ->
+            sheetController.launchAnimation(coroutineScope) {
+                sheetController.isDragging = false
+                val remaining = sheetController.offsetPx
+                val duration =
+                    computeSheetSettleDurationMs(
+                        distancePx = remaining,
+                        containerHeightPx = latestHeightPx,
+                        minDurationMs = SHEET_CLOSE_MIN_DURATION_MS,
+                        maxDurationMs = SHEET_OPEN_DURATION_MS,
+                    )
+                sheetController.animateOffsetTo(
+                    targetPx = 0f,
+                    durationMillis = duration,
+                    initialVelocityPxPerSec = initialVelocity.coerceAtMost(0f),
+                )
+                sheetController.isExpanded = true
+            }
+        }
+
+        val settleSheet: (Float) -> Unit = { velocityY ->
+            val shouldDismiss =
+                shouldDismissOverlaySheet(
+                    offsetPx = sheetController.offsetPx,
+                    containerHeightPx = latestHeightPx,
+                    velocityPxPerSec = velocityY,
+                    dismissDistancePx = dismissDistancePx,
+                    dismissVelocityPxPerSec = dismissVelocityPxPerSec,
+                )
+            if (shouldDismiss) {
+                animateDismiss(velocityY)
+            } else {
+                animateOpen(velocityY)
+            }
+        }
+        val latestSettleSheet by rememberUpdatedState(settleSheet)
+
+        LaunchedEffect(visible) {
+            if (visible) {
+                isMounted = true
+                animateOpen(0f)
+            } else {
+                val targetHeight = latestHeightPx
+                if (sheetController.offsetPx >= targetHeight - 0.5f) {
+                    sheetController.isExpanded = false
+                    sheetController.isDragging = false
+                    isMounted = false
+                } else {
+                    sheetController.launchAnimation(coroutineScope) {
+                        sheetController.isExpanded = false
+                        sheetController.isDragging = false
+                        val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
+                        val duration =
+                            computeSheetSettleDurationMs(
+                                distancePx = remaining,
+                                containerHeightPx = targetHeight,
+                                minDurationMs = SHEET_CLOSE_MIN_DURATION_MS,
+                                maxDurationMs = SHEET_CLOSE_MAX_DURATION_MS,
+                            )
+                        sheetController.animateOffsetTo(
+                            targetPx = targetHeight,
+                            durationMillis = duration,
+                        )
+                        isMounted = false
+                    }
+                }
+            }
+        }
+
+        // Registered before NowPlayingScreenContent so deeper BackHandlers (e.g. SoundCloud lyrics
+        // subpage) keep higher LIFO priority while Back on the main player smoothly closes the overlay.
+        PlatformBackHandler(enabled = visible) {
+            animateDismiss(0f)
+        }
+
+        val nestedScrollConnection =
+            remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        val deltaY = available.y
+                        return if (deltaY < 0f && source == NestedScrollSource.UserInput && sheetController.offsetPx > 0f) {
+                            val consumed = sheetController.dragBy(deltaY, latestHeightPx)
+                            if (sheetController.offsetPx <= 0.5f) {
+                                sheetController.snapToTop()
+                            }
+                            Offset(0f, consumed)
+                        } else {
+                            Offset.Zero
+                        }
+                    }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        val deltaY = available.y
+                        return if (deltaY > 0f && source == NestedScrollSource.UserInput) {
+                            val consumedY = sheetController.dragBy(deltaY, latestHeightPx)
+                            Offset(0f, consumedY)
+                        } else {
+                            Offset.Zero
+                        }
+                    }
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (sheetController.offsetPx > 0f) {
+                            latestSettleSheet(available.y)
+                            return Velocity(0f, available.y)
+                        }
+                        return Velocity.Zero
+                    }
+
+                    override suspend fun onPostFling(
+                        consumed: Velocity,
+                        available: Velocity,
+                    ): Velocity {
+                        if (sheetController.offsetPx > 0f) {
+                            latestSettleSheet(available.y)
+                            return Velocity(0f, available.y)
+                        }
+                        return Velocity.Zero
+                    }
+                }
+            }
+
+        val draggableState =
+            rememberDraggableState { delta ->
+                sheetController.dragBy(delta, latestHeightPx)
+            }
+
+        // Scrim drawn strictly in draw phase (zero recompositions while sliding/dragging) and
+        // swallows stray taps so background Home/Library screens never receive clicks through it.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val h = size.height
+                        if (h > 0f) {
+                            val progress = (1f - sheetController.offsetPx / h).coerceIn(0f, 1f)
+                            drawRect(Color.Black.copy(alpha = 0.5f * progress))
+                        }
+                    }.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
         )
+
+        // Single-window player sheet surface: pure GPU translationY + nested scroll + vertical drag.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = sheetController.offsetPx
+                    }.background(Color.Black)
+                    .nestedScroll(nestedScrollConnection)
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = draggableState,
+                        onDragStarted = {
+                            sheetController.stopAnimation()
+                        },
+                        onDragStopped = { velocity ->
+                            if (sheetController.offsetPx > 0f) {
+                                settleSheet(velocity)
+                            } else {
+                                sheetController.snapToTop()
+                            }
+                        },
+                    ).clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+        ) {
+            NowPlayingScreenContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                isExpanded = sheetController.isExpanded,
+                isMarqueeActive = sheetController.isMarqueeActive,
+                sessionUiState = sessionUiState,
+                dismissIcon = SimpIcons.KeyboardArrowDown,
+                onDismiss = {
+                    animateDismiss(0f)
+                },
+            )
+        }
     }
 }
 
@@ -186,6 +403,8 @@ fun NowPlayingScreenContent(
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
+    isMarqueeActive: Boolean = isExpanded,
+    sessionUiState: NowPlayingSessionUiState = remember { NowPlayingSessionUiState() },
     onDismiss: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -479,21 +698,36 @@ fun NowPlayingScreenContent(
 
     // Palette state
     val paletteState = rememberPaletteState()
+    val isPureBlack = com.maxrave.simpmusic.ui.theme.LocalPureBlack.current
+    val paletteKey = commentsVideoId ?: screenDataState.thumbnailURL
+    val latestPaletteKey by rememberUpdatedState(paletteKey)
 
     val startColor =
         remember {
-            Animatable(Color.Black)
+            val initial =
+                if (paletteKey != null && sessionUiState.lastPaletteKey == paletteKey) {
+                    sessionUiState.lastStartColor
+                } else {
+                    Color.Black
+                }
+            Animatable(initial)
         }
     val endColor =
         remember {
-            Animatable(Color.Black)
+            Animatable(if (isPureBlack) Color.Black else PlayerBackdropColor)
         }
     val gradientOffset by remember {
         mutableStateOf(GradientOffset(GradientAngle.CW135))
     }
 
     var spotShadowColor by remember {
-        mutableStateOf(Color.White)
+        mutableStateOf(
+            if (paletteKey != null && sessionUiState.lastPaletteKey == paletteKey) {
+                sessionUiState.lastSpotShadowColor
+            } else {
+                Color.White
+            },
+        )
     }
 
     LaunchedEffect(screenDataState) {
@@ -517,13 +751,23 @@ fun NowPlayingScreenContent(
             }
     }
 
-    val isPureBlack = com.maxrave.simpmusic.ui.theme.LocalPureBlack.current
     LaunchedEffect(isPureBlack) {
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
-            .collectLatest {
-                val safePaletteColor = it.getColorFromPalette().toReadableLyricsBackdrop(maxLuminance = 0.16f)
+            .collectLatest { palette ->
+                // Before kmpalette resolves on reopen for the same track, palette is null; keep the
+                // cached startColor instead of flashing back to black/seed.
+                if (palette == null && latestPaletteKey != null && sessionUiState.lastPaletteKey == latestPaletteKey) {
+                    endColor.snapTo(if (isPureBlack) Color.Black else PlayerBackdropColor)
+                    return@collectLatest
+                }
+                val safePaletteColor = palette.getColorFromPalette().toReadableLyricsBackdrop(maxLuminance = 0.16f)
                 spotShadowColor = safePaletteColor
+                if (palette != null && latestPaletteKey != null) {
+                    sessionUiState.lastPaletteKey = latestPaletteKey
+                    sessionUiState.lastStartColor = safePaletteColor
+                    sessionUiState.lastSpotShadowColor = safePaletteColor
+                }
                 startColor.animateTo(safePaletteColor)
                 // Lands on the same backdrop colour the fade and the area below the gradient
                 // use, so the palette ramp resolves into the surface instead of a black patch.
@@ -686,7 +930,7 @@ fun NowPlayingScreenContent(
         }
     }
 
-    if (screenDataState.lyricsData != null && controllerState.isPlaying) {
+    if (isExpanded && screenDataState.lyricsData != null && controllerState.isPlaying) {
         KeepScreenOn()
     }
     val state =
@@ -727,6 +971,8 @@ fun NowPlayingScreenContent(
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
             lyricsTranslationStateFlow = sharedViewModel.lyricsTranslationUiState,
+            isMarqueeActive = isMarqueeActive && !showFullscreenLyrics,
+            marqueeStates = sessionUiState.marqueeStates,
         )
     // Remembered once: a fresh actions object per recomposition would defeat the
     // frozen content state (the contents compare both parameters). Every callback

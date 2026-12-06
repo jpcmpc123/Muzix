@@ -138,6 +138,7 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.LyricsTranslationSourceText
 import com.maxrave.simpmusic.ui.component.LyricsView
+import com.maxrave.simpmusic.ui.component.PersistentMarqueeState
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
 import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
@@ -1070,6 +1071,7 @@ fun NowPlayingContentSpotify(
                                     NowPlayingTrackInfoRow(
                                         state = state,
                                         actions = actions,
+                                        marqueeActive = state.isMarqueeActive && state.showControlLayout && !state.shouldShowToolbar,
                                     )
                                     if (getPlatform() == Platform.Android) {
                                         SpotifyPlaybackControls(
@@ -1327,6 +1329,7 @@ fun NowPlayingContentSpotify(
                                             NowPlayingTrackInfoRow(
                                                 state = state,
                                                 actions = actions,
+                                                marqueeActive = state.isMarqueeActive && !state.showControlLayout,
                                             )
                                         }
                                     }
@@ -1691,8 +1694,9 @@ fun NowPlayingContentSpotify(
                                     text = state.screenData.nowPlayingTitle,
                                     style = typo().bodyMedium,
                                     color = Color.White,
-                                    trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                                    isActive = state.isExpanded && state.shouldShowToolbar,
+                                    state = state.marqueeStates.toolbarTitle,
+                                    trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                                    isActive = state.isMarqueeActive && state.shouldShowToolbar,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -1714,8 +1718,9 @@ fun NowPlayingContentSpotify(
                                     SmoothMarqueeText(
                                         text = state.screenData.artistName,
                                         style = typo().bodySmall,
-                                        trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                                        isActive = state.isExpanded && state.shouldShowToolbar,
+                                        state = state.marqueeStates.toolbarArtist,
+                                        trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                                        isActive = state.isMarqueeActive && state.shouldShowToolbar,
                                         modifier =
                                             Modifier
                                                 .weight(1f)
@@ -1796,6 +1801,9 @@ internal fun NowPlayingTrackInfoRow(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     showCanvasThumbnail: Boolean = true,
+    marqueeActive: Boolean = state.isMarqueeActive,
+    titleMarqueeState: PersistentMarqueeState = state.marqueeStates.title,
+    artistMarqueeState: PersistentMarqueeState = state.marqueeStates.artist,
 ) {
     Row(
         modifier =
@@ -1837,8 +1845,9 @@ internal fun NowPlayingTrackInfoRow(
                 text = state.screenData.nowPlayingTitle,
                 style = typo().titleMedium,
                 color = Color.White,
-                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                isActive = state.isExpanded,
+                state = titleMarqueeState,
+                trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                isActive = marqueeActive,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -1861,8 +1870,9 @@ internal fun NowPlayingTrackInfoRow(
                     text = state.screenData.artistName,
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
-                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                    isActive = state.isExpanded,
+                    state = artistMarqueeState,
+                    trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                    isActive = marqueeActive,
                     modifier =
                         Modifier
                             .weight(1f)

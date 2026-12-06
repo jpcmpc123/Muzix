@@ -100,6 +100,7 @@ import com.maxrave.simpmusic.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
+import com.maxrave.simpmusic.ui.component.PersistentMarqueeState
 import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
@@ -556,7 +557,11 @@ private fun NowPlayingM3ExpressiveLayout(
                                             }
                                     },
                             ) {
-                                ExpressiveTrackInfoRow(state = state, actions = actions)
+                                ExpressiveTrackInfoRow(
+                                    state = state,
+                                    actions = actions,
+                                    marqueeActive = state.isMarqueeActive && state.showControlLayout && !state.shouldShowToolbar,
+                                )
                                 if (getPlatform() == Platform.Android) {
                                     ExpressivePlaybackControls(
                                         state = state,
@@ -687,7 +692,11 @@ private fun NowPlayingM3ExpressiveLayout(
                                                 }
                                             }
                                         }
-                                        ExpressiveTrackInfoRow(state = state, actions = actions)
+                                        ExpressiveTrackInfoRow(
+                                            state = state,
+                                            actions = actions,
+                                            marqueeActive = state.isMarqueeActive && !state.showControlLayout,
+                                        )
                                     }
                                 }
                             }
@@ -719,6 +728,9 @@ internal fun ExpressiveTrackInfoRow(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     showCanvasThumbnail: Boolean = true,
+    marqueeActive: Boolean = state.isMarqueeActive,
+    titleMarqueeState: PersistentMarqueeState = state.marqueeStates.title,
+    artistMarqueeState: PersistentMarqueeState = state.marqueeStates.artist,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
@@ -764,8 +776,9 @@ internal fun ExpressiveTrackInfoRow(
                 text = state.screenData.nowPlayingTitle,
                 style = typo().titleMedium,
                 color = Color.White,
-                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
-                isActive = state.isExpanded,
+                state = titleMarqueeState,
+                trackKey = "${state.videoId.orEmpty()}:${state.screenData.nowPlayingTitle}",
+                isActive = marqueeActive,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -788,8 +801,9 @@ internal fun ExpressiveTrackInfoRow(
                     text = state.screenData.artistName,
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
-                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
-                    isActive = state.isExpanded,
+                    state = artistMarqueeState,
+                    trackKey = "${state.videoId.orEmpty()}:${state.screenData.artistName}",
+                    isActive = marqueeActive,
                     modifier =
                         Modifier
                             .weight(1f)
