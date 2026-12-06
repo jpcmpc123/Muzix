@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -1011,40 +1010,31 @@ fun AlbumScreen(
                     }) { index ->
                         val item = uiState.listTrack.getOrNull(index)
                         if (item != null) {
-                            Column {
-                                SongFullWidthItems(
-                                    forceDark = true,
-                                    isPlaying = item.videoId == playingVideoId,
-                                    index = index,
-                                    track = item,
-                                    localSongOverride = localSongById[item.videoId],
-                                    hasLocalSongOverride = true,
-                                    onMoreClickListener = {
-                                        chosenSong = item
-                                        showBottomSheet = true
-                                    },
-                                    onClickListener = {
-                                        viewModel.playTrack(item)
-                                    },
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(item),
-                                        )
-                                    },
-                                    selectionMode = selectionState.isActive,
-                                    isSelected = selectionState.isSelected(item.videoId),
-                                    onLongClick = { selectionState.start(it) },
-                                    onSelectToggle = { selectionState.toggle(it) },
-                                    modifier = Modifier,
-                                )
-                                if (index < uiState.trackCount - 1) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                                        thickness = 0.5.dp,
-                                        color = Color.White.copy(alpha = 0.12f),
+                            SongFullWidthItems(
+                                forceDark = true,
+                                isPlaying = item.videoId == playingVideoId,
+                                index = index,
+                                track = item,
+                                localSongOverride = localSongById[item.videoId],
+                                hasLocalSongOverride = true,
+                                onMoreClickListener = {
+                                    chosenSong = item
+                                    showBottomSheet = true
+                                },
+                                onClickListener = {
+                                    viewModel.playTrack(item)
+                                },
+                                onAddToQueue = {
+                                    sharedViewModel.addListToQueue(
+                                        arrayListOf(item),
                                     )
-                                }
-                            }
+                                },
+                                selectionMode = selectionState.isActive,
+                                isSelected = selectionState.isSelected(item.videoId),
+                                onLongClick = { selectionState.start(it) },
+                                onSelectToggle = { selectionState.toggle(it) },
+                                modifier = Modifier,
+                            )
                         }
                     }
                     item(contentType = "other_version") {

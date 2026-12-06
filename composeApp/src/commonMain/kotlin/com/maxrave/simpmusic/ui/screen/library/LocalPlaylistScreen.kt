@@ -48,7 +48,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
@@ -1392,16 +1391,7 @@ fun LocalPlaylistScreen(
                         content(Modifier)
                     }
                 } else {
-                    Column {
-                        content(Modifier)
-                        if (index < trackPagingItems.itemCount - 1) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                                thickness = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.12f),
-                            )
-                        }
-                    }
+                    content(Modifier)
                 }
             }
         }
@@ -1729,7 +1719,6 @@ fun LocalPlaylistScreen(
                         // Required, no default — the paged list passes it down through `mod`.
                         modifier = Modifier,
                     )
-                    HorizontalDivider(modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 }
             }
         }

@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -1249,30 +1248,21 @@ fun PlaylistScreen(
                     ) { index ->
                         val item = filteredTrack.getOrNull(index)
                         if (item != null) {
-                            Column {
-                                SongFullWidthItems(
-                                    forceDark = true,
-                                    isPlaying = playingTrack?.videoId == item.videoId,
-                                    track = item,
-                                    localSongOverride = localSongById[item.videoId],
-                                    hasLocalSongOverride = true,
-                                    onMoreClickListener = onItemMoreClick,
-                                    onClickListener = onPlaylistItemClick,
-                                    onAddToQueue = onAddToQueueItem,
-                                    selectionMode = selectionState.isActive,
-                                    isSelected = selectionState.isSelected(item.videoId),
-                                    onLongClick = onLongClickItem,
-                                    onSelectToggle = onSelectToggleItem,
-                                    modifier = Modifier,
-                                )
-                                if (index < filteredTrack.size - 1) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                                        thickness = 0.5.dp,
-                                        color = Color.White.copy(alpha = 0.12f),
-                                    )
-                                }
-                            }
+                            SongFullWidthItems(
+                                forceDark = true,
+                                isPlaying = playingTrack?.videoId == item.videoId,
+                                track = item,
+                                localSongOverride = localSongById[item.videoId],
+                                hasLocalSongOverride = true,
+                                onMoreClickListener = onItemMoreClick,
+                                onClickListener = onPlaylistItemClick,
+                                onAddToQueue = onAddToQueueItem,
+                                selectionMode = selectionState.isActive,
+                                isSelected = selectionState.isSelected(item.videoId),
+                                onLongClick = onLongClickItem,
+                                onSelectToggle = onSelectToggleItem,
+                                modifier = Modifier,
+                            )
                         }
                     }
                     if (!showSearchBar || query.isEmpty()) {
