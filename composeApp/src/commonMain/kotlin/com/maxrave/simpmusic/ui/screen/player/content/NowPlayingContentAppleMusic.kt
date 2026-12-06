@@ -13,7 +13,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +88,7 @@ import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.LyricsUiPrep
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
@@ -701,8 +701,7 @@ private fun AppleMusicMainView(
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .padding(horizontal = 20.dp, vertical = 2.dp)
-                                                    .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                                                    .focusable(),
+                                                    .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately),
                                         )
                                         val lyricsPayload = state.screenData.lyricsData
                                         val isSynced =
@@ -725,8 +724,7 @@ private fun AppleMusicMainView(
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 20.dp, vertical = 2.dp)
-                                                        .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                                                        .focusable(),
+                                                        .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately),
                                             )
                                         }
                                     }
@@ -761,26 +759,20 @@ private fun AppleMusicMainView(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    SmoothMarqueeText(
                                         text = state.screenData.nowPlayingTitle,
                                         style = typography.compactTitle,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                                                .focusable(),
+                                        trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                                        isActive = state.isExpanded,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
+                                    SmoothMarqueeText(
                                         text = state.screenData.artistName,
                                         style = typography.compactArtist,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                                                .focusable(),
+                                        trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                                        isActive = state.isExpanded,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -909,30 +901,24 @@ internal fun AppleMusicMainTitleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            SmoothMarqueeText(
                 text = state.screenData.nowPlayingTitle,
                 style = typography.mainTitle,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                        .focusable(),
+                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                isActive = state.isExpanded,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.screenData.isExplicit) {
                     ExplicitBadge(modifier = Modifier.size(20.dp).padding(end = 4.dp))
                 }
-                Text(
+                SmoothMarqueeText(
                     text = state.screenData.artistName,
                     style = typography.mainArtist,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                            .focusable()
-                            .clickable { actions.onNavigateToArtist() },
+                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                    isActive = state.isExpanded,
+                    modifier = Modifier.clickable { actions.onNavigateToArtist() },
                 )
             }
         }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -101,6 +100,7 @@ import com.maxrave.simpmusic.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
@@ -536,7 +536,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                             .basicMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                            ),
                                 )
                             }
                         }
@@ -649,7 +649,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                                 .basicMarquee(
                                                                     iterations = Int.MAX_VALUE,
                                                                     animationMode = MarqueeAnimationMode.Immediately,
-                                                                ).focusable(),
+                                                                ),
                                                         text = lineText,
                                                         style = typo().bodyMedium,
                                                         color = Color.White,
@@ -676,7 +676,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                                     .basicMarquee(
                                                                         iterations = Int.MAX_VALUE,
                                                                         animationMode = MarqueeAnimationMode.Immediately,
-                                                                    ).focusable(),
+                                                                    ),
                                                             text = translatedLineText,
                                                             alignmentText = lineText,
                                                             style = typo().bodyMedium,
@@ -760,19 +760,16 @@ internal fun ExpressiveTrackInfoRow(
         }
 
         Column(Modifier.weight(1f)) {
-            Text(
+            SmoothMarqueeText(
                 text = state.screenData.nowPlayingTitle,
                 style = typo().titleMedium,
                 color = Color.White,
-                maxLines = 1,
+                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                isActive = state.isExpanded,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(
@@ -787,19 +784,16 @@ internal fun ExpressiveTrackInfoRow(
                                 .padding(end = 4.dp),
                     )
                 }
-                Text(
+                SmoothMarqueeText(
                     text = state.screenData.artistName,
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
-                    maxLines = 1,
+                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                    isActive = state.isExpanded,
                     modifier =
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
                             .clickable {
                                 actions.onNavigateToArtist()
                             },

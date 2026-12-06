@@ -16,11 +16,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -355,17 +352,12 @@ fun FullscreenLyricsContent(
                             modifier = Modifier.weight(1f),
                         ) {
                             // Song Name
-                            Text(
+                            SmoothMarqueeText(
                                 text = screenDataState.nowPlayingTitle,
                                 style = typo().labelSmall,
                                 color = Color.White,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
+                                trackKey = "${screenDataState.nowPlayingTitle}|${screenDataState.thumbnailURL.orEmpty()}",
+                                isActive = true,
                             )
 
                             Spacer(modifier = Modifier.height(2.dp))
@@ -401,17 +393,12 @@ fun FullscreenLyricsContent(
                                                 .padding(end = 4.dp),
                                     )
                                 }
-                                Text(
+                                SmoothMarqueeText(
                                     text = screenDataState.artistName,
                                     style = typo().bodySmall,
                                     color = Color.White.copy(alpha = 0.7f),
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                    trackKey = "${screenDataState.artistName}|${screenDataState.thumbnailURL.orEmpty()}",
+                                    isActive = true,
                                 )
                             }
                         }

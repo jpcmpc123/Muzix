@@ -8,11 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,6 +94,7 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.LyricsView
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
@@ -915,20 +913,18 @@ internal fun ExpressiveCollapsedToolbar(
                             Modifier
                                 .wrapContentHeight(),
                         ) {
-                            Text(
+                            SmoothMarqueeText(
                                 text = state.screenData.nowPlayingTitle,
                                 style = typo().bodyMedium,
                                 color = Color.White,
-                                maxLines = 1,
+                                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                                isActive = state.isExpanded && state.shouldShowToolbar,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .wrapContentHeight(
                                             align = Alignment.CenterVertically,
-                                        ).basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
+                                        ),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -942,19 +938,17 @@ internal fun ExpressiveCollapsedToolbar(
                                                 .padding(end = 4.dp),
                                     )
                                 }
-                                Text(
+                                SmoothMarqueeText(
                                     text = state.screenData.artistName,
                                     style = typo().bodySmall,
-                                    maxLines = 1,
+                                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                                    isActive = state.isExpanded && state.shouldShowToolbar,
                                     modifier =
                                         Modifier
                                             .weight(1f)
                                             .wrapContentHeight(
                                                 align = Alignment.CenterVertically,
-                                            ).basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                            ),
                                 )
                             }
                         }

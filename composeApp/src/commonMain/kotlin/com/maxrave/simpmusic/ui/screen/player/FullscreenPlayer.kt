@@ -1,10 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.player
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -73,6 +70,7 @@ import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.FullscreenExit
@@ -341,18 +339,15 @@ fun FullscreenPlayer(
                                     containerColor = Color.Transparent,
                                 ),
                             title = {
-                                Text(
+                                SmoothMarqueeText(
                                     text = nowPlayingState.nowPlayingTitle,
                                     style = typo().titleMedium,
-                                    maxLines = 1,
+                                    trackKey = "${nowPlayingState.nowPlayingTitle}|${nowPlayingState.thumbnailURL.orEmpty()}",
+                                    isActive = true,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                            .wrapContentHeight(align = Alignment.CenterVertically),
                                 )
                             },
                             navigationIcon = {

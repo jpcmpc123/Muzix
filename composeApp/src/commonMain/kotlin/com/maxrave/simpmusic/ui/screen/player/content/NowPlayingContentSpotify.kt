@@ -22,7 +22,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +140,7 @@ import com.maxrave.simpmusic.ui.component.LyricsTranslationSourceText
 import com.maxrave.simpmusic.ui.component.LyricsView
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
@@ -1047,7 +1047,7 @@ fun NowPlayingContentSpotify(
                                                 .basicMarquee(
                                                     iterations = Int.MAX_VALUE,
                                                     animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
+                                                ),
                                     )
                                 }
                             }
@@ -1286,7 +1286,7 @@ fun NowPlayingContentSpotify(
                                                                     .basicMarquee(
                                                                         iterations = Int.MAX_VALUE,
                                                                         animationMode = MarqueeAnimationMode.Immediately,
-                                                                    ).focusable(),
+                                                                    ),
                                                             text = lineText,
                                                             style = typo().bodyMedium,
                                                             color = Color.White,
@@ -1313,7 +1313,7 @@ fun NowPlayingContentSpotify(
                                                                         .basicMarquee(
                                                                             iterations = Int.MAX_VALUE,
                                                                             animationMode = MarqueeAnimationMode.Immediately,
-                                                                        ).focusable(),
+                                                                        ),
                                                                 text = translatedLineText,
                                                                 alignmentText = lineText,
                                                                 style = typo().bodyMedium,
@@ -1687,20 +1687,18 @@ fun NowPlayingContentSpotify(
                                 Modifier
                                     .wrapContentHeight(),
                             ) {
-                                Text(
+                                SmoothMarqueeText(
                                     text = state.screenData.nowPlayingTitle,
                                     style = typo().bodyMedium,
                                     color = Color.White,
-                                    maxLines = 1,
+                                    trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                                    isActive = state.isExpanded && state.shouldShowToolbar,
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
                                             .wrapContentHeight(
                                                 align = Alignment.CenterVertically,
-                                            ).basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                            ),
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1713,20 +1711,17 @@ fun NowPlayingContentSpotify(
                                                     .padding(end = 4.dp),
                                         )
                                     }
-                                    Text(
+                                    SmoothMarqueeText(
                                         text = state.screenData.artistName,
                                         style = typo().bodySmall,
-                                        maxLines = 1,
+                                        trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                                        isActive = state.isExpanded && state.shouldShowToolbar,
                                         modifier =
                                             Modifier
                                                 .weight(1f)
                                                 .wrapContentHeight(
                                                     align = Alignment.CenterVertically,
-                                                ).graphicsLayer { }
-                                                .basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
+                                                ),
                                     )
                                 }
                             }
@@ -1838,19 +1833,16 @@ internal fun NowPlayingTrackInfoRow(
         }
 
         Column(Modifier.weight(1f)) {
-            Text(
+            SmoothMarqueeText(
                 text = state.screenData.nowPlayingTitle,
                 style = typo().titleMedium,
-                maxLines = 1,
                 color = Color.White,
+                trackKey = "${state.screenData.nowPlayingTitle}|${state.screenData.thumbnailURL.orEmpty()}",
+                isActive = state.isExpanded,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        .wrapContentHeight(align = Alignment.CenterVertically),
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(
@@ -1865,20 +1857,16 @@ internal fun NowPlayingTrackInfoRow(
                                 .padding(end = 4.dp),
                     )
                 }
-                Text(
+                SmoothMarqueeText(
                     text = state.screenData.artistName,
                     style = typo().bodyMedium,
                     color = state.secondaryTextColor(),
-                    maxLines = 1,
+                    trackKey = "${state.screenData.artistName}|${state.screenData.thumbnailURL.orEmpty()}",
+                    isActive = state.isExpanded,
                     modifier =
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .graphicsLayer { }
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
                             .clickable {
                                 actions.onNavigateToArtist()
                             },

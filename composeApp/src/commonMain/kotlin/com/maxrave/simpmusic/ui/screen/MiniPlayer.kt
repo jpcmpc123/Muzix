@@ -21,11 +21,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.hoverable
@@ -120,8 +117,11 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
+import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
+import com.maxrave.simpmusic.ui.component.PersistentMarqueeState
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
+import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.sizedThumb
 import com.maxrave.simpmusic.ui.component.QueueBottomSheet
 import com.maxrave.simpmusic.ui.component.liquidGlass
@@ -180,13 +180,18 @@ fun MiniPlayer(
 
     val layer = rememberGraphicsLayer()
 
+    val isNowPlayingOpen = LocalNowPlayingOpen.current
+    val shouldRunMarquee = isVisible && !isNowPlayingOpen
+    val titleMarqueeState = remember { PersistentMarqueeState() }
+    val artistMarqueeState = remember { PersistentMarqueeState() }
+
     // Respects Android 13+ check, battery saver mode, and user preference uniformly via AppTheme.
     val useGlassSurface = com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled.current
     val ownLuminanceState =
         if (sharedLuminance == null) {
             com.maxrave.simpmusic.ui.component.rememberGlassLuminanceState(
                 source = layer,
-                enabled = useGlassSurface && isVisible,
+                enabled = useGlassSurface && isVisible && !isNowPlayingOpen,
             )
         } else {
             null
@@ -409,7 +414,7 @@ fun MiniPlayer(
                                 if (isFlat) {
                                     MiniPlayerCircularProgress(
                                         timelineFlow = sharedViewModel.timeline,
-                                        isPlaying = isPlaying,
+                                        isPlaying = isPlaying && !isNowPlayingOpen,
                                     )
                                 }
                                 val thumbRequest =
@@ -438,6 +443,7 @@ fun MiniPlayer(
                             Spacer(modifier = Modifier.width(10.dp))
                             AnimatedContent(
                                 targetState = songEntity,
+                                contentKey = { it?.videoId },
                                 modifier = Modifier.weight(1F).fillMaxHeight(),
                                 contentAlignment = Alignment.CenterStart,
                                 transitionSpec = {
@@ -470,28 +476,29 @@ fun MiniPlayer(
                                 },
                             ) { target ->
                                 if (target != null) {
+                                    val isCurrentTarget = target.videoId == songEntity?.videoId
+                                    val artistText = target.artistName.connectArtists()
                                     Column(
                                         Modifier
                                             .wrapContentHeight()
                                             .align(Alignment.CenterVertically),
                                     ) {
-                                        Text(
-                                            text = (songEntity?.title ?: "").toString(),
+                                        SmoothMarqueeText(
+                                            text = target.title,
                                             style = if (isFlat) typo().titleSmall else typo().labelSmall,
                                             color = textColor,
-                                            maxLines = 1,
+                                            state = titleMarqueeState,
+                                            trackKey = "${target.videoId}:${target.title}",
+                                            isActive = shouldRunMarquee && isCurrentTarget,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .wrapContentHeight(
                                                         align = Alignment.CenterVertically,
-                                                    ).basicMarquee(
-                                                        iterations = Int.MAX_VALUE,
-                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                    ).focusable(),
+                                                    ),
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {
+                                            androidx.compose.animation.AnimatedVisibility(visible = target.isExplicit) {
                                                 ExplicitBadge(
                                                     modifier =
                                                         Modifier
@@ -500,20 +507,19 @@ fun MiniPlayer(
                                                             .weight(1f),
                                                 )
                                             }
-                                            Text(
-                                                text = (songEntity?.artistName?.connectArtists() ?: ""),
+                                            SmoothMarqueeText(
+                                                text = artistText,
                                                 style = if (isFlat) typo().bodySmall.copy(fontSize = 10.sp) else typo().bodySmall,
-                                                maxLines = 1,
                                                 color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
+                                                state = artistMarqueeState,
+                                                trackKey = "${target.videoId}:$artistText",
+                                                isActive = shouldRunMarquee && isCurrentTarget,
                                                 modifier =
                                                     Modifier
                                                         .weight(1f)
                                                         .wrapContentHeight(
                                                             align = Alignment.CenterVertically,
-                                                        ).basicMarquee(
-                                                            iterations = Int.MAX_VALUE,
-                                                            animationMode = MarqueeAnimationMode.Immediately,
-                                                        ).focusable(),
+                                                        ),
                                             )
                                         }
                                     }
@@ -805,22 +811,22 @@ fun MiniPlayer(
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                text = (songEntity?.title ?: "").toString(),
+                            val desktopTitle = songEntity?.title.orEmpty()
+                            SmoothMarqueeText(
+                                text = desktopTitle,
                                 // labelSmall is 14sp — oversized against a 40dp artwork; keep its
                                 // weight, drop the size a notch.
                                 style = typo().labelSmall.copy(fontSize = 12.sp),
                                 color = textColor,
-                                maxLines = 1,
+                                state = titleMarqueeState,
+                                trackKey = "${songEntity?.videoId.orEmpty()}:$desktopTitle",
+                                isActive = shouldRunMarquee,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .wrapContentHeight(
                                             align = Alignment.CenterVertically,
-                                        ).basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
+                                        ),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.animation.AnimatedVisibility(visible = songEntity?.isExplicit == true) {

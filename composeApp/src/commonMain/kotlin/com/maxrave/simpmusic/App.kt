@@ -613,6 +613,7 @@ fun App(
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
         CompositionLocalProvider(
             com.maxrave.simpmusic.ui.component.LocalIsPlaybackActive provides isPlaybackActive,
+            LocalNowPlayingOpen provides isShowNowPlaylistScreen,
         ) {
         Scaffold(
             // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
@@ -823,7 +824,6 @@ fun App(
                                         CompositionLocalProvider(
                                             LocalAppDialogOpen provides appDialogOpen,
                                             LocalGlassEffectsEnabled provides (isDesktopShell || effectiveLiquidGlass),
-                                            LocalNowPlayingOpen provides isShowNowPlaylistScreen,
                                             LocalUserStarted provides userStarted,
                                             com.maxrave.simpmusic.expect.ui.LocalRootBackdrop provides (if (!isTablet) backdrop else null),
                                         ) {
