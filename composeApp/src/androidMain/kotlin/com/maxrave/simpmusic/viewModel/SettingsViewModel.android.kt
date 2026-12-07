@@ -255,13 +255,23 @@ private fun restoreFolder(
 
     // Extract relative path from entry name and reject Zip Slip traversal outside baseFolderName.
     val relativePath = entryName.removePrefix("$baseFolderName/")
-    val baseDir = application.filesDir / baseFolderName
-    val targetFile =
-        com.maxrave.simpmusic.utils.resolveSafeZipTarget(baseDir, relativePath)
+    val safeRelativePath =
+        com.maxrave.simpmusic.utils.sanitizeSafeZipRelativePath(relativePath)
             ?: run {
                 Logger.w("BackupRestore", "Blocked unsafe zip entry: $entryName")
                 return
             }
+    val baseDir = application.filesDir / baseFolderName
+    val baseCanonical = baseDir.canonicalFile
+    val targetFile = File(baseCanonical, safeRelativePath).canonicalFile
+    val basePrefix =
+        baseCanonical.path.let { path ->
+            if (path.endsWith(File.separator)) path else path + File.separator
+        }
+    if (!targetFile.path.startsWith(basePrefix)) {
+        Logger.w("BackupRestore", "Blocked canonical traversal zip entry: $entryName")
+        return
+    }
 
     Logger.d("BackupRestore", "Target file path: ${targetFile.absolutePath}")
     Logger.d("BackupRestore", "Relative path: $relativePath")
