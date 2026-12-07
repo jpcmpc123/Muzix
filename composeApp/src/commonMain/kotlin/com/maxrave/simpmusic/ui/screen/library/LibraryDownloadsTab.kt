@@ -136,11 +136,13 @@ fun LibraryDownloadsTab(
     val platformContext = LocalPlatformContext.current
     LaunchedEffect(sortedCollections, layoutMode) {
         if (layoutMode == LibraryLayoutMode.GRID && sortedCollections.isNotEmpty()) {
-            enqueueArtworkPrefetch(
-                platformContext = platformContext,
-                rawUrls = sortedCollections.mapNotNull(::collectionThumbOf).take(16),
-                targetPx = THUMB_CARD_PX,
-            )
+            sortedCollections.mapNotNull(::collectionThumbOf).take(16).forEach { url ->
+                enqueueArtworkPrefetch(
+                    platformContext = platformContext,
+                    rawUrl = url,
+                    targetPx = THUMB_CARD_PX,
+                )
+            }
         }
     }
 
