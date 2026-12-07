@@ -1518,6 +1518,10 @@ class SharedViewModel(
     private var _updateResponse = MutableStateFlow<UpdateData?>(null)
     val updateResponse: StateFlow<UpdateData?> = _updateResponse
 
+    private val updateCheckClient: HttpClient by lazy {
+        HttpClient(getEngine())
+    }
+
     fun checkForUpdate() {
         // Raised before the coroutine starts, so Home's launch banner, which reads it right after
         // startup, can never miss a check that is already under way but not yet marked.
@@ -1531,21 +1535,19 @@ class SharedViewModel(
                 val currentPlatform = getPlatform()
                 val update =
                     withContext(Dispatchers.IO) {
-                        HttpClient(getEngine()).use { client ->
-                            val httpResponse =
-                                client.get("https://api.github.com/repos/jpcmpc123/Muzix/releases?per_page=15") {
-                                    header(HttpHeaders.Accept, "application/vnd.github+json")
-                                    header(HttpHeaders.UserAgent, "Muzix")
-                                }
-                            if (!httpResponse.status.isSuccess()) {
-                                error("GitHub release check failed: HTTP ${httpResponse.status.value}")
+                        val httpResponse =
+                            updateCheckClient.get("https://api.github.com/repos/jpcmpc123/Muzix/releases?per_page=15") {
+                                header(HttpHeaders.Accept, "application/vnd.github+json")
+                                header(HttpHeaders.UserAgent, "Muzix")
                             }
-                            com.maxrave.simpmusic.utils.selectLatestUpdateForPlatform(
-                                releasesJson = httpResponse.bodyAsText(),
-                                platform = currentPlatform,
-                                desktopOsName = currentPlatform.osName(),
-                            )
+                        if (!httpResponse.status.isSuccess()) {
+                            error("GitHub release check failed: HTTP ${httpResponse.status.value}")
                         }
+                        com.maxrave.simpmusic.utils.selectLatestUpdateForPlatform(
+                            releasesJson = httpResponse.bodyAsText(),
+                            platform = currentPlatform,
+                            desktopOsName = currentPlatform.osName(),
+                        )
                     }
                 if (update != null) {
                     _updateResponse.value = update
