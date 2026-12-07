@@ -70,7 +70,7 @@ fun MoodScreen(
             },
         )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AnimatedVisibility(visible = !loading) {
+            androidx.compose.animation.AnimatedVisibility(visible = !loading) {
                 val itemsList = moodData?.items.orEmpty()
                 if (itemsList.isEmpty()) {
                     ScreenErrorState(
@@ -106,7 +106,7 @@ fun MoodScreen(
                     }
                 }
             }
-            AnimatedVisibility(visible = loading) {
+            androidx.compose.animation.AnimatedVisibility(visible = loading) {
                 CenterLoadingBox(
                     modifier = Modifier.fillMaxSize(),
                 )

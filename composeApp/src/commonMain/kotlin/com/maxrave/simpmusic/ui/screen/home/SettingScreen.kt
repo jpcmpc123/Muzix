@@ -2467,6 +2467,13 @@ fun SettingScreen(
                             vertical = 16.dp,
                         ),
                     ) {
+                        val otherAppColor = MaterialTheme.colorScheme.primary
+                        val downloadColor = Color(0xFF2E7D32)
+                        val playerCacheColor = Color(0xFFF9A825)
+                        val canvasCacheColor = Color(0xFF00838F)
+                        val thumbCacheColor = Color(0xFFC2185B)
+                        val databaseColor = MaterialTheme.colorScheme.tertiary
+                        val freeSpaceColor = MaterialTheme.colorScheme.outlineVariant
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(0.dp),
                             modifier =
@@ -2484,13 +2491,6 @@ fun SettingScreen(
                                         }
                                     },
                         ) {
-                            val otherAppColor = MaterialTheme.colorScheme.primary
-                            val downloadColor = Color(0xFF2E7D32)
-                            val playerCacheColor = Color(0xFFF9A825)
-                            val canvasCacheColor = Color(0xFF00838F)
-                            val thumbCacheColor = Color(0xFFC2185B)
-                            val databaseColor = MaterialTheme.colorScheme.tertiary
-                            val freeSpaceColor = MaterialTheme.colorScheme.outlineVariant
                             item {
                                 Box(
                                     modifier =
