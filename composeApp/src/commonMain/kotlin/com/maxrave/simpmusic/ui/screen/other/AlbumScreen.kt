@@ -643,7 +643,20 @@ fun AlbumScreen(
                                                             style = typo().labelMedium,
                                                             color = Color(0xC4FFFFFF),
                                                         )
-                                                        Spacer(modifier = Modifier.height(20.dp))
+                                                        val landscapeDescription = uiState.description?.trim().orEmpty()
+                                                        if (landscapeDescription.isNotEmpty()) {
+                                                            Spacer(modifier = Modifier.height(10.dp))
+                                                            DescriptionView(
+                                                                text = landscapeDescription,
+                                                                limitLine = 3,
+                                                                color = Color(0xD9FFFFFF),
+                                                                onTimeClicked = {},
+                                                                onURLClicked = { url -> uriHandler.openUri(url) },
+                                                            )
+                                                            Spacer(modifier = Modifier.height(12.dp))
+                                                        } else {
+                                                            Spacer(modifier = Modifier.height(20.dp))
+                                                        }
                                                         // Apple Music-style action row:
                                                         // [Shuffle][Play pill][Download] (cluster centered, all 48dp matching size)
                                                         val normalizedQueueId = playingPlaylistId?.removePrefix("VL")
@@ -855,6 +868,19 @@ fun AlbumScreen(
                                             // The landscape header carries its own copy of this cluster beside the
                                             // artwork, so it only belongs here in portrait.
                                             if (isPortrait) {
+                                                val albumDescription = uiState.description?.trim().orEmpty()
+                                                if (albumDescription.isNotEmpty()) {
+                                                    DescriptionView(
+                                                        text = albumDescription,
+                                                        limitLine = 2,
+                                                        color = Color(0xD9FFFFFF),
+                                                        textAlign = TextAlign.Center,
+                                                        expandButtonAlignment = Alignment.CenterHorizontally,
+                                                        onTimeClicked = {},
+                                                        onURLClicked = { url -> uriHandler.openUri(url) },
+                                                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                                                    )
+                                                }
                                                 val normalizedQueueId = playingPlaylistId?.removePrefix("VL")
                                                 val isThisAlbum =
                                                     normalizedQueueId != null &&
@@ -867,7 +893,7 @@ fun AlbumScreen(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .padding(vertical = 8.dp),
+                                                            .padding(top = 8.dp, bottom = 12.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
@@ -994,21 +1020,6 @@ fun AlbumScreen(
                                                         }
                                                     }
                                                 }
-                                            }
-                                            val albumDescription = uiState.description?.trim().orEmpty()
-                                            if (albumDescription.isNotEmpty()) {
-                                                DescriptionView(
-                                                    text = albumDescription,
-                                                    onTimeClicked = { raw ->
-                                                        // Don't handle time click
-                                                    },
-                                                    onURLClicked = { url ->
-                                                        uriHandler.openUri(
-                                                            url,
-                                                        )
-                                                    },
-                                                    modifier = Modifier.padding(vertical = 8.dp),
-                                                )
                                             }
                                         }
                                     }

@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -120,6 +121,7 @@ import com.maxrave.simpmusic.ui.component.PlaylistSuggestionsSection
 import com.maxrave.simpmusic.ui.component.RelatedPlaylistsSection
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.isLikedMusicPlaylistId
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
@@ -133,6 +135,7 @@ import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.ThumbUp
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
@@ -493,6 +496,61 @@ fun PlaylistScreen(
                 ) {
                     if (!showSearchBar) {
                         item(contentType = "header") {
+                            val isLikedMusicPlaylist = isLikedMusicPlaylistId(data.id)
+                            val uriHandler = LocalUriHandler.current
+                            val playlistDescription = state.data.description?.trim().orEmpty()
+                            if (isLikedMusicPlaylist) {
+                                val normalizedQueueId = playingPlaylistId?.removePrefix("VL")
+                                val normalizedDataId = data.id.removePrefix("VL")
+                                val shuffleId = data.shuffleEndpoint?.playlistId?.removePrefix("VL")
+                                val isThisPlaylist =
+                                    normalizedQueueId != null &&
+                                        (
+                                            normalizedQueueId == normalizedDataId ||
+                                                (shuffleId != null && normalizedQueueId == shuffleId)
+                                        )
+                                val isThisPlaying = isPlaying && isThisPlaylist
+                                LaunchedEffect(data.id) {
+                                    heroVisualReady = true
+                                }
+                                LikedMusicPlaylistHeader(
+                                    title = data.title,
+                                    authorName = data.author.name,
+                                    categoryLabel = stringResource(Res.string.playlist),
+                                    description = playlistDescription,
+                                    isPortrait = isPortrait,
+                                    isThisPlaying = isThisPlaying,
+                                    downloadState = downloadState,
+                                    bottomFadeColor = mutedPaletteBgState.value,
+                                    onBackClick = { navController.navigateUp() },
+                                    onSearchClick = { showSearchBar = !showSearchBar },
+                                    onMoreClick = onPlaylistMoreClick,
+                                    onAuthorClick = {
+                                        if (data.author.id.isNotEmpty()) {
+                                            navController.navigate(ArtistDestination(data.author.id))
+                                        }
+                                    },
+                                    onDownloadClick = {
+                                        when (downloadState) {
+                                            DownloadState.STATE_DOWNLOADED ->
+                                                viewModel.makeToast(getStringBlocking(Res.string.downloaded))
+                                            DownloadState.STATE_DOWNLOADING ->
+                                                viewModel.makeToast(getStringBlocking(Res.string.downloading))
+                                            else ->
+                                                viewModel.onUIEvent(PlaylistUIEvent.Download)
+                                        }
+                                    },
+                                    onShuffleClick = { viewModel.onUIEvent(PlaylistUIEvent.Shuffle) },
+                                    onPlayClick = {
+                                        if (isThisPlaylist) {
+                                            sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                        } else {
+                                            viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
+                                        }
+                                    },
+                                    onUrlClick = { url -> uriHandler.openUri(url) },
+                                )
+                            } else {
                             Box(
                                 modifier =
                                     Modifier
@@ -837,7 +895,19 @@ fun PlaylistScreen(
                                                                 style = typo().labelMedium,
                                                                 color = Color(0xC4FFFFFF),
                                                             )
-                                                            Spacer(modifier = Modifier.height(20.dp))
+                                                            if (playlistDescription.isNotEmpty()) {
+                                                                Spacer(modifier = Modifier.height(10.dp))
+                                                                DescriptionView(
+                                                                    text = playlistDescription,
+                                                                    limitLine = 3,
+                                                                    color = Color(0xD9FFFFFF),
+                                                                    onTimeClicked = {},
+                                                                    onURLClicked = { url -> uriHandler.openUri(url) },
+                                                                )
+                                                                Spacer(modifier = Modifier.height(12.dp))
+                                                            } else {
+                                                                Spacer(modifier = Modifier.height(20.dp))
+                                                            }
                                                             // Apple Music-style action row:
                                                             // [Shuffle][Play pill][Download/More] (cluster centered, all 48dp matching size)
                                                             val normalizedQueueId = playingPlaylistId?.removePrefix("VL")
@@ -1064,6 +1134,18 @@ fun PlaylistScreen(
                                         ) {
                                             Column(Modifier.padding(horizontal = 32.dp)) {
                                                 if (isPortrait) {
+                                                    if (playlistDescription.isNotEmpty()) {
+                                                        DescriptionView(
+                                                            text = playlistDescription,
+                                                            limitLine = 2,
+                                                            color = Color(0xD9FFFFFF),
+                                                            textAlign = TextAlign.Center,
+                                                            expandButtonAlignment = Alignment.CenterHorizontally,
+                                                            onTimeClicked = {},
+                                                            onURLClicked = { url -> uriHandler.openUri(url) },
+                                                            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                                                        )
+                                                    }
                                                     // Apple Music-style action row:
                                                     // [Shuffle][Play pill][Download/More] (cluster centered, all 48dp matching size)
                                                     val normalizedQueueId = playingPlaylistId?.removePrefix("VL")
@@ -1082,7 +1164,7 @@ fun PlaylistScreen(
                                                         modifier =
                                                             Modifier
                                                                 .fillMaxWidth()
-                                                                .padding(vertical = 8.dp),
+                                                                .padding(top = 8.dp, bottom = 12.dp),
                                                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
@@ -1216,27 +1298,11 @@ fun PlaylistScreen(
                                                         }
                                                     }
                                                 }
-                                                val uriHandler = LocalUriHandler.current
-                                                val playlistDescription = state.data.description?.trim().orEmpty()
-                                                if (playlistDescription.isNotEmpty()) {
-                                                    DescriptionView(
-                                                        modifier =
-                                                            Modifier
-                                                                .padding(
-                                                                    top = 8.dp,
-                                                                ),
-                                                        text = playlistDescription,
-                                                        limitLine = 3,
-                                                        onTimeClicked = {},
-                                                        onURLClicked = { url ->
-                                                            uriHandler.openUri(url)
-                                                        },
-                                                    )
-                                                }
                                             }
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     } else {
@@ -1637,6 +1703,248 @@ fun PlaylistScreen(
                 LaunchedEffect(state) {
                     viewModel.makeToast(errMsg)
                     navController.navigateUp()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LikedMusicPlaylistHeader(
+    title: String,
+    authorName: String,
+    categoryLabel: String,
+    description: String,
+    isPortrait: Boolean,
+    isThisPlaying: Boolean,
+    downloadState: Int,
+    bottomFadeColor: Color,
+    onBackClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    onAuthorClick: () -> Unit,
+    onDownloadClick: () -> Unit,
+    onShuffleClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    onUrlClick: (String) -> Unit,
+) {
+    val headerBackdrop = rememberBackdrop(Color.Black)
+    val horizontalPadding = if (isPortrait) 16.dp else 32.dp
+    val headerGradient =
+        remember(bottomFadeColor) {
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color(0xFF5F328E),
+                        Color(0xFF341850),
+                        bottomFadeColor,
+                    ),
+            )
+        }
+    val likedBadgeBrush =
+        remember {
+            Brush.linearGradient(
+                colors =
+                    listOf(
+                        Color(0xFF7B68EE),
+                        Color(0xFFE048A7),
+                    ),
+            )
+        }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .layerBackdrop(headerBackdrop)
+                    .background(headerGradient)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = horizontalPadding)
+                    .padding(top = 68.dp, bottom = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(likedBadgeBrush),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.ThumbUp,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = typo().headlineSmall,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitle = buildCollectionMetadataSubtitle(authorName, categoryLabel)
+                    if (subtitle.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = typo().bodyMedium,
+                            color = Color(0xC4FFFFFF),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable(onClick = onAuthorClick),
+                        )
+                    }
+                }
+            }
+
+            if (description.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                DescriptionView(
+                    text = description,
+                    limitLine = 3,
+                    color = Color(0xC4FFFFFF),
+                    onTimeClicked = {},
+                    onURLClicked = onUrlClick,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable(onClick = onDownloadClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Crossfade(targetState = downloadState) { state ->
+                        when (state) {
+                            DownloadState.STATE_DOWNLOADED -> {
+                                Icon(
+                                    painter = painterResource(Res.drawable.baseline_downloaded),
+                                    tint = Color(0xFF00A0CB),
+                                    contentDescription = "",
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+
+                            DownloadState.STATE_DOWNLOADING -> {
+                                DownloadingIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+
+                            else -> {
+                                Icon(
+                                    imageVector = SimpIcons.DownloadForOffline,
+                                    tint = Color.White,
+                                    contentDescription = "Download",
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .clickable(onClick = onShuffleClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Box(
+                        modifier =
+                            Modifier
+                                .height(48.dp)
+                                .widthIn(min = 110.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable(onClick = onPlayClick)
+                                .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (isThisPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.Black,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isThisPlaying) "Pause" else "Play",
+                                color = Color.Black,
+                                style = typo().labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Top Liquid Glass overlays (siblings of backdrop source; Search + More only, no Heart on LM).
+        Row(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .windowInsetsPadding(WindowInsets.statusBars),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LiquidGlassIconButton(
+                backdrop = headerBackdrop,
+                imageVector = SimpIcons.ArrowBackIosNew,
+                modifier = Modifier.size(48.dp),
+                onClick = onBackClick,
+            )
+            Spacer(Modifier.weight(1f))
+            Row(
+                modifier =
+                    Modifier
+                        .height(48.dp)
+                        .liquidGlass(headerBackdrop, RoundedCornerShape(24.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onSearchClick) {
+                    Icon(SimpIcons.Search, null, tint = Color.White)
+                }
+                IconButton(onClick = onMoreClick) {
+                    Icon(
+                        imageVector = SimpIcons.MoreVert,
+                        contentDescription = "More",
+                        tint = Color.White,
+                    )
                 }
             }
         }
