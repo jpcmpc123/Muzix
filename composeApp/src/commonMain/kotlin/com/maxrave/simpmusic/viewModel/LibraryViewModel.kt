@@ -148,15 +148,20 @@ class LibraryViewModel(
         MutableStateFlow(LocalResource.Loading())
     val downloadedPlaylist: StateFlow<LocalResource<List<PlaylistType>>> get() = _downloadedPlaylist.asStateFlow()
 
+    private val _cachedSongs: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
+    private var downloadedPlaylistJob: Job? = null
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val standaloneDownloadedSongs: StateFlow<List<SongEntity>> =
         combine(
             downloadedSongs,
+            _cachedSongs,
             downloadedPlaylist,
-        ) { songs, collections ->
+        ) { songs, cached, collections ->
             val downloadedAlbums =
                 (collections as? LocalResource.Success)?.data.orEmpty().filterIsInstance<AlbumEntity>()
-            filterStandaloneDownloadedSongs(songs, downloadedAlbums)
+            val combined = mergeDownloadedAndCachedSongs(songs, cached)
+            filterStandaloneDownloadedSongs(combined, downloadedAlbums)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _chartPlaylists: MutableStateFlow<LocalResource<List<ChartItem>>> =
@@ -319,14 +324,20 @@ class LibraryViewModel(
         viewModelScope.launch {
             commonRepository.getLibraryOverview().collect { _libraryOverview.value = it }
         }
+        refreshCachedSongs()
     }
 
-    fun refreshCachedPreview() {
+    fun refreshCachedSongs() {
         viewModelScope.launch {
-            val songs = loadCachedSongs(cacheRepository, songRepository)
+            val songs = runCatching { loadCachedSongs(cacheRepository, songRepository) }.getOrDefault(emptyList())
+            _cachedSongs.value = songs
             // The same three the other cards fan out.
             _cachedPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
         }
+    }
+
+    fun refreshCachedPreview() {
+        refreshCachedSongs()
     }
 
     fun setCurrentScreen(chipType: LibraryChipType) {
@@ -514,33 +525,36 @@ class LibraryViewModel(
     }
 
     fun getDownloadedPlaylist() {
-        viewModelScope.launch {
-            combine(
-                playlistRepository.getAllDownloadedPlaylist(),
-                localPlaylistRepository.getAllLocalPlaylists(),
-            ) { remoteAndAlbums, localList ->
-                val downloadedLocals =
-                    localList.filter { it.downloadState == DownloadState.STATE_DOWNLOADED }
-                val seenIds = HashSet<String>()
-                val merged = ArrayList<PlaylistType>(remoteAndAlbums.size + downloadedLocals.size)
-                remoteAndAlbums.forEach { item ->
-                    val key =
-                        when (item) {
-                            is AlbumEntity -> "album:${item.browseId}"
-                            is PlaylistEntity -> "pl:${item.id}"
-                            is LocalPlaylistEntity -> "local:${item.id}"
-                            else -> "other:${item.hashCode()}"
-                        }
-                    if (seenIds.add(key)) merged.add(item)
+        refreshCachedSongs()
+        downloadedPlaylistJob?.cancel()
+        downloadedPlaylistJob =
+            viewModelScope.launch {
+                combine(
+                    playlistRepository.getAllDownloadedPlaylist(),
+                    localPlaylistRepository.getAllLocalPlaylists(),
+                ) { remoteAndAlbums, localList ->
+                    val downloadedLocals =
+                        localList.filter { it.downloadState == DownloadState.STATE_DOWNLOADED }
+                    val seenIds = HashSet<String>()
+                    val merged = ArrayList<PlaylistType>(remoteAndAlbums.size + downloadedLocals.size)
+                    remoteAndAlbums.forEach { item ->
+                        val key =
+                            when (item) {
+                                is AlbumEntity -> "album:${item.browseId}"
+                                is PlaylistEntity -> "pl:${item.id}"
+                                is LocalPlaylistEntity -> "local:${item.id}"
+                                else -> "other:${item.hashCode()}"
+                            }
+                        if (seenIds.add(key)) merged.add(item)
+                    }
+                    downloadedLocals.forEach { local ->
+                        if (seenIds.add("local:${local.id}")) merged.add(local)
+                    }
+                    merged
+                }.collectLatest { values ->
+                    _downloadedPlaylist.value = LocalResource.Success(values)
                 }
-                downloadedLocals.forEach { local ->
-                    if (seenIds.add("local:${local.id}")) merged.add(local)
-                }
-                merged
-            }.collectLatest { values ->
-                _downloadedPlaylist.value = LocalResource.Success(values)
             }
-        }
     }
 
     /**

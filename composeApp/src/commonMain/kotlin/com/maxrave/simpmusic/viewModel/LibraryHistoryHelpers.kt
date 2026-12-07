@@ -212,7 +212,32 @@ internal fun orderLibraryFilterChips(
 }
 
 /**
- * Returns only standalone downloaded songs, excluding tracks that belong to downloaded albums.
+ * Merges explicitly downloaded songs with fully cached songs, deduplicating by `videoId` while
+ * keeping explicitly downloaded entries first.
+ */
+internal fun mergeDownloadedAndCachedSongs(
+    downloadedSongs: List<SongEntity>,
+    cachedSongs: List<SongEntity>,
+): List<SongEntity> {
+    if (cachedSongs.isEmpty()) return downloadedSongs
+    if (downloadedSongs.isEmpty()) return cachedSongs.distinctBy { it.videoId }
+    val seen = HashSet<String>(downloadedSongs.size + cachedSongs.size)
+    val merged = ArrayList<SongEntity>(downloadedSongs.size + cachedSongs.size)
+    for (song in downloadedSongs) {
+        if (seen.add(song.videoId)) {
+            merged.add(song)
+        }
+    }
+    for (song in cachedSongs) {
+        if (seen.add(song.videoId)) {
+            merged.add(song)
+        }
+    }
+    return merged
+}
+
+/**
+ * Returns only standalone downloaded/cached songs, excluding tracks that belong to downloaded albums.
  */
 internal fun filterStandaloneDownloadedSongs(
     downloadedSongs: List<SongEntity>,

@@ -14,6 +14,7 @@ import com.maxrave.domain.data.model.searchResult.videos.VideosResult
 import com.maxrave.domain.data.type.SearchResultType
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SearchRepository
@@ -211,6 +212,7 @@ class SearchViewModel(
     private val homeRepository: HomeRepository,
     private val songRepository: SongRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
+    private val cacheRepository: CacheRepository,
 ) : BaseViewModel() {
     private val _searchScreenUIState = MutableStateFlow<SearchScreenUIState>(SearchScreenUIState.Empty)
     val searchScreenUIState: StateFlow<SearchScreenUIState> get() = _searchScreenUIState.asStateFlow()
@@ -229,15 +231,18 @@ class SearchViewModel(
 
     private val _offlineQuery = MutableStateFlow("")
     private val _deviceTracks = MutableStateFlow<List<DeviceAudioTrack>>(emptyList())
+    private val _cachedSongs = MutableStateFlow<List<SongEntity>>(emptyList())
 
     val offlineSearchResults: StateFlow<OfflineSearchResults> =
         combine(
             _offlineQuery,
             songRepository.getDownloadedSongs().map { it.orEmpty() },
+            _cachedSongs,
             localPlaylistRepository.getAllLocalPlaylists(),
             _deviceTracks,
-        ) { query, downloaded, playlists, device ->
-            filterOfflineSearchResults(query, downloaded, playlists, device)
+        ) { query, downloaded, cached, playlists, device ->
+            val allOfflineSongs = mergeDownloadedAndCachedSongs(downloaded, cached)
+            filterOfflineSearchResults(query, allOfflineSongs, playlists, device)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OfflineSearchResults())
 
     /** Browse categories shown on the empty search screen, the way YouTube Music itself does. */
@@ -275,6 +280,7 @@ class SearchViewModel(
                     searchJob?.cancel()
                     loadMoreJob?.cancel()
                     refreshOfflineDeviceTracks()
+                    refreshOfflineCachedSongs()
                 } else {
                     getMoodAndGenres()
                 }
@@ -284,6 +290,15 @@ class SearchViewModel(
 
     fun updateOfflineQuery(query: String) {
         _offlineQuery.value = query
+        if (_cachedSongs.value.isEmpty()) {
+            refreshOfflineCachedSongs()
+        }
+    }
+
+    fun refreshOfflineCachedSongs() {
+        viewModelScope.launch {
+            _cachedSongs.value = runCatching { loadCachedSongs(cacheRepository, songRepository) }.getOrDefault(emptyList())
+        }
     }
 
     fun refreshOfflineDeviceTracks() {

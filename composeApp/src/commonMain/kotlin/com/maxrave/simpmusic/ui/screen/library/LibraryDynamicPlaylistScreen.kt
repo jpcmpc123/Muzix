@@ -179,7 +179,10 @@ fun LibraryDynamicPlaylistScreen(
             viewModel.getArtistLikedSong(parsed)
         }
         // Read afresh on every visit: the player cache is not a table anything can observe.
-        if (parsed == LibraryDynamicPlaylistType.Cached) {
+        if (parsed == LibraryDynamicPlaylistType.Cached ||
+            parsed == LibraryDynamicPlaylistType.Downloaded ||
+            parsed == LibraryDynamicPlaylistType.StandaloneDownloaded
+        ) {
             viewModel.getCachedSong()
         }
         // A top list opened from an older period. This screen gets its own analytics view model,
@@ -555,6 +558,7 @@ fun LibraryDynamicPlaylistScreen(
     }
     if (showBottomSheet) {
         val song = chosenSong ?: return
+        val parsedType = LibraryDynamicPlaylistType.toType(type)
         NowPlayingBottomSheet(
             onDismiss = {
                 showBottomSheet = false
@@ -563,7 +567,10 @@ fun LibraryDynamicPlaylistScreen(
             navController = navController,
             song = song,
             onRemoveFromCache =
-                if (LibraryDynamicPlaylistType.toType(type) == LibraryDynamicPlaylistType.Cached) {
+                if (parsedType == LibraryDynamicPlaylistType.Cached ||
+                    ((parsedType == LibraryDynamicPlaylistType.Downloaded || parsedType == LibraryDynamicPlaylistType.StandaloneDownloaded) &&
+                        song.downloadState != com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED)
+                ) {
                     { viewModel.removeFromCache(song.videoId) }
                 } else {
                     null

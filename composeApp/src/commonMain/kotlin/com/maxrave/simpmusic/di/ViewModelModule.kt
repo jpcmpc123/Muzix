@@ -65,6 +65,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         } onClose {
             it?.clearViewModelScope()

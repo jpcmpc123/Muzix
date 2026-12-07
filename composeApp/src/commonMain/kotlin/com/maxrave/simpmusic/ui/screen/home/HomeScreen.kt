@@ -120,7 +120,6 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
-import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
@@ -161,7 +160,6 @@ import com.maxrave.simpmusic.ui.component.LocalUserStarted
 import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
-import com.maxrave.simpmusic.ui.component.OfflineHomeContent
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
@@ -177,12 +175,10 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
-import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
-import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
@@ -208,7 +204,6 @@ import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_ROMAN
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SAD
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLEEP
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
-import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import dev.chrisbanes.haze.HazeInput
@@ -230,7 +225,6 @@ import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.chart
 import simpmusic.composeapp.generated.resources.commute
 import simpmusic.composeapp.generated.resources.do_not_show_again
-import simpmusic.composeapp.generated.resources.downloaded_songs
 import simpmusic.composeapp.generated.resources.energize
 import simpmusic.composeapp.generated.resources.feel_good
 import simpmusic.composeapp.generated.resources.focus
@@ -302,16 +296,6 @@ fun HomeScreen(
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
-    val libraryViewModel: LibraryViewModel = koinInject()
-    val offlineDownloadedSongs by libraryViewModel.downloadedSongs.collectAsStateWithLifecycle()
-    val offlineDownloadedPlaylistsResource by libraryViewModel.downloadedPlaylist.collectAsStateWithLifecycle()
-    val offlineLocalPlaylistsResource by libraryViewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
-    LaunchedEffect(isOffline) {
-        if (isOffline) {
-            libraryViewModel.getDownloadedPlaylist()
-            libraryViewModel.getLocalPlaylist()
-        }
-    }
     val quickPicksTitle = stringResource(Res.string.quick_picks)
     // YouTube names this shelf in its own translation, which does not always match the app's
     // string — in PT the shelf arrives as "Escolha a dedo" while the app string is "Escolhas
@@ -778,41 +762,6 @@ fun HomeScreen(
     }
 
     Box {
-        if (isOffline) {
-            val offlineQueueTitle = stringResource(Res.string.downloaded_songs)
-            OfflineHomeContent(
-                scrollState = scrollState,
-                topPadding = with(LocalDensity.current) { topAppBarHeightPx.toDp() },
-                downloadedSongs = offlineDownloadedSongs,
-                downloadedPlaylists = (offlineDownloadedPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
-                localPlaylists = (offlineLocalPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
-                navController = navController,
-                onOpenDownloaded = {
-                    navController.navigate(
-                        LibraryDynamicPlaylistDestination(
-                            type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
-                        ),
-                    )
-                },
-                onOpenDeviceAudio = {
-                    sharedViewModel.requestLibraryTab(LibraryChipType.DEVICE_AUDIO)
-                    navController.navigate(LibraryDestination)
-                },
-                onPlayDownloadedSongs = { songs, startIndex, shuffle ->
-                    libraryViewModel.playDownloadedSongs(
-                        songs = songs,
-                        startIndex = startIndex,
-                        queueTitle = offlineQueueTitle,
-                        shuffle = shuffle,
-                    )
-                },
-                modifier =
-                    Modifier.layerBackdrop(
-                        chipBackdrop,
-                        enabled = com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current,
-                    ),
-            )
-        } else {
         PullToRefreshBox(
             modifier =
                 Modifier.layerBackdrop(
@@ -841,17 +790,20 @@ fun HomeScreen(
                 )
             },
         ) {
-            Crossfade(targetState = loading, label = "Home Shimmer") { loading ->
-                if (!loading) {
-                    if (homeData.isEmpty()) {
+            Crossfade(targetState = !isOffline && loading, label = "Home Shimmer") { isLoading ->
+                if (!isLoading) {
+                    if (isOffline || homeData.isEmpty()) {
                         OfflineErrorState(
                             onRetry = onRefresh,
                             onOpenDownloaded = {
-                                navController.navigate(
-                                    LibraryDynamicPlaylistDestination(
-                                        type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
-                                    ),
-                                )
+                                sharedViewModel.requestLibraryTab(LibraryChipType.DOWNLOADED_PLAYLIST)
+                                navController.navigate(LibraryDestination) {
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                         )
                         return@Crossfade
@@ -1052,7 +1004,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
         }
         // Spotify's header: the avatar, the chips and Create on one row, with no app bar. At the
         // top of the page it sits straight on the artwork glow; once the page scrolls under it, the blurred

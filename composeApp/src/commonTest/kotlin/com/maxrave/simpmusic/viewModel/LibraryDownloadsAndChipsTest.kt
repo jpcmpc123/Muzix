@@ -137,6 +137,42 @@ class LibraryDownloadsAndChipsTest {
         assertFalse(deviceAutoFlag)
     }
 
+    @Test
+    fun mergeDownloadedAndCachedSongsIncludesCachedAndDeduplicatesBeforeAlbumFiltering() {
+        val downloadedLoose = song(videoId = "s_dl_loose", albumId = null)
+        val cachedLoose = song(videoId = "s_cached_loose", albumId = null)
+        val duplicateInCache = song(videoId = "s_dl_loose", albumId = null)
+        val cachedAlbumTrack = song(videoId = "s_album_track", albumId = "MPREb_downloaded")
+
+        val downloadedAlbum =
+            album(
+                browseId = "MPREb_downloaded",
+                audioPlaylistId = "OLAK_downloaded",
+                tracks = listOf("s_album_track"),
+                downloadState = DownloadState.STATE_DOWNLOADED,
+            )
+
+        val merged =
+            mergeDownloadedAndCachedSongs(
+                downloadedSongs = listOf(downloadedLoose),
+                cachedSongs = listOf(duplicateInCache, cachedLoose, cachedAlbumTrack),
+            )
+        assertEquals(
+            listOf("s_dl_loose", "s_cached_loose", "s_album_track"),
+            merged.map { it.videoId },
+        )
+
+        val standalone =
+            filterStandaloneDownloadedSongs(
+                downloadedSongs = merged,
+                downloadedAlbums = listOf(downloadedAlbum),
+            )
+        assertEquals(
+            listOf("s_dl_loose", "s_cached_loose"),
+            standalone.map { it.videoId },
+        )
+    }
+
     private fun song(
         videoId: String,
         albumId: String?,

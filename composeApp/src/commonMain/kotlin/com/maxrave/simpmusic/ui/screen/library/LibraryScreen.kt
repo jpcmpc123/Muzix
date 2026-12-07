@@ -201,10 +201,10 @@ fun LibraryScreen(
     val localPlaylists by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
     val cachedPreview by viewModel.cachedPreview.collectAsStateWithLifecycle()
-    // The player cache is no table to observe, so the Cached card is read again each time the
-    // screen is shown — coming back from the list after removing a song included.
-    if (SHOW_LIBRARY_TILING_BOX && getPlatform() == Platform.Android) {
-        LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
+    // The player cache is no table to observe, so refresh cached songs each time Library is shown
+    // — keeping the Downloads tab ("Músicas baixadas") accurate after playback or removal.
+    if (getPlatform() == Platform.Android) {
+        LaunchedEffect(Unit) { viewModel.refreshCachedSongs() }
     }
 
     val tasteViewModel: TasteViewModel = koinViewModel()

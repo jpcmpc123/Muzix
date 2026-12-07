@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.mp.KoinPlatform.getKoin
 
-private fun ConnectivityManager.hasValidatedInternet(): Boolean {
+private fun ConnectivityManager.hasValidatedInternet(network: Network? = activeNetwork): Boolean {
     val capabilities =
         try {
-            getNetworkCapabilities(activeNetwork)
+            getNetworkCapabilities(network)
         } catch (_: SecurityException) {
             null
         } ?: return false
@@ -43,18 +43,37 @@ actual fun observeNetworkOnline(): Flow<Boolean> =
         val callback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    trySend(connectivityManager.hasValidatedInternet())
+                    trySend(
+                        connectivityManager.hasValidatedInternet(network) ||
+                            connectivityManager.hasValidatedInternet(),
+                    )
                 }
 
                 override fun onLost(network: Network) {
-                    trySend(connectivityManager.hasValidatedInternet())
+                    val current = connectivityManager.activeNetwork
+                    if (current == null || current == network) {
+                        trySend(false)
+                    } else {
+                        trySend(connectivityManager.hasValidatedInternet(current))
+                    }
+                }
+
+                override fun onUnavailable() {
+                    trySend(false)
                 }
 
                 override fun onCapabilitiesChanged(
                     network: Network,
                     networkCapabilities: NetworkCapabilities,
                 ) {
-                    trySend(connectivityManager.hasValidatedInternet())
+                    val validated =
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (network == connectivityManager.activeNetwork) {
+                        trySend(validated)
+                    } else {
+                        trySend(validated || connectivityManager.hasValidatedInternet())
+                    }
                 }
             }
 

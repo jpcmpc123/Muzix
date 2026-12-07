@@ -210,7 +210,7 @@ class HomeViewModel(
     }
 
     fun getHomeItemList(params: String? = null) {
-        if (isOffline.value) {
+        if (isOffline.value && !isNetworkOnline()) {
             loading.value = false
             return
         }

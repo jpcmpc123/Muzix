@@ -107,6 +107,7 @@ class LibraryDynamicPlaylistViewModel(
      */
     private val _listCachedSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listCachedSong: StateFlow<List<SongEntity>> get() = _listCachedSong
+    private val _cachedSongs: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     private var cachedSongJob: Job? = null
 
     init {
@@ -114,6 +115,7 @@ class LibraryDynamicPlaylistViewModel(
         getFollowedArtist()
         getMostPlayedSong()
         getDownloadedSong()
+        getCachedSong()
     }
 
     private fun getFavoriteSong() {
@@ -150,16 +152,18 @@ class LibraryDynamicPlaylistViewModel(
         viewModelScope.launch {
             combine(
                 songRepository.getDownloadedSongs(),
+                _cachedSongs,
                 playlistRepository.getAllDownloadedPlaylist(),
-            ) { downloadedSong, downloadedPlaylists ->
-                val sortedSongs =
+            ) { downloadedSong, cachedSongs, downloadedPlaylists ->
+                val sortedDownloaded =
                     (downloadedSong ?: emptyList()).sortedByDescending {
                         it.downloadedAt ?: REMOVED_SONG_DATE_TIME
                     }
+                val allOfflineSongs = mergeDownloadedAndCachedSongs(sortedDownloaded, cachedSongs)
                 val downloadedAlbums = downloadedPlaylists.filterIsInstance<AlbumEntity>()
-                sortedSongs to filterStandaloneDownloadedSongs(sortedSongs, downloadedAlbums)
-            }.collectLatest { (allDownloaded, standalone) ->
-                _listDownloadedSong.value = allDownloaded
+                allOfflineSongs to filterStandaloneDownloadedSongs(allOfflineSongs, downloadedAlbums)
+            }.collectLatest { (allOffline, standalone) ->
+                _listDownloadedSong.value = allOffline
                 _listStandaloneDownloadedSong.value = standalone
             }
         }
@@ -221,13 +225,15 @@ class LibraryDynamicPlaylistViewModel(
         cachedSongJob?.cancel()
         cachedSongJob =
             viewModelScope.launch {
-                _listCachedSong.value = loadCachedSongs(cacheRepository, songRepository)
+                val songs = runCatching { loadCachedSongs(cacheRepository, songRepository) }.getOrDefault(emptyList())
+                _cachedSongs.value = songs
+                _listCachedSong.value = songs
             }
     }
 
     /**
-     * Removes the downloads behind the Downloaded list's multi-select action, the same way the
-     * song menu's Download toggle does.
+     * Removes the downloads (and any cached copies) behind the Downloaded list's multi-select
+     * action, the same way the song menu's Download toggle does.
      *
      * The rows leave the list first: [SongRepository.getDownloadedSongs] is read once rather than
      * observed, so nothing else would take them off the screen.
@@ -235,6 +241,9 @@ class LibraryDynamicPlaylistViewModel(
     fun removeDownloads(videoIds: List<String>) {
         if (videoIds.isEmpty()) return
         _listDownloadedSong.update { songs -> songs.filterNot { it.videoId in videoIds } }
+        _listStandaloneDownloadedSong.update { songs -> songs.filterNot { it.videoId in videoIds } }
+        _cachedSongs.update { songs -> songs.filterNot { it.videoId in videoIds } }
+        _listCachedSong.update { songs -> songs.filterNot { it.videoId in videoIds } }
         viewModelScope.launch {
             // Off the main thread: Desktop's removeDownload scans the downloads folder once per
             // song, and a selection can hold 25 of them.
@@ -242,6 +251,7 @@ class LibraryDynamicPlaylistViewModel(
                 videoIds.forEach { videoId ->
                     downloadUtils.removeDownload(videoId)
                     songRepository.updateDownloadState(videoId, DownloadState.STATE_NOT_DOWNLOADED)
+                    cacheRepository.removeCachedSong(videoId)
                 }
             }
             // One toast for the batch, as the other selection actions do.
