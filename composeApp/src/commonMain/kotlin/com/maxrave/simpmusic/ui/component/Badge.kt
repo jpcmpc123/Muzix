@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.ui.icon.Explicit
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -27,6 +29,7 @@ import simpmusic.composeapp.generated.resources.ai
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
+    val tint = if (LocalForceDarkText.current) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
@@ -34,24 +37,27 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         Icon(
             imageVector = SimpIcons.Explicit,
             "Explicit",
-            tint = Color.LightGray,
+            tint = tint,
         )
     }
 }
 
 @Composable
 fun AIBadge() {
+    val forceDark = LocalForceDarkText.current
+    val bg = if (forceDark) Color.LightGray else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (forceDark) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier.height(24.dp)
             .padding(3.dp)
             .wrapContentWidth()
             .clip(RoundedCornerShape(2.dp))
-            .background(Color.LightGray),
+            .background(bg),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = stringResource(Res.string.ai),
-            color = { Color.Black },
+            color = { fg },
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 6.sp),
             style = typo().labelSmall,

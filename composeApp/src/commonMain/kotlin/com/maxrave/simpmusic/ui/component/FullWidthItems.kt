@@ -499,6 +499,7 @@ fun SuggestItems(
             RippleIconButton(
                 imageVector = SimpIcons.Add,
                 fillMaxSize = false,
+                tint = contentColor,
                 onClick =
                     onAddClickListener ?: {
                     },

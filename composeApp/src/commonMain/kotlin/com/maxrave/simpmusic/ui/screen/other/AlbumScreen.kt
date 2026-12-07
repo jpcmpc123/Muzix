@@ -1265,7 +1265,11 @@ fun AlbumScreen(
             }
 
             LocalPlaylistState.PlaylistLoadState.Error -> {
-                LaunchedEffect(Unit) { navController.navigateUp() }
+                com.maxrave.simpmusic.ui.component.ScreenErrorState(
+                    forceDark = true,
+                    onRetry = { viewModel.updateBrowseId(browseId) },
+                    onBack = { navController.navigateUp() },
+                )
             }
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {

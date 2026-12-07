@@ -2,7 +2,9 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.SELECTED_LANGUAGE
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SearchHistory
+import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
 import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
@@ -11,21 +13,33 @@ import com.maxrave.domain.data.model.searchResult.songs.SongsResult
 import com.maxrave.domain.data.model.searchResult.videos.VideosResult
 import com.maxrave.domain.data.type.SearchResultType
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.HomeRepository
+import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SearchRepository
+import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LIVE_RESULT_TYPE
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.expect.hasDeviceAudioPermission
+import com.maxrave.simpmusic.expect.isDeviceAudioSupported
+import com.maxrave.simpmusic.expect.scanDeviceAudioTracks
+import com.maxrave.simpmusic.localaudio.DeviceAudioTrack
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -146,10 +160,55 @@ internal fun shouldFetchTabForQuery(
     return loadedQueryByType[targetType] != clean
 }
 
+data class OfflineSearchResults(
+    val downloadedSongs: List<SongEntity> = emptyList(),
+    val localPlaylists: List<LocalPlaylistEntity> = emptyList(),
+    val deviceTracks: List<DeviceAudioTrack> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = downloadedSongs.isEmpty() && localPlaylists.isEmpty() && deviceTracks.isEmpty()
+}
+
+internal fun filterOfflineSearchResults(
+    query: String,
+    downloadedSongs: List<SongEntity>,
+    localPlaylists: List<LocalPlaylistEntity>,
+    deviceTracks: List<DeviceAudioTrack>,
+): OfflineSearchResults {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) {
+        return OfflineSearchResults(
+            downloadedSongs = downloadedSongs,
+            localPlaylists = localPlaylists,
+            deviceTracks = deviceTracks,
+        )
+    }
+    return OfflineSearchResults(
+        downloadedSongs =
+            downloadedSongs.filter { song ->
+                song.title.lowercase().contains(needle) ||
+                    song.artistName.orEmpty().any { it.lowercase().contains(needle) } ||
+                    song.albumName.orEmpty().lowercase().contains(needle)
+            },
+        localPlaylists =
+            localPlaylists.filter { playlist ->
+                playlist.title.lowercase().contains(needle)
+            },
+        deviceTracks =
+            deviceTracks.filter { track ->
+                track.title.lowercase().contains(needle) ||
+                    track.artist.lowercase().contains(needle) ||
+                    track.album.lowercase().contains(needle)
+            },
+    )
+}
+
 class SearchViewModel(
     private val dataStoreManager: DataStoreManager,
     private val searchRepository: SearchRepository,
     private val homeRepository: HomeRepository,
+    private val songRepository: SongRepository,
+    private val localPlaylistRepository: LocalPlaylistRepository,
 ) : BaseViewModel() {
     private val _searchScreenUIState = MutableStateFlow<SearchScreenUIState>(SearchScreenUIState.Empty)
     val searchScreenUIState: StateFlow<SearchScreenUIState> get() = _searchScreenUIState.asStateFlow()
@@ -159,6 +218,25 @@ class SearchViewModel(
 
     private val _searchHistory: MutableStateFlow<List<String>> = MutableStateFlow(emptyList())
     val searchHistory: StateFlow<List<String>> get() = _searchHistory.asStateFlow()
+
+    val offlineMode: StateFlow<Boolean> =
+        dataStoreManager.offlineMode
+            .map { it == TRUE }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _offlineQuery = MutableStateFlow("")
+    private val _deviceTracks = MutableStateFlow<List<DeviceAudioTrack>>(emptyList())
+
+    val offlineSearchResults: StateFlow<OfflineSearchResults> =
+        combine(
+            _offlineQuery,
+            songRepository.getDownloadedSongs().map { it.orEmpty() },
+            localPlaylistRepository.getAllLocalPlaylists(),
+            _deviceTracks,
+        ) { query, downloaded, playlists, device ->
+            filterOfflineSearchResults(query, downloaded, playlists, device)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OfflineSearchResults())
 
     /** Browse categories shown on the empty search screen, the way YouTube Music itself does. */
     private val _moodAndGenres: MutableStateFlow<Mood?> = MutableStateFlow(null)
@@ -187,7 +265,39 @@ class SearchViewModel(
             language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
         }
         getSearchHistory()
-        getMoodAndGenres()
+        viewModelScope.launch {
+            offlineMode.collectLatest { isOffline ->
+                if (isOffline) {
+                    moodJob?.cancel()
+                    suggestJob?.cancel()
+                    searchJob?.cancel()
+                    loadMoreJob?.cancel()
+                    refreshOfflineDeviceTracks()
+                } else {
+                    getMoodAndGenres()
+                }
+            }
+        }
+    }
+
+    fun setOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setOfflineMode(enabled)
+        }
+    }
+
+    fun updateOfflineQuery(query: String) {
+        _offlineQuery.value = query
+    }
+
+    fun refreshOfflineDeviceTracks() {
+        if (!isDeviceAudioSupported() || !hasDeviceAudioPermission()) {
+            _deviceTracks.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            _deviceTracks.value = runCatching { scanDeviceAudioTracks() }.getOrDefault(emptyList())
+        }
     }
 
     /**
@@ -195,6 +305,7 @@ class SearchViewModel(
      * rather than spinning forever.
      */
     private fun getMoodAndGenres(forceRetry: Boolean = false) {
+        if (offlineMode.value) return
         if (_moodAndGenres.value != null && !forceRetry) return
         moodJob?.cancel()
         _moodError.value = false
@@ -354,6 +465,10 @@ class SearchViewModel(
         type: SearchType = _searchScreenState.value.searchType,
         forceRefresh: Boolean = true,
     ) {
+        if (offlineMode.value) {
+            _offlineQuery.value = query
+            return
+        }
         when (type) {
             SearchType.ALL -> searchAll(query, forceRefresh = forceRefresh)
             SearchType.SONGS -> searchSongs(query, forceRefresh = forceRefresh)
@@ -540,6 +655,11 @@ class SearchViewModel(
 
     fun suggestQuery(query: String) {
         suggestJob?.cancel()
+        if (offlineMode.value) {
+            _offlineQuery.value = query
+            clearSuggestions()
+            return
+        }
         val clean = query.trim()
         if (clean.isEmpty()) {
             _searchScreenState.update { state ->

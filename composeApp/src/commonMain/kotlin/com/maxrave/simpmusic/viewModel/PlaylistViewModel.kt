@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
@@ -56,6 +57,8 @@ import simpmusic.composeapp.generated.resources.auto_created_by_youtube_music
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist
+import simpmusic.composeapp.generated.resources.playlist_delete_failed_toast
+import simpmusic.composeapp.generated.resources.playlist_deleted_toast
 import simpmusic.composeapp.generated.resources.playlist_is_empty
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.radio_not_available
@@ -870,6 +873,29 @@ class PlaylistViewModel(
                         }
                     }
                 }
+        }
+    }
+
+    fun deletePlaylist(
+        id: String,
+        onDeleted: () -> Unit,
+    ) {
+        val bareId = id.removePrefix("VL")
+        if (bareId == "LM") return
+        viewModelScope.launch {
+            playlistRepository.deleteYouTubePlaylist(bareId).collect { res ->
+                when (res) {
+                    is Resource.Success -> {
+                        getKoin().getOrNull<LibraryViewModel>()?.removeYouTubePlaylistLocally(bareId)
+                        makeToast(getString(Res.string.playlist_deleted_toast))
+                        onDeleted()
+                    }
+
+                    is Resource.Error -> {
+                        makeToast(getString(Res.string.playlist_delete_failed_toast))
+                    }
+                }
+            }
         }
     }
 

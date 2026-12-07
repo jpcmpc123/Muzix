@@ -85,17 +85,8 @@ class AutoBackupWorker(
 
         FileOutputStream(tempFile).buffered().use { bufferedOutput ->
             ZipOutputStream(bufferedOutput).use { zipOutputStream ->
-                // Backup DataStore preferences
-                val dataStoreFile = File(context.filesDir, "datastore/$SETTINGS_FILENAME.preferences_pb")
-                if (dataStoreFile.exists()) {
-                    zipOutputStream.putNextEntry(ZipEntry("$SETTINGS_FILENAME.preferences_pb"))
-                    dataStoreFile.inputStream().buffered().use { inputStream ->
-                        inputStream.copyTo(zipOutputStream)
-                    }
-                    zipOutputStream.closeEntry()
-                }
-
-                // Checkpoint and backup database
+                // Auto-backups go to public Download/Muzix/ — never include DataStore credentials
+                // (cookies/tokens) in clear text; preserve Room DB (playlists, history, stats).
                 commonRepository.databaseDaoCheckpoint()
                 val dbPath = commonRepository.getDatabasePath()
                 FileInputStream(dbPath).use { inputStream ->

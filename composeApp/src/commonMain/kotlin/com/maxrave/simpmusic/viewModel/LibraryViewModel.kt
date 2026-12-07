@@ -28,6 +28,7 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioPlaylistId
+import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -36,6 +37,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -60,6 +63,8 @@ import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist_created_local_sync_failed
 import simpmusic.composeapp.generated.resources.playlist_created_synced
+import simpmusic.composeapp.generated.resources.playlist_delete_failed_toast
+import simpmusic.composeapp.generated.resources.playlist_deleted_toast
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
 
@@ -101,6 +106,21 @@ class LibraryViewModel(
 
     /** Rows or a two-column grid for the YouTube playlists in Your library; remembered across launches. */
     val libraryLayoutMode: StateFlow<LibraryLayoutMode> get() = _libraryLayoutMode.asStateFlow()
+
+    private val _librarySortOrder: MutableStateFlow<LibrarySortOrder> = MutableStateFlow(LibrarySortOrder.RECENT_ACTIVITY)
+    val librarySortOrder: StateFlow<LibrarySortOrder> get() = _librarySortOrder.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val offlineMode: StateFlow<Boolean> =
+        dataStoreManager.offlineMode
+            .mapLatest { it == DataStoreManager.TRUE }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val downloadedSongs: StateFlow<List<SongEntity>> =
+        songRepository.getDownloadedSongs()
+            .mapLatest { it.orEmpty() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var youTubePlaylistJob: Job? = null
     private var syncedYouTubeCookieHash: Int? = null
@@ -172,12 +192,26 @@ class LibraryViewModel(
     init {
         viewModelScope.launch {
             _libraryLayoutMode.value = parseLibraryLayoutMode(dataStoreManager.getString(LIBRARY_LAYOUT_MODE_KEY).first())
+            dataStoreManager.librarySortOrder.collectLatest { raw ->
+                _librarySortOrder.value = parseLibrarySortOrder(raw)
+            }
         }
     }
 
     fun setLibraryLayoutMode(mode: LibraryLayoutMode) {
         _libraryLayoutMode.value = mode
         viewModelScope.launch { dataStoreManager.putString(LIBRARY_LAYOUT_MODE_KEY, mode.storedValue) }
+    }
+
+    fun setLibrarySortOrder(order: LibrarySortOrder) {
+        _librarySortOrder.value = order
+        viewModelScope.launch { dataStoreManager.setLibrarySortOrder(order.storedValue) }
+    }
+
+    fun setOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setOfflineMode(enabled)
+        }
     }
 
     init {
@@ -295,6 +329,13 @@ class LibraryViewModel(
                     }
                 val hasVisibleData =
                     !_youTubePlaylist.value.data.isNullOrEmpty() || !cachedFromDisk.isNullOrEmpty()
+                if (dataStoreManager.offlineMode.first() == DataStoreManager.TRUE) {
+                    if (!hasVisibleData) {
+                        _youTubePlaylist.value = LocalResource.Success(emptyList())
+                    }
+                    _isRefreshingYouTubePlaylists.value = false
+                    return@launch
+                }
                 if (!forceRefresh && syncedYouTubeCookieHash == cookieHash && hasVisibleData) {
                     return@launch
                 }
@@ -587,6 +628,110 @@ class LibraryViewModel(
             } finally {
                 _isCreatingPlaylist.value = false
             }
+        }
+    }
+
+    fun removeYouTubePlaylistLocally(browseId: String) {
+        val bareId = browseId.removePrefix("VL")
+        val updated =
+            (_youTubePlaylist.value.data ?: emptyList())
+                .filterNot { it.browseId.removePrefix("VL") == bareId }
+        _youTubePlaylist.value = LocalResource.Success(updated)
+        viewModelScope.launch {
+            val cookieHash = dataStoreManager.cookie.first().hashCode()
+            dataStoreManager.putString(
+                YT_PLAYLISTS_CACHE_KEY,
+                encodeYouTubePlaylistsCache(cookieHash, updated),
+            )
+            val linkedLocal =
+                localPlaylistRepository
+                    .getAllLocalPlaylists()
+                    .firstOrNull()
+                    ?.firstOrNull { it.youtubePlaylistId?.removePrefix("VL") == bareId }
+            if (linkedLocal != null) {
+                localPlaylistRepository.deleteLocalPlaylist(linkedLocal.id, "").lastOrNull()
+                getLocalPlaylist()
+            }
+        }
+    }
+
+    fun deleteYouTubePlaylist(browseId: String) {
+        val bareId = browseId.removePrefix("VL")
+        if (bareId == "LM") return
+        viewModelScope.launch {
+            playlistRepository.deleteYouTubePlaylist(bareId).collect { res ->
+                when (res) {
+                    is Resource.Success -> {
+                        removeYouTubePlaylistLocally(bareId)
+                        makeToast(getString(Res.string.playlist_deleted_toast))
+                    }
+
+                    is Resource.Error -> {
+                        makeToast(getString(Res.string.playlist_delete_failed_toast))
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteLocalPlaylist(id: Long) {
+        viewModelScope.launch {
+            val toastMsg = getString(Res.string.playlist_deleted_toast)
+            localPlaylistRepository.deleteLocalPlaylist(id, toastMsg).collect { res ->
+                when (res) {
+                    is LocalResource.Success -> {
+                        getLocalPlaylist()
+                        makeToast(toastMsg)
+                    }
+
+                    is LocalResource.Error -> {
+                        makeToast(res.message ?: getString(Res.string.playlist_delete_failed_toast))
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    fun playDownloadedSongs(
+        songs: List<SongEntity>,
+        startIndex: Int = 0,
+        queueTitle: String,
+        shuffle: Boolean = false,
+    ) {
+        if (songs.isEmpty()) return
+        viewModelScope.launch {
+            val orderedSongs =
+                if (shuffle) {
+                    val shuffled = songs.toMutableList()
+                    if (shuffled.size > 1) {
+                        val picked = shuffled.removeAt(kotlin.random.Random.nextInt(shuffled.size))
+                        shuffled.shuffle()
+                        shuffled.add(0, picked)
+                    }
+                    shuffled
+                } else {
+                    songs
+                }
+            val safeIndex = if (shuffle) 0 else startIndex.coerceIn(0, orderedSongs.lastIndex)
+            val trackList = orderedSongs.map { it.toTrack() }
+            val firstTrack = trackList[safeIndex]
+            mediaPlayerHandler.setQueueData(
+                com.maxrave.domain.mediaservice.handler.QueueData.Data(
+                    listTracks = ArrayList(trackList),
+                    firstPlayedTrack = firstTrack,
+                    playlistId = null,
+                    playlistName = queueTitle,
+                    playlistType = com.maxrave.domain.mediaservice.handler.PlaylistType.LOCAL_PLAYLIST,
+                    continuation = null,
+                ),
+            )
+            mediaPlayerHandler.loadMediaItem(
+                firstTrack,
+                Config.PLAYLIST_CLICK,
+                safeIndex,
+            )
         }
     }
 

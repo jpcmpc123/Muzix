@@ -253,9 +253,15 @@ private fun restoreFolder(
     val application: Context = getKoin().get()
     Logger.d("BackupRestore", "Restoring entry: $entryName")
 
-    // Extract relative path from entry name
+    // Extract relative path from entry name and reject Zip Slip traversal outside baseFolderName.
     val relativePath = entryName.removePrefix("$baseFolderName/")
-    val targetFile = application.filesDir / baseFolderName / relativePath
+    val baseDir = application.filesDir / baseFolderName
+    val targetFile =
+        com.maxrave.simpmusic.utils.resolveSafeZipTarget(baseDir, relativePath)
+            ?: run {
+                Logger.w("BackupRestore", "Blocked unsafe zip entry: $entryName")
+                return
+            }
 
     Logger.d("BackupRestore", "Target file path: ${targetFile.absolutePath}")
     Logger.d("BackupRestore", "Relative path: $relativePath")

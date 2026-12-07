@@ -1,7 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ fun LibraryPlaylistGridRow(
  * layout of YouTube Music. Covers reuse any version already in RAM (`rememberRamFirstTransform`), so
  * the grid opens with its covers drawn like the row layout does.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryPlaylistGridItem(
     title: String,
@@ -71,6 +73,7 @@ fun LibraryPlaylistGridItem(
     thumbnailUrl: String,
     pinned: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val platformContext = LocalPlatformContext.current
@@ -90,7 +93,10 @@ fun LibraryPlaylistGridItem(
             modifier
                 .fillMaxWidth()
                 .clip(ArtworkShape)
-                .clickable(onClick = onClick),
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         Box(
             modifier =

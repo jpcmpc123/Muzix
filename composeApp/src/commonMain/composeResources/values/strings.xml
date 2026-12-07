@@ -1409,4 +1409,22 @@
     <string name="desktop_tray_minimized_notice">Muzix continues running in the system tray</string>
     <string name="duration_hours_short">hr</string>
     <string name="duration_minutes_short">min</string>
+    <string name="go_back">Back</string>
+    <string name="library_sort_title_az">Alphabetical (A–Z)</string>
+    <string name="library_sort_title_za">Alphabetical (Z–A)</string>
+    <string name="delete_playlist_confirm_title">Delete playlist?</string>
+    <string name="delete_playlist_confirm_youtube_body">\"%1$s\" will be permanently deleted from your YouTube Music account and from Muzix.</string>
+    <string name="delete_playlist_confirm_local_body">\"%1$s\" will be deleted from this device.</string>
+    <string name="playlist_deleted_toast">Playlist deleted</string>
+    <string name="playlist_delete_failed_toast">Could not delete playlist</string>
+    <string name="downloaded_songs">Downloaded songs</string>
+    <string name="local_playlists">Local playlists</string>
+    <string name="no_downloaded_songs_yet">No downloaded songs yet</string>
+    <string name="no_local_playlists_yet">No local playlists yet</string>
+    <string name="offline_mode_description">Only show downloaded music, local playlists, and audio files on this device</string>
+    <string name="offline_mode_active_banner">Offline Mode is on</string>
+    <string name="offline_mode_disable">Turn off</string>
+    <string name="offline_mode_enable">Turn on Offline Mode</string>
+    <string name="offline_search_hint">Search downloads, playlists &amp; device audio</string>
+    <string name="offline_search_empty">No matching offline tracks or playlists found</string>
 </resources>

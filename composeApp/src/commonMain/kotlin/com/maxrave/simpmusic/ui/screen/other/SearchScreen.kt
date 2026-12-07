@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -73,6 +74,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -82,6 +84,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -117,6 +120,7 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.localaudio.DeviceAudioTrack
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.MoodCategoryCard
@@ -128,6 +132,7 @@ import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
 import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
+import com.maxrave.simpmusic.ui.component.OfflineModeBanner
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
@@ -139,17 +144,21 @@ import com.maxrave.simpmusic.ui.icon.ArrowOutward
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.History
+import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.LibraryViewModel
+import com.maxrave.simpmusic.viewModel.OfflineSearchResults
 import com.maxrave.simpmusic.viewModel.SearchScreenUIState
 import com.maxrave.simpmusic.viewModel.SearchType
 import com.maxrave.simpmusic.viewModel.SearchViewModel
@@ -172,10 +181,16 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.clear_search_history
+import simpmusic.composeapp.generated.resources.device_audio_unknown_artist
+import simpmusic.composeapp.generated.resources.downloaded_songs
 import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.everything_you_need
 import simpmusic.composeapp.generated.resources.in_search
+import simpmusic.composeapp.generated.resources.local_playlists
 import simpmusic.composeapp.generated.resources.no_results_found
+import simpmusic.composeapp.generated.resources.offline_search_empty
+import simpmusic.composeapp.generated.resources.offline_search_hint
+import simpmusic.composeapp.generated.resources.on_device
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.recognize_song
@@ -207,6 +222,9 @@ fun SearchScreen(
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodError by searchViewModel.moodError.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
+    val offlineMode by searchViewModel.offlineMode.collectAsStateWithLifecycle()
+    val offlineSearchResults by searchViewModel.offlineSearchResults.collectAsStateWithLifecycle()
+    val libraryViewModel: LibraryViewModel = koinInject()
 
     var searchUIType by rememberSaveable { mutableStateOf(SearchUIType.EMPTY) }
     var searchText by rememberSaveable { mutableStateOf("") }
@@ -263,15 +281,19 @@ fun SearchScreen(
     val searchBarHeight = with(LocalDensity.current) { searchBarHeightPx.toDp() }
     val isContentAtTop by remember {
         derivedStateOf {
-            when (searchUIType) {
-                SearchUIType.EMPTY ->
-                    moodGridState.firstVisibleItemIndex == 0 && moodGridState.firstVisibleItemScrollOffset == 0
-                SearchUIType.SEARCH_HISTORY ->
-                    historyState.firstVisibleItemIndex == 0 && historyState.firstVisibleItemScrollOffset == 0
-                SearchUIType.SEARCH_SUGGESTIONS ->
-                    suggestionsState.firstVisibleItemIndex == 0 && suggestionsState.firstVisibleItemScrollOffset == 0
-                SearchUIType.SEARCH_RESULTS ->
-                    resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
+            if (offlineMode) {
+                resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
+            } else {
+                when (searchUIType) {
+                    SearchUIType.EMPTY ->
+                        moodGridState.firstVisibleItemIndex == 0 && moodGridState.firstVisibleItemScrollOffset == 0
+                    SearchUIType.SEARCH_HISTORY ->
+                        historyState.firstVisibleItemIndex == 0 && historyState.firstVisibleItemScrollOffset == 0
+                    SearchUIType.SEARCH_SUGGESTIONS ->
+                        suggestionsState.firstVisibleItemIndex == 0 && suggestionsState.firstVisibleItemScrollOffset == 0
+                    SearchUIType.SEARCH_RESULTS ->
+                        resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
+                }
             }
         }
     }
@@ -344,7 +366,11 @@ fun SearchScreen(
         showBottomSheet = true
     }
 
-    LaunchedEffect(searchText) {
+    LaunchedEffect(searchText, offlineMode) {
+        if (offlineMode) {
+            searchViewModel.updateOfflineQuery(searchText)
+            return@LaunchedEffect
+        }
         if (isFocused) {
             isSearchSubmitted = false
             isExpanded = true
@@ -368,9 +394,11 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isExpanded, searchText, isFocused) {
+    LaunchedEffect(isExpanded, searchText, isFocused, offlineMode) {
         searchUIType =
-            if (searchText.isNotEmpty() && isExpanded) {
+            if (offlineMode) {
+                SearchUIType.SEARCH_RESULTS
+            } else if (searchText.isNotEmpty() && isExpanded) {
                 SearchUIType.SEARCH_SUGGESTIONS
             } else if (isFocused && isExpanded) {
                 SearchUIType.SEARCH_HISTORY
@@ -386,7 +414,8 @@ fun SearchScreen(
     }
 
     val hasContinuation =
-        searchScreenState.searchType != SearchType.ALL &&
+        !offlineMode &&
+            searchScreenState.searchType != SearchType.ALL &&
             searchScreenState.continuationByType[searchScreenState.searchType] != null
     val shouldLoadMore by remember(resultsState, hasContinuation) {
         derivedStateOf {
@@ -412,8 +441,9 @@ fun SearchScreen(
     // results, which the results branch can only render as "No Result Found". Nothing re-ran the
     // search, so the results stayed lost until the user searched again by hand. Re-run the
     // submitted search once in exactly that situation.
-    LaunchedEffect(searchUIType, uiState, isSearchSubmitted, searchText) {
-        if (searchUIType == SearchUIType.SEARCH_RESULTS &&
+    LaunchedEffect(searchUIType, uiState, isSearchSubmitted, searchText, offlineMode) {
+        if (!offlineMode &&
+            searchUIType == SearchUIType.SEARCH_RESULTS &&
             isSearchSubmitted &&
             uiState is SearchScreenUIState.Empty
         ) {
@@ -436,8 +466,10 @@ fun SearchScreen(
         searchText,
         searchScreenState.suggestYTItems,
         searchScreenState.suggestQueries,
+        offlineMode,
     ) {
-        if (searchUIType == SearchUIType.SEARCH_SUGGESTIONS &&
+        if (!offlineMode &&
+            searchUIType == SearchUIType.SEARCH_SUGGESTIONS &&
             !isFocused &&
             !isSearchSubmitted &&
             searchScreenState.suggestYTItems.isEmpty() &&
@@ -536,6 +568,50 @@ fun SearchScreen(
                 .fillMaxSize()
                 .background(Color.Transparent),
     ) {
+        if (offlineMode) {
+            val offlineQueueTitle = stringResource(Res.string.downloaded_songs)
+            val deviceQueueTitle = stringResource(Res.string.on_device)
+            val unknownArtist = stringResource(Res.string.device_audio_unknown_artist)
+            OfflineSearchResultsBody(
+                resultsState = resultsState,
+                topPadding = searchBarHeight,
+                offlineSearchResults = offlineSearchResults,
+                onDisableOfflineMode = { searchViewModel.setOfflineMode(false) },
+                onPlayDownloadedSongs = { songs, index ->
+                    libraryViewModel.playDownloadedSongs(
+                        songs = songs,
+                        startIndex = index,
+                        queueTitle = offlineQueueTitle,
+                        shuffle = false,
+                    )
+                },
+                onOpenLocalPlaylist = { localPlaylistId ->
+                    navController.navigate(LocalPlaylistDestination(id = localPlaylistId))
+                },
+                onPlayDeviceTracks = { tracks, index ->
+                    val mapped = tracks.map { it.toTrack(unknownArtist) }
+                    val first = mapped.getOrNull(index) ?: return@OfflineSearchResultsBody
+                    searchViewModel.setQueueData(
+                        QueueData.Data(
+                            listTracks = ArrayList(mapped),
+                            firstPlayedTrack = first,
+                            playlistId = "LOCAL_DEVICE_AUDIO_SEARCH",
+                            playlistName = deviceQueueTitle,
+                            playlistType = PlaylistType.LOCAL_PLAYLIST,
+                            continuation = null,
+                        ),
+                    )
+                    searchViewModel.loadMediaItem(first, Config.PLAYLIST_CLICK, index)
+                },
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(
+                            chipBackdrop,
+                            enabled = com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current,
+                        ),
+            )
+        } else {
         // Content scrolls under the bar (it is the haze source), so it needs top padding
         // equal to the bar's measured height to keep its first item clear of it.
         Crossfade(
@@ -1282,6 +1358,7 @@ fun SearchScreen(
                 }
             }
         }
+        }
         Box(
             modifier =
                 Modifier
@@ -1328,6 +1405,7 @@ fun SearchScreen(
                 },
                 onOpenActions = { showSelectionSheet = true },
                 containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 // Zero here AND on the SearchBar below: the Column that holds them both consumes
                 // the status bar once, for the whole stack. Leaving it on either child reserves it
                 // a second time — which is the slab of padding this screen used to show.
@@ -1369,29 +1447,38 @@ fun SearchScreen(
                     onExpandedChange = {},
                     enabled = true,
                     placeholder = {
-                        // Animated placeholder text
-                        AnimatedContent(
-                            targetState = currentPlaceholderIndex,
-                            transitionSpec = {
-                                (
-                                    fadeIn(animationSpec = tween(500)) +
-                                        slideInVertically { height -> height }
-                                ).togetherWith(
-                                    fadeOut(animationSpec = tween(500)) +
-                                        slideOutVertically { height -> -height },
-                                )
-                            },
-                            label = "placeholder_animation",
-                        ) { index ->
+                        if (offlineMode) {
                             Text(
-                                text = placeholderTexts[index],
+                                text = stringResource(Res.string.offline_search_hint),
                                 style = typo().labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                        } else {
+                            // Animated placeholder text
+                            AnimatedContent(
+                                targetState = currentPlaceholderIndex,
+                                transitionSpec = {
+                                    (
+                                        fadeIn(animationSpec = tween(500)) +
+                                            slideInVertically { height -> height }
+                                    ).togetherWith(
+                                        fadeOut(animationSpec = tween(500)) +
+                                            slideOutVertically { height -> -height },
+                                    )
+                                },
+                                label = "placeholder_animation",
+                            ) { index ->
+                                Text(
+                                    text = placeholderTexts[index],
+                                    style = typo().labelMedium,
+                                )
+                            }
                         }
                     },
                     leadingIcon = {
                         Crossfade(
-                            targetState = isSearchPanelVisible || isResultsVisible,
+                            targetState = !offlineMode && (isSearchPanelVisible || isResultsVisible),
                             modifier = Modifier.size(48.dp),
                             animationSpec = tween(200),
                             label = "search_back_icon",
@@ -1430,7 +1517,7 @@ fun SearchScreen(
                                     searchText = ""
                                     isSearchSubmitted = false
                                     searchViewModel.clearSuggestions()
-                                    if (isResultsVisible) {
+                                    if (!offlineMode && isResultsVisible) {
                                         searchViewModel.resetToEmpty()
                                         isExpanded = true
                                         focusRequester.requestFocus()
@@ -1442,7 +1529,7 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else if (getPlatform() == Platform.Android) {
+                        } else if (!offlineMode && getPlatform() == Platform.Android) {
                             // An empty field offers song recognition instead (Android only).
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
@@ -1474,7 +1561,7 @@ fun SearchScreen(
                 // Filter chips ride along inside the blurred block instead of sitting in the
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
-                AnimatedVisibility(visible = searchUIType == SearchUIType.SEARCH_RESULTS) {
+                AnimatedVisibility(visible = !offlineMode && searchUIType == SearchUIType.SEARCH_RESULTS) {
                     LazyRow(
                         state = chipRowState,
                         modifier = Modifier.padding(top = 10.dp),
@@ -1818,6 +1905,158 @@ private fun SearchResultItemRow(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun OfflineSearchResultsBody(
+    resultsState: LazyListState,
+    topPadding: Dp,
+    offlineSearchResults: OfflineSearchResults,
+    onDisableOfflineMode: () -> Unit,
+    onPlayDownloadedSongs: (songs: List<SongEntity>, index: Int) -> Unit,
+    onOpenLocalPlaylist: (playlistId: Long) -> Unit,
+    onPlayDeviceTracks: (tracks: List<DeviceAudioTrack>, index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val unknownArtist = stringResource(Res.string.device_audio_unknown_artist)
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            state = resultsState,
+            contentPadding = PaddingValues(top = topPadding, bottom = 10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "offline_search_banner") {
+                OfflineModeBanner(onDisable = onDisableOfflineMode)
+            }
+            if (offlineSearchResults.isEmpty) {
+                item(key = "offline_search_empty") {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.offline_search_empty),
+                            style = typo().bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            } else {
+                if (offlineSearchResults.downloadedSongs.isNotEmpty()) {
+                    item(key = "offline_downloaded_header") {
+                        Text(
+                            text = stringResource(Res.string.downloaded_songs),
+                            style = typo().titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    itemsIndexed(
+                        items = offlineSearchResults.downloadedSongs,
+                        key = { _, song -> "off_dl_${song.videoId}" },
+                    ) { index, song ->
+                        SongFullWidthItems(
+                            songEntity = song,
+                            localSongOverride = song,
+                            hasLocalSongOverride = true,
+                            isPlaying = false,
+                            onClickListener = { _ ->
+                                onPlayDownloadedSongs(offlineSearchResults.downloadedSongs, index)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                if (offlineSearchResults.localPlaylists.isNotEmpty()) {
+                    item(key = "offline_local_pl_header") {
+                        Text(
+                            text = stringResource(Res.string.local_playlists),
+                            style = typo().titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    items(
+                        items = offlineSearchResults.localPlaylists,
+                        key = { "off_pl_${it.id}" },
+                    ) { playlist ->
+                        PlaylistFullWidthItems(
+                            data = playlist,
+                            thumbSize = 56.dp,
+                            compactStartPadding = true,
+                            onClickListener = { onOpenLocalPlaylist(playlist.id) },
+                        )
+                    }
+                }
+
+                if (offlineSearchResults.deviceTracks.isNotEmpty()) {
+                    item(key = "offline_device_header") {
+                        Text(
+                            text = stringResource(Res.string.on_device),
+                            style = typo().titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    itemsIndexed(
+                        items = offlineSearchResults.deviceTracks,
+                        key = { _, track -> "off_dev_${track.mediaStoreId}" },
+                    ) { index, track ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onPlayDeviceTracks(offlineSearchResults.deviceTracks, index)
+                                    }.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = track.albumArtUri,
+                                placeholder = rememberVectorPainter(SimpIcons.MusicNote),
+                                error = rememberVectorPainter(SimpIcons.MusicNote),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier =
+                                    Modifier
+                                        .size(56.dp)
+                                        .clip(ArtworkShape),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = track.title,
+                                    style = typo().titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = track.artist.ifBlank { unknownArtist },
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "offline_search_end") {
+                EndOfPage(withoutCredit = true)
+            }
+        }
+        VerticalScrollBar(
+            scrollState = resultsState,
+            modifier = Modifier.padding(top = topPadding, bottom = DesktopMiniPlayerClearance),
+        )
     }
 }
 

@@ -172,3 +172,24 @@ internal fun prependCreatedYouTubePlaylist(
     val cleanNewId = created.browseId.removePrefix("VL")
     return listOf(created) + existing.filterNot { it.browseId.removePrefix("VL") == cleanNewId }
 }
+
+enum class LibrarySortOrder(
+    val storedValue: String,
+) {
+    RECENT_ACTIVITY("RECENT_ACTIVITY"),
+    TITLE_ASC("TITLE_ASC"),
+    TITLE_DESC("TITLE_DESC"),
+}
+
+internal fun parseLibrarySortOrder(raw: String?): LibrarySortOrder =
+    LibrarySortOrder.entries.firstOrNull { it.storedValue == raw } ?: LibrarySortOrder.RECENT_ACTIVITY
+
+internal fun sortYouTubePlaylists(
+    playlists: List<PlaylistsResult>,
+    order: LibrarySortOrder,
+): List<PlaylistsResult> =
+    when (order) {
+        LibrarySortOrder.RECENT_ACTIVITY -> playlists
+        LibrarySortOrder.TITLE_ASC -> playlists.sortedBy { it.title.lowercase() }
+        LibrarySortOrder.TITLE_DESC -> playlists.sortedByDescending { it.title.lowercase() }
+    }

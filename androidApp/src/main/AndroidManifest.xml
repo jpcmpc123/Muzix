@@ -60,9 +60,6 @@
         </intent>
     </queries>
     <queries>
-        <package android:name="com.maxrave.simpmusic" />
-    </queries>
-    <queries>
         <intent>
             <action android:name="androidx.media3.session.MediaSessionService" />
         </intent>
@@ -70,8 +67,9 @@
 
     <application
         android:name=".SimpMusicApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:appCategory="audio"
+        android:fullBackupContent="@xml/full_backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -259,7 +257,7 @@
         </service>
         <service
             android:name="com.maxrave.media3.service.download.MusicDownloadService"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="dataSync">
             <intent-filter>
                 <action android:name="androidx.media3.exoplayer.downloadService.action.RESTART" />

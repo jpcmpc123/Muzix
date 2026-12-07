@@ -85,7 +85,13 @@ import com.maxrave.simpmusic.localaudio.DeviceAudioTrack
 import com.maxrave.simpmusic.localaudio.formatAudioTechnicalLabel
 import com.maxrave.simpmusic.localaudio.formatDurationMs
 import com.maxrave.simpmusic.localaudio.formatFileSize
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
+import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.utils.LocalResource
 import com.maxrave.simpmusic.ui.component.EndOfPage
+import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
+import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
@@ -118,7 +124,11 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.create_playlist_action
 import simpmusic.composeapp.generated.resources.delete
+import simpmusic.composeapp.generated.resources.delete_playlist
+import simpmusic.composeapp.generated.resources.delete_playlist_confirm_local_body
+import simpmusic.composeapp.generated.resources.delete_playlist_confirm_title
 import simpmusic.composeapp.generated.resources.device_audio_albums_count
 import simpmusic.composeapp.generated.resources.device_audio_artists_count
 import simpmusic.composeapp.generated.resources.device_audio_delete_confirm_body
@@ -165,7 +175,11 @@ import simpmusic.composeapp.generated.resources.device_audio_technical_details
 import simpmusic.composeapp.generated.resources.device_audio_tracks_count
 import simpmusic.composeapp.generated.resources.device_audio_unknown_album
 import simpmusic.composeapp.generated.resources.device_audio_unknown_artist
+import simpmusic.composeapp.generated.resources.downloaded_songs
 import simpmusic.composeapp.generated.resources.folders
+import simpmusic.composeapp.generated.resources.local_playlists
+import simpmusic.composeapp.generated.resources.no_downloaded_songs_yet
+import simpmusic.composeapp.generated.resources.no_local_playlists_yet
 import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.on_device
 import simpmusic.composeapp.generated.resources.play_all
@@ -179,6 +193,12 @@ import simpmusic.composeapp.generated.resources.sort
 fun DeviceAudioLibraryTab(
     contentPadding: PaddingValues,
     onScrolling: (onTop: Boolean) -> Unit,
+    downloadedSongs: List<SongEntity> = emptyList(),
+    localPlaylists: LocalResource<List<LocalPlaylistEntity>> = LocalResource.Success(emptyList()),
+    onPlayDownloadedSongs: (songs: List<SongEntity>, startIndex: Int, shuffle: Boolean) -> Unit = { _, _, _ -> },
+    onOpenLocalPlaylist: (LocalPlaylistEntity) -> Unit = {},
+    onCreateLocalPlaylist: () -> Unit = {},
+    onDeleteLocalPlaylist: (LocalPlaylistEntity) -> Unit = {},
     viewModel: DeviceAudioViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -225,6 +245,7 @@ fun DeviceAudioLibraryTab(
 
     var menuTrack by remember { mutableStateOf<DeviceAudioTrack?>(null) }
     var pendingLegacyDeleteTrack by remember { mutableStateOf<DeviceAudioTrack?>(null) }
+    var pendingDeleteLocalPlaylist by remember { mutableStateOf<LocalPlaylistEntity?>(null) }
     var showSortSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -266,15 +287,34 @@ fun DeviceAudioLibraryTab(
     val unknownArtist = stringResource(Res.string.device_audio_unknown_artist)
     val unknownAlbum = stringResource(Res.string.device_audio_unknown_album)
 
-    if (!uiState.hasPermission) {
-        DeviceAudioPermissionView(
-            contentPadding = contentPadding,
-            permissionAskedOnce = permissionAskedOnce,
-            onRequestPermission = { permissionRequester.request() },
-            onOpenSettings = { permissionRequester.openAppSettings() },
-        )
-        return
-    }
+    val trimmedQuery = remember(uiState.searchQuery) { uiState.searchQuery.trim() }
+    val filteredDownloadedSongs =
+        remember(downloadedSongs, trimmedQuery) {
+            if (trimmedQuery.isEmpty()) {
+                downloadedSongs
+            } else {
+                downloadedSongs.filter { song ->
+                    song.title.contains(trimmedQuery, ignoreCase = true) ||
+                        (song.artistName?.joinToString(", ")?.contains(trimmedQuery, ignoreCase = true) == true) ||
+                        (song.albumName?.contains(trimmedQuery, ignoreCase = true) == true)
+                }
+            }
+        }
+    val allLocalPlaylists = localPlaylists.data.orEmpty()
+    val filteredLocalPlaylists =
+        remember(allLocalPlaylists, trimmedQuery) {
+            if (trimmedQuery.isEmpty()) {
+                allLocalPlaylists
+            } else {
+                allLocalPlaylists.filter { playlist ->
+                    playlist.title.contains(trimmedQuery, ignoreCase = true)
+                }
+            }
+        }
+
+    val requiresStoragePermission =
+        uiState.selectedSubTab != DeviceAudioSubTab.DOWNLOADED &&
+            uiState.selectedSubTab != DeviceAudioSubTab.LOCAL_PLAYLISTS
 
     val drilldownTracks: List<DeviceAudioTrack>? =
         activeFolder?.tracks ?: activeAlbum?.tracks ?: activeArtist?.tracks
@@ -290,7 +330,7 @@ fun DeviceAudioLibraryTab(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
-        if (uiState.isScanning) {
+        if (uiState.isScanning && requiresStoragePermission && uiState.hasPermission) {
             item(key = "scanning_indicator") {
                 LinearProgressIndicator(
                     modifier =
@@ -395,6 +435,18 @@ fun DeviceAudioLibraryTab(
                         onClick = { viewModel.selectSubTab(DeviceAudioSubTab.SONGS) },
                     )
                     DeviceAudioSubTabChip(
+                        label = stringResource(Res.string.downloaded_songs),
+                        count = filteredDownloadedSongs.size,
+                        selected = uiState.selectedSubTab == DeviceAudioSubTab.DOWNLOADED,
+                        onClick = { viewModel.selectSubTab(DeviceAudioSubTab.DOWNLOADED) },
+                    )
+                    DeviceAudioSubTabChip(
+                        label = stringResource(Res.string.local_playlists),
+                        count = filteredLocalPlaylists.size,
+                        selected = uiState.selectedSubTab == DeviceAudioSubTab.LOCAL_PLAYLISTS,
+                        onClick = { viewModel.selectSubTab(DeviceAudioSubTab.LOCAL_PLAYLISTS) },
+                    )
+                    DeviceAudioSubTabChip(
                         label = stringResource(Res.string.folders),
                         count = uiState.folders.size,
                         selected = uiState.selectedSubTab == DeviceAudioSubTab.FOLDERS,
@@ -416,85 +468,150 @@ fun DeviceAudioLibraryTab(
             }
         }
 
-        item(key = "device_audio_controls") {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilledTonalButton(
-                    enabled = currentPlayableTracks.isNotEmpty(),
-                    onClick = {
-                        viewModel.playTracks(
-                            tracks = currentPlayableTracks,
-                            startIndex = 0,
-                            queueTitle = currentQueueTitle,
-                            shuffle = false,
-                            unknownArtistFallback = unknownArtist,
-                        )
-                    },
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        if (uiState.selectedSubTab == DeviceAudioSubTab.DOWNLOADED && !hasDrilldown) {
+            item(key = "downloaded_controls") {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = SimpIcons.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.play_all), maxLines = 1)
-                }
-
-                OutlinedButton(
-                    enabled = currentPlayableTracks.isNotEmpty(),
-                    onClick = {
-                        viewModel.playTracks(
-                            tracks = currentPlayableTracks,
-                            startIndex = 0,
-                            queueTitle = currentQueueTitle,
-                            shuffle = true,
-                            unknownArtistFallback = unknownArtist,
-                        )
-                    },
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.Shuffle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.shuffle), maxLines = 1)
-                }
-
-                if (!hasDrilldown) {
-                    OutlinedButton(
-                        onClick = { showSortSheet = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    FilledTonalButton(
+                        enabled = filteredDownloadedSongs.isNotEmpty(),
+                        onClick = { onPlayDownloadedSongs(filteredDownloadedSongs, 0, false) },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Icon(
-                            imageVector = SimpIcons.Sort,
+                            imageVector = SimpIcons.PlayArrow,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.sort), maxLines = 1)
+                        Text(stringResource(Res.string.play_all), maxLines = 1)
                     }
 
                     OutlinedButton(
-                        onClick = { showFilterSheet = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        enabled = filteredDownloadedSongs.isNotEmpty(),
+                        onClick = { onPlayDownloadedSongs(filteredDownloadedSongs, 0, true) },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Icon(
-                            imageVector = SimpIcons.Tune,
+                            imageVector = SimpIcons.Shuffle,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.device_audio_scan_filters), maxLines = 1)
+                        Text(stringResource(Res.string.shuffle), maxLines = 1)
+                    }
+                }
+            }
+        } else if (uiState.selectedSubTab == DeviceAudioSubTab.LOCAL_PLAYLISTS && !hasDrilldown) {
+            item(key = "local_playlists_controls") {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = onCreateLocalPlaylist,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.create_playlist_action), maxLines = 1)
+                    }
+                }
+            }
+        } else if (uiState.hasPermission) {
+            item(key = "device_audio_controls") {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        enabled = currentPlayableTracks.isNotEmpty(),
+                        onClick = {
+                            viewModel.playTracks(
+                                tracks = currentPlayableTracks,
+                                startIndex = 0,
+                                queueTitle = currentQueueTitle,
+                                shuffle = false,
+                                unknownArtistFallback = unknownArtist,
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.play_all), maxLines = 1)
+                    }
+
+                    OutlinedButton(
+                        enabled = currentPlayableTracks.isNotEmpty(),
+                        onClick = {
+                            viewModel.playTracks(
+                                tracks = currentPlayableTracks,
+                                startIndex = 0,
+                                queueTitle = currentQueueTitle,
+                                shuffle = true,
+                                unknownArtistFallback = unknownArtist,
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Shuffle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.shuffle), maxLines = 1)
+                    }
+
+                    if (!hasDrilldown) {
+                        OutlinedButton(
+                            onClick = { showSortSheet = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.Sort,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(Res.string.sort), maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = { showFilterSheet = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.Tune,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(Res.string.device_audio_scan_filters), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -531,8 +648,90 @@ fun DeviceAudioLibraryTab(
             }
         } else {
             when (uiState.selectedSubTab) {
+                DeviceAudioSubTab.DOWNLOADED -> {
+                    if (filteredDownloadedSongs.isEmpty()) {
+                        item(key = "empty_downloaded") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.no_downloaded_songs_yet),
+                                    style = typo().bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = filteredDownloadedSongs,
+                            key = { _, song -> "dl_${song.videoId}" },
+                        ) { index, song ->
+                            SongFullWidthItems(
+                                songEntity = song,
+                                localSongOverride = song,
+                                hasLocalSongOverride = true,
+                                isPlaying = false,
+                                onClickListener = { _ ->
+                                    onPlayDownloadedSongs(filteredDownloadedSongs, index, false)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                DeviceAudioSubTab.LOCAL_PLAYLISTS -> {
+                    if (filteredLocalPlaylists.isEmpty()) {
+                        item(key = "empty_local_playlists") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.no_local_playlists_yet),
+                                    style = typo().bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else {
+                        items(
+                            items = filteredLocalPlaylists,
+                            key = { "localpl_${it.id}" },
+                        ) { localPlaylist ->
+                            PlaylistFullWidthItems(
+                                data = localPlaylist,
+                                thumbSize = 56.dp,
+                                compactStartPadding = true,
+                                onClickListener = { onOpenLocalPlaylist(localPlaylist) },
+                                rightView = {
+                                    IconButton(onClick = { pendingDeleteLocalPlaylist = localPlaylist }) {
+                                        Icon(
+                                            imageVector = SimpIcons.Delete,
+                                            contentDescription = stringResource(Res.string.delete_playlist),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+
                 DeviceAudioSubTab.SONGS -> {
-                    if (uiState.visibleTracks.isEmpty() && !uiState.isScanning) {
+                    if (!uiState.hasPermission) {
+                        item(key = "device_audio_permission") {
+                            DeviceAudioPermissionView(
+                                contentPadding = PaddingValues(vertical = 24.dp),
+                                permissionAskedOnce = permissionAskedOnce,
+                                onRequestPermission = { permissionRequester.request() },
+                                onOpenSettings = { permissionRequester.openAppSettings() },
+                            )
+                        }
+                    } else if (uiState.visibleTracks.isEmpty() && !uiState.isScanning) {
                         item(key = "empty_songs") {
                             DeviceAudioEmptyView(
                                 onRescan = viewModel::rescan,
@@ -563,7 +762,16 @@ fun DeviceAudioLibraryTab(
                 }
 
                 DeviceAudioSubTab.FOLDERS -> {
-                    if (uiState.folders.isEmpty() && !uiState.isScanning) {
+                    if (!uiState.hasPermission) {
+                        item(key = "device_audio_permission") {
+                            DeviceAudioPermissionView(
+                                contentPadding = PaddingValues(vertical = 24.dp),
+                                permissionAskedOnce = permissionAskedOnce,
+                                onRequestPermission = { permissionRequester.request() },
+                                onOpenSettings = { permissionRequester.openAppSettings() },
+                            )
+                        }
+                    } else if (uiState.folders.isEmpty() && !uiState.isScanning) {
                         item(key = "empty_folders") {
                             DeviceAudioEmptyView(
                                 onRescan = viewModel::rescan,
@@ -590,7 +798,16 @@ fun DeviceAudioLibraryTab(
                 }
 
                 DeviceAudioSubTab.ALBUMS -> {
-                    if (uiState.albums.isEmpty() && !uiState.isScanning) {
+                    if (!uiState.hasPermission) {
+                        item(key = "device_audio_permission") {
+                            DeviceAudioPermissionView(
+                                contentPadding = PaddingValues(vertical = 24.dp),
+                                permissionAskedOnce = permissionAskedOnce,
+                                onRequestPermission = { permissionRequester.request() },
+                                onOpenSettings = { permissionRequester.openAppSettings() },
+                            )
+                        }
+                    } else if (uiState.albums.isEmpty() && !uiState.isScanning) {
                         item(key = "empty_albums") {
                             DeviceAudioEmptyView(
                                 onRescan = viewModel::rescan,
@@ -618,7 +835,16 @@ fun DeviceAudioLibraryTab(
                 }
 
                 DeviceAudioSubTab.ARTISTS -> {
-                    if (uiState.artists.isEmpty() && !uiState.isScanning) {
+                    if (!uiState.hasPermission) {
+                        item(key = "device_audio_permission") {
+                            DeviceAudioPermissionView(
+                                contentPadding = PaddingValues(vertical = 24.dp),
+                                permissionAskedOnce = permissionAskedOnce,
+                                onRequestPermission = { permissionRequester.request() },
+                                onOpenSettings = { permissionRequester.openAppSettings() },
+                            )
+                        }
+                    } else if (uiState.artists.isEmpty() && !uiState.isScanning) {
                         item(key = "empty_artists") {
                             DeviceAudioEmptyView(
                                 onRescan = viewModel::rescan,
@@ -650,6 +876,32 @@ fun DeviceAudioLibraryTab(
         item(key = "device_audio_end") {
             EndOfPage()
         }
+    }
+
+    pendingDeleteLocalPlaylist?.let { targetPlaylist ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteLocalPlaylist = null },
+            title = { Text(stringResource(Res.string.delete_playlist_confirm_title)) },
+            text = { Text(stringResource(Res.string.delete_playlist_confirm_local_body, targetPlaylist.title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteLocalPlaylist = null
+                        onDeleteLocalPlaylist(targetPlaylist)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(Res.string.delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteLocalPlaylist = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 
     menuTrack?.let { track ->

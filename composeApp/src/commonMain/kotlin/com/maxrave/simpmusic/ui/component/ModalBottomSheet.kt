@@ -220,6 +220,8 @@ import simpmusic.composeapp.generated.resources.copied_to_clipboard
 import simpmusic.composeapp.generated.resources.create_new_queue_and_play
 import simpmusic.composeapp.generated.resources.delete
 import simpmusic.composeapp.generated.resources.delete_playlist
+import simpmusic.composeapp.generated.resources.delete_playlist_confirm_title
+import simpmusic.composeapp.generated.resources.delete_playlist_confirm_youtube_body
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.dislike_on_youtube
@@ -2947,6 +2949,7 @@ fun PlaylistBottomSheet(
     onEditTitle: (newTitle: String) -> Unit = {},
     onSaveToLocal: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
+    onDeletePlaylist: (() -> Unit)? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -2960,7 +2963,34 @@ fun PlaylistBottomSheet(
                 onDismiss()
             }
         }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var showEditTitle by remember { mutableStateOf(false) }
+    if (showDeleteConfirm && onDeletePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(simpmusic.composeapp.generated.resources.Res.string.delete_playlist_confirm_title)) },
+            text = { Text(stringResource(simpmusic.composeapp.generated.resources.Res.string.delete_playlist_confirm_youtube_body, playlistName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        hideModalBottomSheet()
+                        onDeletePlaylist()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(simpmusic.composeapp.generated.resources.Res.string.delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(simpmusic.composeapp.generated.resources.Res.string.cancel))
+                }
+            },
+        )
+    }
     if (showEditTitle) {
         var newTitle by remember { mutableStateOf(playlistName) }
         val showEditTitleSheetState =
@@ -3082,6 +3112,11 @@ fun PlaylistBottomSheet(
                     ) {
                         onSaveToLocal.invoke()
                         hideModalBottomSheet()
+                    }
+                    if (onDeletePlaylist != null && !isLikedMusicPlaylistId(playlistId)) {
+                        ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_playlist) {
+                            showDeleteConfirm = true
+                        }
                     }
                 }
                 val shareTitle = stringResource(Res.string.share)

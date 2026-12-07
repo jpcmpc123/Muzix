@@ -66,129 +66,144 @@ fun MoreAlbumsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hazeState = rememberHazeState()
 
-    LaunchedEffect(id, type) {
-        Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
-        if (id != null) {
-            if (type != null) {
-                when (type) {
-                    MoreAlbumsDestination.ALBUM_TYPE -> {
-                        viewModel.getAlbumMore(id)
-                    }
-
-                    MoreAlbumsDestination.SINGLE_TYPE -> {
-                        viewModel.getSingleMore(id)
-                    }
-                }
+    val reloadAlbums: () -> Unit = {
+        if (id != null && type != null) {
+            when (type) {
+                MoreAlbumsDestination.ALBUM_TYPE -> viewModel.getAlbumMore(id)
+                MoreAlbumsDestination.SINGLE_TYPE -> viewModel.getSingleMore(id)
             }
         }
     }
 
-    Crossfade(targetState = uiState) { state ->
-        when (state) {
-            is MoreAlbumsUIState.Success -> {
-                val data = state.albumItems
-                val gridState = rememberLazyGridState()
-                LazyVerticalGrid(
-                    state = gridState,
-                    // As many columns as fit, not a fixed two: HomeItemContentPlaylist is a fixed
-                    // 180dp wide, so two columns on a wide window left each tile alone in a huge cell.
-                    // 170dp rather than 180 keeps two columns on a 360dp phone (2 × 170 + the 10dp
-                    // gap fits), where the cells come out exactly as wide as Fixed(2) made them.
-                    columns = GridCells.Adaptive(minSize = 170.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .glassHazeSource(hazeState),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        Spacer(
-                            Modifier
-                                .size(
-                                    innerPadding.calculateTopPadding() + 64.dp,
-                                ),
+    LaunchedEffect(id, type) {
+        Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
+        reloadAlbums()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Crossfade(targetState = uiState, modifier = Modifier.fillMaxSize()) { state ->
+            when (state) {
+                is MoreAlbumsUIState.Success -> {
+                    val data = state.albumItems
+                    if (data.isEmpty()) {
+                        com.maxrave.simpmusic.ui.component.ScreenErrorState(
+                            title = "",
+                            onRetry = reloadAlbums.takeIf { id != null && type != null },
+                            onBack = { navController.navigateUp() },
                         )
-                    }
-                    items(data) { album ->
-                        val data = album
-                        HomeItemContentPlaylist(
-                            data = data,
-                            onClick = {
-                                navController.navigate(
-                                    AlbumDestination(
-                                        browseId = album.browseId,
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                    item(
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        EndOfPage()
-                    }
-                }
-                VerticalScrollBar(
-                    scrollState = gridState,
-                    modifier = Modifier.padding(top = innerPadding.calculateTopPadding() + 64.dp, bottom = DesktopMiniPlayerClearance),
-                )
-                TopAppBar(
-                    modifier =
-                        Modifier
-                            .ultraThinBarBlur(hazeState),
-                    title = {
-                        Text(
-                            text = state.title,
-                            style = typo().titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    } else {
+                        val gridState = rememberLazyGridState()
+                        LazyVerticalGrid(
+                            state = gridState,
+                            // As many columns as fit, not a fixed two: HomeItemContentPlaylist is a fixed
+                            // 180dp wide, so two columns on a wide window left each tile alone in a huge cell.
+                            // 170dp rather than 180 keeps two columns on a 360dp phone (2 × 170 + the 10dp
+                            // gap fits), where the cells come out exactly as wide as Fixed(2) made them.
+                            columns = GridCells.Adaptive(minSize = 170.dp),
                             modifier =
                                 Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight(
-                                        align = Alignment.CenterVertically,
-                                    ),
-                        )
-                    },
-                    navigationIcon = {
-                        Box(Modifier.padding(horizontal = 5.dp)) {
-                            RippleIconButton(
-                                SimpIcons.ArrowBackIosNew,
-                                Modifier
-                                    .size(32.dp),
-                                true,
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                    .fillMaxSize()
+                                    .glassHazeSource(hazeState),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            item(
+                                span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                navController.navigateUp()
+                                Spacer(
+                                    Modifier
+                                        .size(
+                                            innerPadding.calculateTopPadding() + 64.dp,
+                                        ),
+                                )
+                            }
+                            items(data) { album ->
+                                HomeItemContentPlaylist(
+                                    data = album,
+                                    onClick = {
+                                        navController.navigate(
+                                            AlbumDestination(
+                                                browseId = album.browseId,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                            item(
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                EndOfPage()
                             }
                         }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            Color.Transparent,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                            Color.Unspecified,
-                        ),
-                )
-            }
+                        VerticalScrollBar(
+                            scrollState = gridState,
+                            modifier = Modifier.padding(top = innerPadding.calculateTopPadding() + 64.dp, bottom = DesktopMiniPlayerClearance),
+                        )
+                    }
+                }
 
-            is MoreAlbumsUIState.Error -> {
-                viewModel.makeToast(state.message)
-            }
+                is MoreAlbumsUIState.Error -> {
+                    LaunchedEffect(state.message) {
+                        viewModel.makeToast(state.message)
+                    }
+                    com.maxrave.simpmusic.ui.component.ScreenErrorState(
+                        message = state.message,
+                        onRetry = reloadAlbums.takeIf { id != null && type != null },
+                        onBack = { navController.navigateUp() },
+                    )
+                }
 
-            MoreAlbumsUIState.Loading -> {
-                CenterLoadingBox(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(15.dp),
-                )
+                MoreAlbumsUIState.Loading -> {
+                    CenterLoadingBox(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(15.dp),
+                    )
+                }
             }
         }
+
+        TopAppBar(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .ultraThinBarBlur(hazeState),
+            title = {
+                Text(
+                    text = (uiState as? MoreAlbumsUIState.Success)?.title.orEmpty(),
+                    style = typo().titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight(
+                                align = Alignment.CenterVertically,
+                            ),
+                )
+            },
+            navigationIcon = {
+                Box(Modifier.padding(horizontal = 5.dp)) {
+                    RippleIconButton(
+                        SimpIcons.ArrowBackIosNew,
+                        Modifier
+                            .size(32.dp),
+                        true,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        navController.navigateUp()
+                    }
+                }
+            },
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    Color.Transparent,
+                    Color.Unspecified,
+                    Color.Unspecified,
+                    Color.Unspecified,
+                    Color.Unspecified,
+                ),
+        )
     }
 }

@@ -59,9 +59,15 @@ import java.util.concurrent.TimeUnit
 
 // Process-wide, so a recreated activity (rotation, theme change) does not count as opening the app.
 private var lastLibrarySyncAt = 0L
+@Volatile
+private var viewModelModulesUnloaded = false
 
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
+    private val activityKoinModule =
+        module {
+            single<AppCompatActivity> { this@MainActivity }
+        }
     val viewModel: SharedViewModel by inject()
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
@@ -148,15 +154,12 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
-        loadKoinModules(
-            module {
-                single<AppCompatActivity> { this@MainActivity }
-            },
-        )
-        // Recreate view model on fresh launches (not config changes) to fix view model not getting data from the service
-        if (savedInstanceState == null) {
+        loadKoinModules(activityKoinModule)
+        // Reload view models only if a previous finishing Activity unloaded them while the process survived.
+        if (savedInstanceState == null && viewModelModulesUnloaded) {
             unloadKoinModules(viewModelModule)
             loadKoinModules(viewModelModule)
+            viewModelModulesUnloaded = false
         }
         VersionManager.initialize()
         viewModel.checkForUpdateIfEnabled()
@@ -176,7 +179,6 @@ class MainActivity : AppCompatActivity() {
                 ),
             )
         }
-        Logger.d("Italy", "Key: ${Locale.ITALY.toLanguageTag()}")
 
         lifecycleScope.launch {
             // Check if the migration has already been done or not
@@ -316,8 +318,10 @@ class MainActivity : AppCompatActivity() {
         if (shouldStopMusicService && isFinishing) {
             viewModel.isServiceRunning = false
         }
+        unloadKoinModules(activityKoinModule)
         if (isFinishing) {
             unloadKoinModules(viewModelModule)
+            viewModelModulesUnloaded = true
         }
         super.onDestroy()
         Logger.d("MainActivity", "onDestroy: ")

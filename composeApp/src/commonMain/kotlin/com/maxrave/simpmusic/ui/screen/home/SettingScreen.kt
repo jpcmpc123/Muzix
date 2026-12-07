@@ -309,6 +309,8 @@ import simpmusic.composeapp.generated.resources.keep_backups
 import simpmusic.composeapp.generated.resources.keep_backups_format
 import simpmusic.composeapp.generated.resources.keep_your_youtube_playlist_offline
 import simpmusic.composeapp.generated.resources.keep_your_youtube_playlist_offline_description
+import simpmusic.composeapp.generated.resources.offline_mode
+import simpmusic.composeapp.generated.resources.offline_mode_description
 import simpmusic.composeapp.generated.resources.kill_service_on_exit
 import simpmusic.composeapp.generated.resources.kill_service_on_exit_description
 import simpmusic.composeapp.generated.resources.language
@@ -558,6 +560,7 @@ fun SettingScreen(
     val smartDownloadsEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
+    val offlineMode by viewModel.offlineMode.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val blogNotificationEnabled by viewModel.blogNotificationEnabled.collectAsStateWithLifecycle()
@@ -1312,6 +1315,11 @@ fun SettingScreen(
                     title = stringResource(Res.string.play_explicit_content),
                     subtitle = stringResource(Res.string.play_explicit_content_description),
                     switch = (explicitContentEnabled to { viewModel.setExplicitContentEnabled(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.offline_mode),
+                    subtitle = stringResource(Res.string.offline_mode_description),
+                    switch = (offlineMode to { viewModel.setOfflineMode(it) }),
                 )
                 SettingItem(
                     title = stringResource(Res.string.keep_your_youtube_playlist_offline),
@@ -2476,6 +2484,13 @@ fun SettingScreen(
                                         }
                                     },
                         ) {
+                            val otherAppColor = MaterialTheme.colorScheme.primary
+                            val downloadColor = Color(0xFF2E7D32)
+                            val playerCacheColor = Color(0xFFF9A825)
+                            val canvasCacheColor = Color(0xFF00838F)
+                            val thumbCacheColor = Color(0xFFC2185B)
+                            val databaseColor = MaterialTheme.colorScheme.tertiary
+                            val freeSpaceColor = MaterialTheme.colorScheme.outlineVariant
                             item {
                                 Box(
                                     modifier =
@@ -2483,7 +2498,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.otherApp * width).dp,
                                             ).background(
-                                                md_theme_dark_primary,
+                                                otherAppColor,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2494,7 +2509,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.downloadCache * width).dp,
                                             ).background(
-                                                Color(0xD540FF17),
+                                                downloadColor,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2505,7 +2520,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.playerCache * width).dp,
                                             ).background(
-                                                Color(0xD5FFFF00),
+                                                playerCacheColor,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2516,7 +2531,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.canvasCache * width).dp,
                                             ).background(
-                                                Color.Cyan,
+                                                canvasCacheColor,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2527,7 +2542,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.thumbCache * width).dp,
                                             ).background(
-                                                Color.Magenta,
+                                                thumbCacheColor,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2538,8 +2553,8 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.appDatabase * width).dp,
                                             ).background(
-                                                Color.White,
-                                            ),
+                                                databaseColor,
+                                            ).fillMaxHeight(),
                                 )
                             }
                             item {
@@ -2549,12 +2564,19 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.freeSpace * width).dp,
                                             ).background(
-                                                Color.DarkGray,
+                                                freeSpaceColor,
                                             ).fillMaxHeight(),
                                 )
                             }
                         }
                     }
+                    val otherAppColor = MaterialTheme.colorScheme.primary
+                    val downloadColor = Color(0xFF2E7D32)
+                    val playerCacheColor = Color(0xFFF9A825)
+                    val canvasCacheColor = Color(0xFF00838F)
+                    val thumbCacheColor = Color(0xFFC2185B)
+                    val databaseColor = MaterialTheme.colorScheme.tertiary
+                    val freeSpaceColor = MaterialTheme.colorScheme.outlineVariant
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -2563,9 +2585,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    md_theme_dark_primary,
-                                ),
+                                .background(otherAppColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.other_app), style = typo().bodySmall)
@@ -2578,9 +2598,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.Green,
-                                ),
+                                .background(downloadColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.downloaded_cache), style = typo().bodySmall)
@@ -2593,9 +2611,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.Yellow,
-                                ),
+                                .background(playerCacheColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.player_cache), style = typo().bodySmall)
@@ -2608,9 +2624,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.Cyan,
-                                ),
+                                .background(canvasCacheColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.spotify_canvas_cache), style = typo().bodySmall)
@@ -2623,9 +2637,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.Magenta,
-                                ),
+                                .background(thumbCacheColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.thumbnail_cache), style = typo().bodySmall)
@@ -2638,9 +2650,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.White,
-                                ),
+                                .background(databaseColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.database), style = typo().bodySmall)
@@ -2653,9 +2663,7 @@ fun SettingScreen(
                             Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Color.LightGray,
-                                ),
+                                .background(freeSpaceColor),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(Res.string.free_space), style = typo().bodySmall)

@@ -1648,6 +1648,16 @@ fun PlaylistScreen(
                             viewModel.updatePlaylistTitle(newTitle, data.id)
                         },
                         onAddToQueue = if (data.isRadio) null else addToQueue,
+                        onDeletePlaylist =
+                            if (isYourYouTubePlaylist && !data.isRadio && !isLikedMusicPlaylistId(data.id)) {
+                                {
+                                    viewModel.deletePlaylist(data.id) {
+                                        navController.navigateUp()
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                     )
                 }
                 AnimatedVisibility(

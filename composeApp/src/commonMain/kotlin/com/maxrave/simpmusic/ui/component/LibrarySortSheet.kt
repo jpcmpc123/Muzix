@@ -36,6 +36,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.library_sort_recent_activity
+import simpmusic.composeapp.generated.resources.library_sort_title_az
+import simpmusic.composeapp.generated.resources.library_sort_title_za
 import simpmusic.composeapp.generated.resources.sort_by
 
 /** One line of [LibrarySortSheet]. */
@@ -44,11 +46,14 @@ internal data class LibrarySortOption(
 )
 
 /**
- * The orders Your library's YouTube playlists can be shown in. Only the order the YouTube library
- * itself returns exists for now ("Recent activity"); the sheet is a list so more can be added later.
+ * Available sort orders for YouTube playlists in Your library (aligned with [LibrarySortOrder]).
  */
 internal val LibrarySortOptions: List<LibrarySortOption> =
-    listOf(LibrarySortOption(Res.string.library_sort_recent_activity))
+    listOf(
+        LibrarySortOption(Res.string.library_sort_recent_activity),
+        LibrarySortOption(Res.string.library_sort_title_az),
+        LibrarySortOption(Res.string.library_sort_title_za),
+    )
 
 /**
  * The "Sort by" sheet behind the button above the playlists, drawn like the app's other bottom

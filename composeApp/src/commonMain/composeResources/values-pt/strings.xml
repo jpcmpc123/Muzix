@@ -1386,4 +1386,22 @@
     <string name="desktop_tray_minimized_notice">O Muzix continua rodando na bandeja do sistema</string>
     <string name="duration_hours_short">h</string>
     <string name="duration_minutes_short">min</string>
+    <string name="go_back">Voltar</string>
+    <string name="library_sort_title_az">Ordem alfabética (A–Z)</string>
+    <string name="library_sort_title_za">Ordem alfabética (Z–A)</string>
+    <string name="delete_playlist_confirm_title">Apagar playlist?</string>
+    <string name="delete_playlist_confirm_youtube_body">\"%1$s\" será apagada permanentemente da sua conta do YouTube Music e do Muzix.</string>
+    <string name="delete_playlist_confirm_local_body">\"%1$s\" será apagada deste dispositivo.</string>
+    <string name="playlist_deleted_toast">Playlist apagada</string>
+    <string name="playlist_delete_failed_toast">Não foi possível apagar a playlist</string>
+    <string name="downloaded_songs">Baixadas</string>
+    <string name="local_playlists">Playlists locais</string>
+    <string name="no_downloaded_songs_yet">Nenhuma música baixada ainda</string>
+    <string name="no_local_playlists_yet">Nenhuma playlist local ainda</string>
+    <string name="offline_mode_description">Mostrar apenas músicas baixadas, playlists locais e arquivos do aparelho</string>
+    <string name="offline_mode_active_banner">Modo Offline ativo</string>
+    <string name="offline_mode_disable">Desativar</string>
+    <string name="offline_mode_enable">Ativar Modo Offline</string>
+    <string name="offline_search_hint">Buscar em baixadas, playlists e arquivos do celular</string>
+    <string name="offline_search_empty">Nenhuma música ou playlist offline encontrada</string>
 </resources>

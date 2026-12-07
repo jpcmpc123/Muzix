@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -88,6 +89,19 @@ class HomeViewModel(
             .dataSyncId
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    val offlineMode: StateFlow<Boolean> =
+        dataStoreManager
+            .offlineMode
+            .map { it == TRUE }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setOfflineMode(enabled)
+        }
+    }
+
     private val _mainHomeThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val mainHomeThumbnail: StateFlow<String?> = _mainHomeThumbnail
 
@@ -119,8 +133,9 @@ class HomeViewModel(
                         dataStoreManager.language,
                         dataStoreManager.cookie,
                         params,
-                    ) { location, language, cookie, params ->
-                        HomeLoadTrigger(location, language, cookie, params)
+                        dataStoreManager.offlineMode.map { it == TRUE },
+                    ) { location, language, cookie, params, isOffline ->
+                        HomeLoadTrigger(location, language, cookie, params, isOffline)
                     }.distinctUntilChanged().collectLatest { trigger ->
                         regionCode = trigger.location
                         language = trigger.language
@@ -128,6 +143,11 @@ class HomeViewModel(
                         previousTrigger = trigger
                         val isFirstEmission = prev == null
                         val cookieChanged = !isFirstEmission && prev.cookie != trigger.cookie
+                        val exitedOfflineWithContent =
+                            prev != null &&
+                                prev.offlineMode &&
+                                !trigger.offlineMode &&
+                                _homeItemList.value.isNotEmpty()
                         val onlyParamsChanged =
                             prev != null &&
                                 prev.location == trigger.location &&
@@ -141,6 +161,20 @@ class HomeViewModel(
                                     dataStoreManager.getString("AccountThumbUrl").first(),
                                 ),
                             )
+                        }
+                        if (trigger.offlineMode) {
+                            homeJob?.cancel()
+                            paginationJob?.cancel()
+                            moodJob?.cancel()
+                            newReleaseJob?.cancel()
+                            chartJob?.cancel()
+                            loading.value = false
+                            loadingChart.value = false
+                            _homeListState.value = ListState.IDLE
+                            return@collectLatest
+                        }
+                        if (exitedOfflineWithContent) {
+                            return@collectLatest
                         }
                         if (cookieChanged && trigger.cookie.isNotEmpty()) {
                             Logger.w(tag, "Cookie changed, refreshing home")
@@ -181,6 +215,10 @@ class HomeViewModel(
     }
 
     fun getHomeItemList(params: String? = null) {
+        if (offlineMode.value) {
+            loading.value = false
+            return
+        }
         loadHomeFeed(params = params, includeSecondary = true)
     }
 
@@ -347,6 +385,7 @@ class HomeViewModel(
     }
 
     fun exploreChart(region: String) {
+        if (offlineMode.value) return
         loadChart(region = region, persistRegion = true)
     }
 
@@ -433,4 +472,5 @@ private data class HomeLoadTrigger(
     val language: String,
     val cookie: String,
     val params: String?,
+    val offlineMode: Boolean = false,
 )

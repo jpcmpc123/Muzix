@@ -476,8 +476,16 @@ fun PodcastScreen(
             }
 
             is PodcastUIState.Error -> {
-                viewModel.makeToast("${stringResource(Res.string.error)}: ${state.message}")
-                navController.navigateUp()
+                val errorText = "${stringResource(Res.string.error)}: ${state.message}"
+                LaunchedEffect(state.message) {
+                    viewModel.makeToast(errorText)
+                }
+                com.maxrave.simpmusic.ui.component.ScreenErrorState(
+                    message = state.message,
+                    forceDark = true,
+                    onRetry = { viewModel.getPodcastBrowse(podcastId) },
+                    onBack = { navController.navigateUp() },
+                )
             }
         }
     }

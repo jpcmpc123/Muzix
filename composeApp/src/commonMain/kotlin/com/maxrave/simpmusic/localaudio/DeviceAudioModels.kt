@@ -76,6 +76,8 @@ data class DeviceAudioTrack(
 
 enum class DeviceAudioSubTab {
     SONGS,
+    DOWNLOADED,
+    LOCAL_PLAYLISTS,
     FOLDERS,
     ALBUMS,
     ARTISTS,

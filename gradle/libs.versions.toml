@@ -1,7 +1,7 @@
 [versions]
 # App version
-version-name = "1.0.88"
-version-code = "188"
+version-name = "1.0.89"
+version-code = "189"
 
 android = "9.5.0"
 kotlin = "2.4.21"
@@ -93,7 +93,7 @@ material = "1.14.0"
 osdetector = "1.7.3"
 tray = "2.1.7"
 nucleus-notification = "2.5.18"
-commonsIo = "2.5"
+commonsIo = "2.18.0"
 packagedeps = "0.2.5"
 conveyor = "2.0"
 # Login sync: QR encode (Desktop) + decode (Android), and the Android scanner's camera

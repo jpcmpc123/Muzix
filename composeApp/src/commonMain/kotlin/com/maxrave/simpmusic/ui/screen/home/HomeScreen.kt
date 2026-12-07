@@ -54,6 +54,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -107,6 +108,7 @@ import com.eygraber.uri.Uri
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
+import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
@@ -118,10 +120,12 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.isDeviceAudioSupported
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
@@ -157,6 +161,7 @@ import com.maxrave.simpmusic.ui.component.LocalUserStarted
 import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
+import com.maxrave.simpmusic.ui.component.OfflineHomeContent
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
@@ -164,6 +169,7 @@ import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -171,6 +177,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
@@ -202,6 +209,7 @@ import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_ROMAN
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SAD
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLEEP
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
+import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import dev.chrisbanes.haze.HazeInput
@@ -223,6 +231,7 @@ import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.chart
 import simpmusic.composeapp.generated.resources.commute
 import simpmusic.composeapp.generated.resources.do_not_show_again
+import simpmusic.composeapp.generated.resources.downloaded_songs
 import simpmusic.composeapp.generated.resources.energize
 import simpmusic.composeapp.generated.resources.feel_good
 import simpmusic.composeapp.generated.resources.focus
@@ -238,6 +247,7 @@ import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.mood
 import simpmusic.composeapp.generated.resources.notification
+import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -293,6 +303,17 @@ fun HomeScreen(
     val isScrollingUpState = scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
+    val offlineMode by viewModel.offlineMode.collectAsStateWithLifecycle()
+    val libraryViewModel: LibraryViewModel = koinInject()
+    val offlineDownloadedSongs by libraryViewModel.downloadedSongs.collectAsStateWithLifecycle()
+    val offlineDownloadedPlaylistsResource by libraryViewModel.downloadedPlaylist.collectAsStateWithLifecycle()
+    val offlineLocalPlaylistsResource by libraryViewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
+    LaunchedEffect(offlineMode) {
+        if (offlineMode) {
+            libraryViewModel.getDownloadedPlaylist()
+            libraryViewModel.getLocalPlaylist()
+        }
+    }
     val quickPicksTitle = stringResource(Res.string.quick_picks)
     // YouTube names this shelf in its own translation, which does not always match the app's
     // string — in PT the shelf arrives as "Escolha a dedo" while the app string is "Escolhas
@@ -759,6 +780,42 @@ fun HomeScreen(
     }
 
     Box {
+        if (offlineMode) {
+            val offlineQueueTitle = stringResource(Res.string.downloaded_songs)
+            OfflineHomeContent(
+                scrollState = scrollState,
+                topPadding = with(LocalDensity.current) { topAppBarHeightPx.toDp() },
+                downloadedSongs = offlineDownloadedSongs,
+                downloadedPlaylists = (offlineDownloadedPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
+                localPlaylists = (offlineLocalPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
+                navController = navController,
+                onDisableOfflineMode = { viewModel.setOfflineMode(false) },
+                onOpenDownloaded = {
+                    navController.navigate(
+                        LibraryDynamicPlaylistDestination(
+                            type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                        ),
+                    )
+                },
+                onOpenDeviceAudio = {
+                    sharedViewModel.requestLibraryTab(LibraryChipType.DEVICE_AUDIO)
+                    navController.navigate(LibraryDestination)
+                },
+                onPlayDownloadedSongs = { songs, startIndex, shuffle ->
+                    libraryViewModel.playDownloadedSongs(
+                        songs = songs,
+                        startIndex = startIndex,
+                        queueTitle = offlineQueueTitle,
+                        shuffle = shuffle,
+                    )
+                },
+                modifier =
+                    Modifier.layerBackdrop(
+                        chipBackdrop,
+                        enabled = com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current,
+                    ),
+            )
+        } else {
         PullToRefreshBox(
             modifier =
                 Modifier.layerBackdrop(
@@ -799,6 +856,7 @@ fun HomeScreen(
                                     ),
                                 )
                             },
+                            onEnableOfflineMode = { viewModel.setOfflineMode(true) },
                         )
                         return@Crossfade
                     }
@@ -999,6 +1057,7 @@ fun HomeScreen(
                 }
             }
         }
+        }
         // Spotify's header: the avatar, the chips and Create on one row, with no app bar. At the
         // top of the page it sits straight on the artwork glow; once the page scrolls under it, the blurred
         // bar fades in behind it without remounting the header subtree.
@@ -1050,13 +1109,30 @@ fun HomeScreen(
                 // when the backdrop or the nav controller actually changes, not on every
                 // recomposition of this header.
                 val createActions: @Composable () -> Unit =
-                    remember(chipBackdrop, navController) {
+                    remember(chipBackdrop, navController, offlineMode) {
                         @Composable {
-                            CreateActions(
-                                backdrop = chipBackdrop,
-                                navController = navController,
-                                onSettings = { navController.navigate(SettingsDestination) },
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { viewModel.setOfflineMode(!offlineMode) },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.CloudOff,
+                                        contentDescription = stringResource(Res.string.offline_mode),
+                                        tint =
+                                            if (offlineMode) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onBackground
+                                            },
+                                    )
+                                }
+                                CreateActions(
+                                    backdrop = chipBackdrop,
+                                    navController = navController,
+                                    onSettings = { navController.navigate(SettingsDestination) },
+                                )
+                            }
                         }
                     }
                 Row(
