@@ -33,7 +33,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.home_offline_subtitle
 import simpmusic.composeapp.generated.resources.home_offline_title
 import simpmusic.composeapp.generated.resources.listen_to_downloaded
-import simpmusic.composeapp.generated.resources.offline_mode_enable
 import simpmusic.composeapp.generated.resources.retry
 
 /**
@@ -52,7 +51,6 @@ fun OfflineErrorState(
     contentPadding: PaddingValues = PaddingValues(),
     onRetry: () -> Unit,
     onOpenDownloaded: () -> Unit,
-    onEnableOfflineMode: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -102,28 +100,6 @@ fun OfflineErrorState(
                     text = stringResource(Res.string.retry),
                     color = MaterialTheme.colorScheme.background,
                 )
-            }
-            if (onEnableOfflineMode != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                TextButton(
-                    onClick = onEnableOfflineMode,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.CloudOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(simpmusic.composeapp.generated.resources.Res.string.offline_mode_enable),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(

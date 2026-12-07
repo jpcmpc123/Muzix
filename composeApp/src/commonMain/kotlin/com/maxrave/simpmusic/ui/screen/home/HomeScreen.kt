@@ -169,7 +169,6 @@ import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -247,7 +246,6 @@ import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.mood
 import simpmusic.composeapp.generated.resources.notification
-import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -303,13 +301,13 @@ fun HomeScreen(
     val isScrollingUpState = scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
-    val offlineMode by viewModel.offlineMode.collectAsStateWithLifecycle()
+    val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
     val libraryViewModel: LibraryViewModel = koinInject()
     val offlineDownloadedSongs by libraryViewModel.downloadedSongs.collectAsStateWithLifecycle()
     val offlineDownloadedPlaylistsResource by libraryViewModel.downloadedPlaylist.collectAsStateWithLifecycle()
     val offlineLocalPlaylistsResource by libraryViewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
-    LaunchedEffect(offlineMode) {
-        if (offlineMode) {
+    LaunchedEffect(isOffline) {
+        if (isOffline) {
             libraryViewModel.getDownloadedPlaylist()
             libraryViewModel.getLocalPlaylist()
         }
@@ -780,7 +778,7 @@ fun HomeScreen(
     }
 
     Box {
-        if (offlineMode) {
+        if (isOffline) {
             val offlineQueueTitle = stringResource(Res.string.downloaded_songs)
             OfflineHomeContent(
                 scrollState = scrollState,
@@ -789,7 +787,6 @@ fun HomeScreen(
                 downloadedPlaylists = (offlineDownloadedPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
                 localPlaylists = (offlineLocalPlaylistsResource as? LocalResource.Success)?.data ?: emptyList(),
                 navController = navController,
-                onDisableOfflineMode = { viewModel.setOfflineMode(false) },
                 onOpenDownloaded = {
                     navController.navigate(
                         LibraryDynamicPlaylistDestination(
@@ -856,7 +853,6 @@ fun HomeScreen(
                                     ),
                                 )
                             },
-                            onEnableOfflineMode = { viewModel.setOfflineMode(true) },
                         )
                         return@Crossfade
                     }
@@ -1109,30 +1105,13 @@ fun HomeScreen(
                 // when the backdrop or the nav controller actually changes, not on every
                 // recomposition of this header.
                 val createActions: @Composable () -> Unit =
-                    remember(chipBackdrop, navController, offlineMode) {
+                    remember(chipBackdrop, navController) {
                         @Composable {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { viewModel.setOfflineMode(!offlineMode) },
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.CloudOff,
-                                        contentDescription = stringResource(Res.string.offline_mode),
-                                        tint =
-                                            if (offlineMode) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onBackground
-                                            },
-                                    )
-                                }
-                                CreateActions(
-                                    backdrop = chipBackdrop,
-                                    navController = navController,
-                                    onSettings = { navController.navigate(SettingsDestination) },
-                                )
-                            }
+                            CreateActions(
+                                backdrop = chipBackdrop,
+                                navController = navController,
+                                onSettings = { navController.navigate(SettingsDestination) },
+                            )
                         }
                     }
                 Row(

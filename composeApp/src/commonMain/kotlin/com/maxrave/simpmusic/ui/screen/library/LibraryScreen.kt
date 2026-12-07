@@ -68,7 +68,10 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.data.entities.AlbumEntity
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
+import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.taste.TasteProfile
 import com.maxrave.domain.utils.LocalResource
@@ -87,6 +90,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.Chip
+import com.maxrave.simpmusic.ui.component.ClearFilterChip
 import com.maxrave.simpmusic.ui.component.CreateDualPlaylistDialog
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
@@ -97,13 +101,11 @@ import com.maxrave.simpmusic.ui.component.LibrarySortOptions
 import com.maxrave.simpmusic.ui.component.LibrarySortSheet
 import com.maxrave.simpmusic.ui.component.LibraryTilingBox
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
-import com.maxrave.simpmusic.ui.component.OfflineModeBanner
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.taste.ShareTasteSheet
 import com.maxrave.simpmusic.ui.component.taste.TasteCard
 import com.maxrave.simpmusic.ui.icon.Add
-import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.Delete
 import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -113,9 +115,12 @@ import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryHistoryDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
@@ -132,6 +137,7 @@ import com.maxrave.simpmusic.viewModel.TasteUiState
 import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL
 import com.maxrave.simpmusic.viewModel.deduplicateYouTubePlaylistsWithoutLiked
+import com.maxrave.simpmusic.viewModel.orderLibraryFilterChips
 import com.maxrave.simpmusic.viewModel.sortYouTubePlaylists
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -140,12 +146,14 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.clear_filter
 import simpmusic.composeapp.generated.resources.create_playlist_action
 import simpmusic.composeapp.generated.resources.delete
 import simpmusic.composeapp.generated.resources.delete_playlist
 import simpmusic.composeapp.generated.resources.delete_playlist_confirm_title
 import simpmusic.composeapp.generated.resources.delete_playlist_confirm_youtube_body
 import simpmusic.composeapp.generated.resources.downloaded_playlists
+import simpmusic.composeapp.generated.resources.downloads_tab
 import simpmusic.composeapp.generated.resources.favorite_playlists
 import simpmusic.composeapp.generated.resources.favorite_podcasts
 import simpmusic.composeapp.generated.resources.library
@@ -153,9 +161,7 @@ import simpmusic.composeapp.generated.resources.mix_for_you
 import simpmusic.composeapp.generated.resources.no_charts_found
 import simpmusic.composeapp.generated.resources.no_favorite_playlists
 import simpmusic.composeapp.generated.resources.no_favorite_podcasts
-import simpmusic.composeapp.generated.resources.no_playlists_downloaded
 import simpmusic.composeapp.generated.resources.on_device
-import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.share
 import simpmusic.composeapp.generated.resources.simpmusic_charts
@@ -190,8 +196,8 @@ fun LibraryScreen(
     val chartPlaylists by viewModel.chartPlaylists.collectAsStateWithLifecycle()
     val layoutMode by viewModel.libraryLayoutMode.collectAsStateWithLifecycle()
     val sortOrder by viewModel.librarySortOrder.collectAsStateWithLifecycle()
-    val offlineMode by viewModel.offlineMode.collectAsStateWithLifecycle()
-    val downloadedSongs by viewModel.downloadedSongs.collectAsStateWithLifecycle()
+    val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
+    val standaloneDownloadedSongs by viewModel.standaloneDownloadedSongs.collectAsStateWithLifecycle()
     val localPlaylists by viewModel.yourLocalPlaylist.collectAsStateWithLifecycle()
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
     val cachedPreview by viewModel.cachedPreview.collectAsStateWithLifecycle()
@@ -236,7 +242,7 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(currentFilter, loggedIn, offlineMode) {
+    LaunchedEffect(currentFilter, loggedIn, isOffline) {
         when (currentFilter) {
             // Your YouTube Playlists now lives directly inside Your library, Mix for you has
             // its own nav tab, and Local Playlists was removed as a standalone chip. Redirect
@@ -276,7 +282,7 @@ fun LibraryScreen(
             }
 
             LibraryChipType.CHART -> {
-                if (!offlineMode && chartPlaylists.data.isNullOrEmpty()) {
+                if (!isOffline && chartPlaylists.data.isNullOrEmpty()) {
                     viewModel.getChartPlaylists()
                 }
             }
@@ -432,14 +438,6 @@ fun LibraryScreen(
                                             modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
                                         )
                                     }
-                                }
-                            }
-
-                            if (offlineMode) {
-                                item(key = "library_offline_banner") {
-                                    OfflineModeBanner(
-                                        onDisable = { viewModel.setOfflineMode(false) },
-                                    )
                                 }
                             }
 
@@ -615,15 +613,40 @@ fun LibraryScreen(
             }
 
             LibraryChipType.DOWNLOADED_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    downloadedPlaylist,
-                    emptyText = Res.string.no_playlists_downloaded,
+                LibraryDownloadsTab(
+                    contentPadding = innerPadding.copy(top = topAppBarHeight),
+                    isOffline = isOffline,
+                    layoutMode = layoutMode,
+                    sortOrder = sortOrder,
+                    downloadedCollections = downloadedPlaylist,
+                    standaloneSongsCount = standaloneDownloadedSongs.size,
+                    onToggleLayoutMode = { viewModel.setLibraryLayoutMode(layoutMode.toggled()) },
+                    onOpenSortSheet = { showSortSheet = true },
+                    onOpenStandaloneDownloaded = {
+                        navController.navigate(
+                            LibraryDynamicPlaylistDestination(
+                                type = LibraryDynamicPlaylistType.StandaloneDownloaded.toStringParams(),
+                            ),
+                        )
+                    },
+                    onOpenCollection = { item ->
+                        when (item) {
+                            is AlbumEntity -> navController.navigate(AlbumDestination(item.browseId))
+                            is PlaylistEntity -> navController.navigate(PlaylistDestination(item.id))
+                            is LocalPlaylistEntity -> navController.navigate(LocalPlaylistDestination(item.id))
+                            is PlaylistsResult ->
+                                navController.navigate(
+                                    PlaylistDestination(
+                                        playlistId = item.browseId,
+                                        isYourYouTubePlaylist = true,
+                                    ),
+                                )
+                            is PodcastsEntity -> navController.navigate(PodcastDestination(item.podcastId))
+                        }
+                    },
+                    onRefresh = { viewModel.getDownloadedPlaylist() },
                     onScrolling = onScrolling,
-                ) {
-                    viewModel.getDownloadedPlaylist()
-                }
+                )
             }
 
             LibraryChipType.FAVORITE_PODCAST -> {
@@ -663,20 +686,10 @@ fun LibraryScreen(
 
             LibraryChipType.DEVICE_AUDIO -> {
                 if (isDeviceAudioSupported()) {
-                    val downloadedQueueTitle = stringResource(Res.string.downloaded_playlists)
                     DeviceAudioLibraryTab(
                         contentPadding = innerPadding.copy(top = topAppBarHeight),
                         onScrolling = onScrolling,
-                        downloadedSongs = downloadedSongs,
                         localPlaylists = localPlaylists,
-                        onPlayDownloadedSongs = { songs, startIndex, shuffle ->
-                            viewModel.playDownloadedSongs(
-                                songs = songs,
-                                startIndex = startIndex,
-                                queueTitle = downloadedQueueTitle,
-                                shuffle = shuffle,
-                            )
-                        },
                         onOpenLocalPlaylist = { localPlaylist ->
                             navController.navigate(LocalPlaylistDestination(id = localPlaylist.id))
                         },
@@ -822,13 +835,6 @@ fun LibraryScreen(
                 }
             },
             actions = {
-                IconButton(onClick = { viewModel.setOfflineMode(!offlineMode) }) {
-                    Icon(
-                        imageVector = SimpIcons.CloudOff,
-                        contentDescription = stringResource(Res.string.offline_mode),
-                        tint = if (offlineMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-                    )
-                }
                 RippleIconButton(
                     imageVector = SimpIcons.History,
                     tint = MaterialTheme.colorScheme.onBackground,
@@ -838,15 +844,36 @@ fun LibraryScreen(
             },
         )
         val visibleChipTypes =
-            remember(localTrackingEnabled) {
-                LibraryChipType.entries.filter { type ->
-                    type != LibraryChipType.YOUTUBE_MIX_FOR_YOU &&
-                        type != LibraryChipType.YOUTUBE_MUSIC_PLAYLIST &&
-                        type != LibraryChipType.LOCAL_PLAYLIST &&
-                        (type != LibraryChipType.DEVICE_AUDIO || isDeviceAudioSupported()) &&
-                        (type != LibraryChipType.WRAPPED || localTrackingEnabled)
+            remember(localTrackingEnabled, isOffline) {
+                if (isOffline) {
+                    listOfNotNull(
+                        LibraryChipType.DOWNLOADED_PLAYLIST,
+                        LibraryChipType.DEVICE_AUDIO.takeIf { isDeviceAudioSupported() },
+                    )
+                } else {
+                    listOfNotNull(
+                        LibraryChipType.DOWNLOADED_PLAYLIST,
+                        LibraryChipType.DEVICE_AUDIO.takeIf { isDeviceAudioSupported() },
+                        LibraryChipType.FAVORITE_PLAYLIST,
+                        LibraryChipType.FAVORITE_PODCAST,
+                        LibraryChipType.CHART,
+                        LibraryChipType.WRAPPED.takeIf { localTrackingEnabled },
+                    )
                 }
             }
+        val orderedChipTypes =
+            remember(visibleChipTypes, currentFilter) {
+                orderLibraryFilterChips(visibleChipTypes, currentFilter)
+            }
+        val showClearChip =
+            if (isOffline) {
+                currentFilter != LibraryChipType.DOWNLOADED_PLAYLIST
+            } else {
+                currentFilter != LibraryChipType.YOUR_LIBRARY
+            }
+        LaunchedEffect(currentFilter, isOffline) {
+            chipRowState.animateScrollToItem(0)
+        }
         LazyRow(
             state = chipRowState,
             modifier =
@@ -854,15 +881,27 @@ fun LibraryScreen(
                     .padding(bottom = 8.dp)
                     .background(Color.Transparent),
             contentPadding = PaddingValues(horizontal = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showClearChip) {
+                item(key = "clear_filter") {
+                    ClearFilterChip(
+                        contentDescription = stringResource(Res.string.clear_filter),
+                        backdrop = chipBackdrop,
+                        modifier = Modifier.animateItem(),
+                        onClick = { viewModel.clearFilter() },
+                    )
+                }
+            }
             items(
-                items = visibleChipTypes,
+                items = orderedChipTypes,
                 key = { it.name },
             ) { type ->
+                val isSelected = type == currentFilter
                 Chip(
                     isAnimated = false,
-                    isSelected = type == currentFilter,
+                    isSelected = isSelected,
                     text =
                         when (type) {
                             LibraryChipType.YOUR_LIBRARY -> stringResource(Res.string.your_library)
@@ -871,14 +910,19 @@ fun LibraryScreen(
                             LibraryChipType.YOUTUBE_MIX_FOR_YOU -> stringResource(Res.string.mix_for_you)
                             LibraryChipType.LOCAL_PLAYLIST -> stringResource(Res.string.your_playlists)
                             LibraryChipType.FAVORITE_PLAYLIST -> stringResource(Res.string.favorite_playlists)
-                            LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloaded_playlists)
+                            LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloads_tab)
                             LibraryChipType.FAVORITE_PODCAST -> stringResource(Res.string.favorite_podcasts)
                             LibraryChipType.CHART -> stringResource(Res.string.simpmusic_charts)
                             LibraryChipType.WRAPPED -> stringResource(Res.string.wrapped)
                         },
                     backdrop = chipBackdrop,
+                    modifier = Modifier.animateItem(),
                 ) {
-                    viewModel.setCurrentScreen(type)
+                    if (isSelected) {
+                        viewModel.clearFilter()
+                    } else {
+                        viewModel.setCurrentScreen(type)
+                    }
                 }
             }
         }

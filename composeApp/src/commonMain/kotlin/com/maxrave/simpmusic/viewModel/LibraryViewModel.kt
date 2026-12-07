@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.entities.AlbumEntity
+import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
@@ -29,6 +30,8 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioPlaylistId
 import com.maxrave.domain.utils.toTrack
+import com.maxrave.simpmusic.expect.isNetworkOnline
+import com.maxrave.simpmusic.expect.observeNetworkOnline
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -110,11 +114,13 @@ class LibraryViewModel(
     private val _librarySortOrder: MutableStateFlow<LibrarySortOrder> = MutableStateFlow(LibrarySortOrder.RECENT_ACTIVITY)
     val librarySortOrder: StateFlow<LibrarySortOrder> get() = _librarySortOrder.asStateFlow()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val offlineMode: StateFlow<Boolean> =
-        dataStoreManager.offlineMode
-            .mapLatest { it == DataStoreManager.TRUE }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val isOffline: StateFlow<Boolean> =
+        observeNetworkOnline()
+            .map { online -> !online }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), !isNetworkOnline())
+
+    private var autoSwitchedToDownloadsOffline = false
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val downloadedSongs: StateFlow<List<SongEntity>> =
@@ -141,6 +147,17 @@ class LibraryViewModel(
     private val _downloadedPlaylist: MutableStateFlow<LocalResource<List<PlaylistType>>> =
         MutableStateFlow(LocalResource.Loading())
     val downloadedPlaylist: StateFlow<LocalResource<List<PlaylistType>>> get() = _downloadedPlaylist.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val standaloneDownloadedSongs: StateFlow<List<SongEntity>> =
+        combine(
+            downloadedSongs,
+            downloadedPlaylist,
+        ) { songs, collections ->
+            val downloadedAlbums =
+                (collections as? LocalResource.Success)?.data.orEmpty().filterIsInstance<AlbumEntity>()
+            filterStandaloneDownloadedSongs(songs, downloadedAlbums)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _chartPlaylists: MutableStateFlow<LocalResource<List<ChartItem>>> =
         MutableStateFlow(LocalResource.Loading())
@@ -208,10 +225,15 @@ class LibraryViewModel(
         viewModelScope.launch { dataStoreManager.setLibrarySortOrder(order.storedValue) }
     }
 
-    fun setOfflineMode(enabled: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setOfflineMode(enabled)
-        }
+    fun clearFilter() {
+        val target =
+            if (isOffline.value) {
+                LibraryChipType.DOWNLOADED_PLAYLIST
+            } else {
+                autoSwitchedToDownloadsOffline = false
+                LibraryChipType.YOUR_LIBRARY
+            }
+        setCurrentScreen(target)
     }
 
     init {
@@ -230,7 +252,36 @@ class LibraryViewModel(
                                     else -> saved
                                 }
                             // The chip picked meanwhile wins over the one saved last time.
-                            if (!screenChosen) _currentScreen.value = normalized
+                            if (!screenChosen) {
+                                val (resolved, autoFlag) =
+                                    resolveLibraryTabOnConnectivityChange(
+                                        currentTab = normalized,
+                                        isOffline = isOffline.value,
+                                        autoSwitchedToDownloadsOffline = false,
+                                    )
+                                autoSwitchedToDownloadsOffline = autoFlag
+                                _currentScreen.value = resolved
+                            }
+                        }
+                    }
+                }
+            val connectivityJob =
+                launch {
+                    isOffline.collectLatest { offline ->
+                        val (nextTab, nextAutoFlag) =
+                            resolveLibraryTabOnConnectivityChange(
+                                currentTab = _currentScreen.value,
+                                isOffline = offline,
+                                autoSwitchedToDownloadsOffline = autoSwitchedToDownloadsOffline,
+                            )
+                        autoSwitchedToDownloadsOffline = nextAutoFlag
+                        if (nextTab != _currentScreen.value) {
+                            _currentScreen.value = nextTab
+                        }
+                        if (offline) {
+                            getDownloadedPlaylist()
+                        } else if (dataStoreManager.loggedIn.first() == DataStoreManager.TRUE) {
+                            warmUpYouTubePlaylists(forceRefresh = false)
                         }
                     }
                 }
@@ -262,6 +313,7 @@ class LibraryViewModel(
                     }
                 }
             currentScreenJob.join()
+            connectivityJob.join()
             sessionJob.join()
         }
         viewModelScope.launch {
@@ -279,9 +331,14 @@ class LibraryViewModel(
 
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
+        if (!isOffline.value) {
+            autoSwitchedToDownloadsOffline = false
+        }
         _currentScreen.value = chipType
-        viewModelScope.launch {
-            dataStoreManager.putString("library_current_screen", chipType.toStringValue())
+        if (!isOffline.value || chipType != LibraryChipType.DOWNLOADED_PLAYLIST) {
+            viewModelScope.launch {
+                dataStoreManager.putString("library_current_screen", chipType.toStringValue())
+            }
         }
     }
 
@@ -329,7 +386,7 @@ class LibraryViewModel(
                     }
                 val hasVisibleData =
                     !_youTubePlaylist.value.data.isNullOrEmpty() || !cachedFromDisk.isNullOrEmpty()
-                if (dataStoreManager.offlineMode.first() == DataStoreManager.TRUE) {
+                if (isOffline.value) {
                     if (!hasVisibleData) {
                         _youTubePlaylist.value = LocalResource.Success(emptyList())
                     }
@@ -458,7 +515,29 @@ class LibraryViewModel(
 
     fun getDownloadedPlaylist() {
         viewModelScope.launch {
-            playlistRepository.getAllDownloadedPlaylist().collect { values ->
+            combine(
+                playlistRepository.getAllDownloadedPlaylist(),
+                localPlaylistRepository.getAllLocalPlaylists(),
+            ) { remoteAndAlbums, localList ->
+                val downloadedLocals =
+                    localList.filter { it.downloadState == DownloadState.STATE_DOWNLOADED }
+                val seenIds = HashSet<String>()
+                val merged = ArrayList<PlaylistType>(remoteAndAlbums.size + downloadedLocals.size)
+                remoteAndAlbums.forEach { item ->
+                    val key =
+                        when (item) {
+                            is AlbumEntity -> "album:${item.browseId}"
+                            is PlaylistEntity -> "pl:${item.id}"
+                            is LocalPlaylistEntity -> "local:${item.id}"
+                            else -> "other:${item.hashCode()}"
+                        }
+                    if (seenIds.add(key)) merged.add(item)
+                }
+                downloadedLocals.forEach { local ->
+                    if (seenIds.add("local:${local.id}")) merged.add(local)
+                }
+                merged
+            }.collectLatest { values ->
                 _downloadedPlaylist.value = LocalResource.Success(values)
             }
         }

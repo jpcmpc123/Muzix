@@ -241,9 +241,6 @@ class SettingsViewModel(
     private val _lastfmScrobbleEnabled = MutableStateFlow(false)
     val lastfmScrobbleEnabled: StateFlow<Boolean> = _lastfmScrobbleEnabled
 
-    private val _offlineMode = MutableStateFlow<Boolean>(false)
-    val offlineMode: StateFlow<Boolean> = _offlineMode
-
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
@@ -355,7 +352,6 @@ class SettingsViewModel(
             getDiscordRichPresenceEnabled()
             getLastfmSession()
             getLastfmScrobbleEnabled()
-            getOfflineMode()
             getKeepYouTubePlaylistOffline()
             getCombineLocalAndYouTubeLiked()
             getDownloadQuality()
@@ -443,20 +439,6 @@ class SettingsViewModel(
             if (VIDEO_QUALITY.items.contains(quality)) {
                 dataStoreManager.setVideoDownloadQuality(quality)
             }
-        }
-    }
-
-    private fun getOfflineMode() {
-        viewModelScope.launch {
-            dataStoreManager.offlineMode.collect { enabled ->
-                _offlineMode.value = enabled == DataStoreManager.TRUE
-            }
-        }
-    }
-
-    fun setOfflineMode(enabled: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setOfflineMode(enabled)
         }
     }
 

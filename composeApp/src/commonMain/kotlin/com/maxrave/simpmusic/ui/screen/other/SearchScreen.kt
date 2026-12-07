@@ -222,7 +222,7 @@ fun SearchScreen(
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodError by searchViewModel.moodError.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
-    val offlineMode by searchViewModel.offlineMode.collectAsStateWithLifecycle()
+    val isOffline by searchViewModel.isOffline.collectAsStateWithLifecycle()
     val offlineSearchResults by searchViewModel.offlineSearchResults.collectAsStateWithLifecycle()
     val libraryViewModel: LibraryViewModel = koinInject()
 
@@ -281,7 +281,7 @@ fun SearchScreen(
     val searchBarHeight = with(LocalDensity.current) { searchBarHeightPx.toDp() }
     val isContentAtTop by remember {
         derivedStateOf {
-            if (offlineMode) {
+            if (isOffline) {
                 resultsState.firstVisibleItemIndex == 0 && resultsState.firstVisibleItemScrollOffset == 0
             } else {
                 when (searchUIType) {
@@ -366,8 +366,8 @@ fun SearchScreen(
         showBottomSheet = true
     }
 
-    LaunchedEffect(searchText, offlineMode) {
-        if (offlineMode) {
+    LaunchedEffect(searchText, isOffline) {
+        if (isOffline) {
             searchViewModel.updateOfflineQuery(searchText)
             return@LaunchedEffect
         }
@@ -394,9 +394,9 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isExpanded, searchText, isFocused, offlineMode) {
+    LaunchedEffect(isExpanded, searchText, isFocused, isOffline) {
         searchUIType =
-            if (offlineMode) {
+            if (isOffline) {
                 SearchUIType.SEARCH_RESULTS
             } else if (searchText.isNotEmpty() && isExpanded) {
                 SearchUIType.SEARCH_SUGGESTIONS
@@ -414,7 +414,7 @@ fun SearchScreen(
     }
 
     val hasContinuation =
-        !offlineMode &&
+        !isOffline &&
             searchScreenState.searchType != SearchType.ALL &&
             searchScreenState.continuationByType[searchScreenState.searchType] != null
     val shouldLoadMore by remember(resultsState, hasContinuation) {
@@ -441,8 +441,8 @@ fun SearchScreen(
     // results, which the results branch can only render as "No Result Found". Nothing re-ran the
     // search, so the results stayed lost until the user searched again by hand. Re-run the
     // submitted search once in exactly that situation.
-    LaunchedEffect(searchUIType, uiState, isSearchSubmitted, searchText, offlineMode) {
-        if (!offlineMode &&
+    LaunchedEffect(searchUIType, uiState, isSearchSubmitted, searchText, isOffline) {
+        if (!isOffline &&
             searchUIType == SearchUIType.SEARCH_RESULTS &&
             isSearchSubmitted &&
             uiState is SearchScreenUIState.Empty
@@ -466,9 +466,9 @@ fun SearchScreen(
         searchText,
         searchScreenState.suggestYTItems,
         searchScreenState.suggestQueries,
-        offlineMode,
+        isOffline,
     ) {
-        if (!offlineMode &&
+        if (!isOffline &&
             searchUIType == SearchUIType.SEARCH_SUGGESTIONS &&
             !isFocused &&
             !isSearchSubmitted &&
@@ -568,7 +568,7 @@ fun SearchScreen(
                 .fillMaxSize()
                 .background(Color.Transparent),
     ) {
-        if (offlineMode) {
+        if (isOffline) {
             val offlineQueueTitle = stringResource(Res.string.downloaded_songs)
             val deviceQueueTitle = stringResource(Res.string.on_device)
             val unknownArtist = stringResource(Res.string.device_audio_unknown_artist)
@@ -576,7 +576,6 @@ fun SearchScreen(
                 resultsState = resultsState,
                 topPadding = searchBarHeight,
                 offlineSearchResults = offlineSearchResults,
-                onDisableOfflineMode = { searchViewModel.setOfflineMode(false) },
                 onPlayDownloadedSongs = { songs, index ->
                     libraryViewModel.playDownloadedSongs(
                         songs = songs,
@@ -1447,7 +1446,7 @@ fun SearchScreen(
                     onExpandedChange = {},
                     enabled = true,
                     placeholder = {
-                        if (offlineMode) {
+                        if (isOffline) {
                             Text(
                                 text = stringResource(Res.string.offline_search_hint),
                                 style = typo().labelMedium,
@@ -1478,7 +1477,7 @@ fun SearchScreen(
                     },
                     leadingIcon = {
                         Crossfade(
-                            targetState = !offlineMode && (isSearchPanelVisible || isResultsVisible),
+                            targetState = !isOffline && (isSearchPanelVisible || isResultsVisible),
                             modifier = Modifier.size(48.dp),
                             animationSpec = tween(200),
                             label = "search_back_icon",
@@ -1517,7 +1516,7 @@ fun SearchScreen(
                                     searchText = ""
                                     isSearchSubmitted = false
                                     searchViewModel.clearSuggestions()
-                                    if (!offlineMode && isResultsVisible) {
+                                    if (!isOffline && isResultsVisible) {
                                         searchViewModel.resetToEmpty()
                                         isExpanded = true
                                         focusRequester.requestFocus()
@@ -1529,7 +1528,7 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else if (!offlineMode && getPlatform() == Platform.Android) {
+                        } else if (!isOffline && getPlatform() == Platform.Android) {
                             // An empty field offers song recognition instead (Android only).
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
@@ -1561,7 +1560,7 @@ fun SearchScreen(
                 // Filter chips ride along inside the blurred block instead of sitting in the
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
-                AnimatedVisibility(visible = !offlineMode && searchUIType == SearchUIType.SEARCH_RESULTS) {
+                AnimatedVisibility(visible = !isOffline && searchUIType == SearchUIType.SEARCH_RESULTS) {
                     LazyRow(
                         state = chipRowState,
                         modifier = Modifier.padding(top = 10.dp),
@@ -1913,7 +1912,6 @@ private fun OfflineSearchResultsBody(
     resultsState: LazyListState,
     topPadding: Dp,
     offlineSearchResults: OfflineSearchResults,
-    onDisableOfflineMode: () -> Unit,
     onPlayDownloadedSongs: (songs: List<SongEntity>, index: Int) -> Unit,
     onOpenLocalPlaylist: (playlistId: Long) -> Unit,
     onPlayDeviceTracks: (tracks: List<DeviceAudioTrack>, index: Int) -> Unit,
@@ -1927,7 +1925,7 @@ private fun OfflineSearchResultsBody(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "offline_search_banner") {
-                OfflineModeBanner(onDisable = onDisableOfflineMode)
+                OfflineModeBanner()
             }
             if (offlineSearchResults.isEmpty) {
                 item(key = "offline_search_empty") {

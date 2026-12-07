@@ -102,6 +102,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.cached
 import simpmusic.composeapp.generated.resources.downloaded
+import simpmusic.composeapp.generated.resources.downloaded_songs
 import simpmusic.composeapp.generated.resources.favorite
 import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.liked_songs
@@ -149,6 +150,8 @@ fun LibraryDynamicPlaylistScreen(
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val standaloneDownloaded by viewModel.listStandaloneDownloadedSong.collectAsStateWithLifecycle()
+    var tempStandaloneDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
     val cached by viewModel.listCachedSong.collectAsStateWithLifecycle()
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
     val monthlyRecap by viewModel.listMonthlyRecapSong.collectAsStateWithLifecycle()
@@ -187,11 +190,12 @@ fun LibraryDynamicPlaylistScreen(
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
     // filtered list too, not only the full one.
-    LaunchedEffect(query, downloaded) {
+    LaunchedEffect(query, downloaded, standaloneDownloaded) {
         tempFavorite = favorite.filter { it.matches(query) }
         tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
         tempMostPlayed = mostPlayed.filter { it.matches(query) }
         tempDownloaded = downloaded.filter { it.matches(query) }
+        tempStandaloneDownloaded = standaloneDownloaded.filter { it.matches(query) }
         tempCached = cached.filter { it.matches(query) }
         tempMonthlyRecap = monthlyRecap.filter { it.matches(query) }
         tempArtistLiked = artistLiked.filter { it.matches(query) }
@@ -398,6 +402,14 @@ fun LibraryDynamicPlaylistScreen(
                         }
                     }
 
+                    LibraryDynamicPlaylistType.StandaloneDownloaded -> {
+                        if (query.isNotEmpty() && showSearchBar) {
+                            tempStandaloneDownloaded
+                        } else {
+                            standaloneDownloaded
+                        }
+                    }
+
                     LibraryDynamicPlaylistType.Cached -> {
                         if (query.isNotEmpty() && showSearchBar) {
                             tempCached
@@ -479,7 +491,10 @@ fun LibraryDynamicPlaylistScreen(
     )
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
-        val isDownloadedList = LibraryDynamicPlaylistType.toType(type) == LibraryDynamicPlaylistType.Downloaded
+        val parsedType = LibraryDynamicPlaylistType.toType(type)
+        val isDownloadedList =
+            parsedType == LibraryDynamicPlaylistType.Downloaded ||
+                parsedType == LibraryDynamicPlaylistType.StandaloneDownloaded
         val removeDownloadLabel = stringResource(Res.string.remove_download)
         SelectedSongsBottomSheet(
             count = selectedIds.size,
@@ -570,6 +585,7 @@ fun LibraryDynamicPlaylistScreen(
                 LibraryDynamicPlaylistType.Favorite,
                 LibraryDynamicPlaylistType.MostPlayed,
                 LibraryDynamicPlaylistType.Downloaded,
+                LibraryDynamicPlaylistType.StandaloneDownloaded,
                 LibraryDynamicPlaylistType.Cached,
                 -> null
                 LibraryDynamicPlaylistType.Followed ->
@@ -726,6 +742,10 @@ fun LibraryDynamicPlaylistScreen(
                                     (if (query.isNotEmpty() && showSearchBar) tempDownloaded else downloaded)
                                         .map { it.videoId }
 
+                                LibraryDynamicPlaylistType.StandaloneDownloaded ->
+                                    (if (query.isNotEmpty() && showSearchBar) tempStandaloneDownloaded else standaloneDownloaded)
+                                        .map { it.videoId }
+
                                 LibraryDynamicPlaylistType.Cached ->
                                     (if (query.isNotEmpty() && showSearchBar) tempCached else cached)
                                         .map { it.videoId }
@@ -798,6 +818,11 @@ sealed class LibraryDynamicPlaylistType {
     data object MostPlayed : LibraryDynamicPlaylistType()
 
     data object Downloaded : LibraryDynamicPlaylistType()
+
+    /**
+     * Standalone downloaded songs only, excluding tracks that belong to downloaded albums.
+     */
+    data object StandaloneDownloaded : LibraryDynamicPlaylistType()
 
     /**
      * Songs the player cache holds in full and that are not downloaded. Android only: Desktop keeps
@@ -873,6 +898,7 @@ sealed class LibraryDynamicPlaylistType {
             Followed -> Res.string.followed
             MostPlayed -> Res.string.most_played
             Downloaded -> Res.string.downloaded
+            StandaloneDownloaded -> Res.string.downloaded_songs
             Cached -> Res.string.cached
             is TopAlbums -> Res.string.your_top_albums
             is TopArtists -> Res.string.your_top_artists
@@ -944,6 +970,7 @@ sealed class LibraryDynamicPlaylistType {
             Followed -> "followed"
             MostPlayed -> "most_played"
             Downloaded -> "downloaded"
+            StandaloneDownloaded -> "standalone_downloaded"
             Cached -> "cached"
             is TopAlbums -> TOP_ALBUMS + periodSuffix()
             is TopArtists -> TOP_ARTISTS + periodSuffix()
@@ -967,6 +994,7 @@ sealed class LibraryDynamicPlaylistType {
                 "followed" -> Followed
                 "most_played" -> MostPlayed
                 "downloaded" -> Downloaded
+                "standalone_downloaded" -> StandaloneDownloaded
                 "cached" -> Cached
                 TOP_ALBUMS -> TopAlbums()
                 TOP_ARTISTS -> TopArtists()

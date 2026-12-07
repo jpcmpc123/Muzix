@@ -8,11 +8,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +41,8 @@ import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.toColor
 import com.materialkolor.ktx.toHct
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 
 @Composable
@@ -51,28 +57,31 @@ fun Chip(
     backdrop: PlatformBackdrop? = null,
     // A smaller chip for dense panels such as the Desktop sidebar: 28dp tall with a 12sp label.
     compact: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val glassOn = LocalLiquidGlassEnabled.current
     val glassBackdrop = backdrop?.takeIf { glassOn && !isSelected }
-    ChipFrame(isAnimated = isAnimated && isSelected) {
-        ChipBody(
-            text = text,
-            selected = isSelected,
-            // The 1dp uniform rim every small glass control here carries: the default rim lights one
-            // side only, which on a chip this small does not show at all.
-            modifier =
-                if (glassBackdrop != null) {
-                    Modifier.liquidGlass(glassBackdrop, highlight = Highlight(width = 1.dp), refractAtRest = false)
-                } else {
-                    Modifier
-                },
-            // outlineVariant, per M3's Aug 2024 chip update: a softer stroke than outline.
-            // Glass draws its own rim, so the outline goes.
-            borderColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
-            onClick = onClick,
-            compact = compact,
-        )
+    Box(modifier = modifier) {
+        ChipFrame(isAnimated = isAnimated && isSelected) {
+            ChipBody(
+                text = text,
+                selected = isSelected,
+                // The 1dp uniform rim every small glass control here carries: the default rim lights one
+                // side only, which on a chip this small does not show at all.
+                modifier =
+                    if (glassBackdrop != null) {
+                        Modifier.liquidGlass(glassBackdrop, highlight = Highlight(width = 1.dp), refractAtRest = false)
+                    } else {
+                        Modifier
+                    },
+                // outlineVariant, per M3's Aug 2024 chip update: a softer stroke than outline.
+                // Glass draws its own rim, so the outline goes.
+                borderColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+                onClick = onClick,
+                compact = compact,
+            )
+        }
     }
 }
 
@@ -268,5 +277,43 @@ private fun ChipBody(
             // than one hue against another.
             selected = selected,
         )
+    }
+}
+
+@Composable
+fun ClearFilterChip(
+    contentDescription: String,
+    backdrop: PlatformBackdrop? = null,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val glassOn = LocalLiquidGlassEnabled.current
+    val glassBackdrop = backdrop?.takeIf { glassOn }
+    Box(modifier = modifier) {
+        ChipFrame(isAnimated = false) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                val baseModifier =
+                    Modifier
+                        .size(FilterChipDefaults.Height)
+                        .clip(CircleShape)
+                val styledModifier =
+                    if (glassBackdrop != null) {
+                        baseModifier.liquidGlass(glassBackdrop, highlight = Highlight(width = 1.dp), refractAtRest = false)
+                    } else {
+                        baseModifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    }
+                Box(
+                    modifier = styledModifier.clickable(onClick = onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.Close,
+                        contentDescription = contentDescription,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }

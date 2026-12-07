@@ -14,6 +14,8 @@ import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.expect.isNetworkOnline
+import com.maxrave.simpmusic.expect.observeNetworkOnline
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -89,18 +91,11 @@ class HomeViewModel(
             .dataSyncId
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    val offlineMode: StateFlow<Boolean> =
-        dataStoreManager
-            .offlineMode
-            .map { it == TRUE }
+    val isOffline: StateFlow<Boolean> =
+        observeNetworkOnline()
+            .map { !it }
             .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    fun setOfflineMode(enabled: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setOfflineMode(enabled)
-        }
-    }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), !isNetworkOnline())
 
     private val _mainHomeThumbnail: MutableStateFlow<String?> = MutableStateFlow(null)
     val mainHomeThumbnail: StateFlow<String?> = _mainHomeThumbnail
@@ -133,9 +128,9 @@ class HomeViewModel(
                         dataStoreManager.language,
                         dataStoreManager.cookie,
                         params,
-                        dataStoreManager.offlineMode.map { it == TRUE },
-                    ) { location, language, cookie, params, isOffline ->
-                        HomeLoadTrigger(location, language, cookie, params, isOffline)
+                        isOffline,
+                    ) { location, language, cookie, params, offline ->
+                        HomeLoadTrigger(location, language, cookie, params, offline)
                     }.distinctUntilChanged().collectLatest { trigger ->
                         regionCode = trigger.location
                         language = trigger.language
@@ -145,8 +140,8 @@ class HomeViewModel(
                         val cookieChanged = !isFirstEmission && prev.cookie != trigger.cookie
                         val exitedOfflineWithContent =
                             prev != null &&
-                                prev.offlineMode &&
-                                !trigger.offlineMode &&
+                                prev.isOffline &&
+                                !trigger.isOffline &&
                                 _homeItemList.value.isNotEmpty()
                         val onlyParamsChanged =
                             prev != null &&
@@ -162,7 +157,7 @@ class HomeViewModel(
                                 ),
                             )
                         }
-                        if (trigger.offlineMode) {
+                        if (trigger.isOffline) {
                             homeJob?.cancel()
                             paginationJob?.cancel()
                             moodJob?.cancel()
@@ -215,7 +210,7 @@ class HomeViewModel(
     }
 
     fun getHomeItemList(params: String? = null) {
-        if (offlineMode.value) {
+        if (isOffline.value) {
             loading.value = false
             return
         }
@@ -385,7 +380,7 @@ class HomeViewModel(
     }
 
     fun exploreChart(region: String) {
-        if (offlineMode.value) return
+        if (isOffline.value) return
         loadChart(region = region, persistRegion = true)
     }
 
@@ -472,5 +467,5 @@ private data class HomeLoadTrigger(
     val language: String,
     val cookie: String,
     val params: String?,
-    val offlineMode: Boolean = false,
+    val isOffline: Boolean = false,
 )

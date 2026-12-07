@@ -1,7 +1,9 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.ArtistEntity
+import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.SongEntity
@@ -192,4 +194,72 @@ internal fun sortYouTubePlaylists(
         LibrarySortOrder.RECENT_ACTIVITY -> playlists
         LibrarySortOrder.TITLE_ASC -> playlists.sortedBy { it.title.lowercase() }
         LibrarySortOrder.TITLE_DESC -> playlists.sortedByDescending { it.title.lowercase() }
+    }
+
+/**
+ * Orders the library filter chips so that whenever a filter chip (other than [LibraryChipType.YOUR_LIBRARY])
+ * is active, it moves to the front of the bar (YouTube Music style), preserving the natural order of
+ * all other chips.
+ */
+internal fun orderLibraryFilterChips(
+    chips: List<LibraryChipType>,
+    activeFilter: LibraryChipType,
+): List<LibraryChipType> {
+    if (activeFilter == LibraryChipType.YOUR_LIBRARY || activeFilter !in chips) {
+        return chips
+    }
+    return listOf(activeFilter) + chips.filterNot { it == activeFilter }
+}
+
+/**
+ * Returns only standalone downloaded songs, excluding tracks that belong to downloaded albums.
+ */
+internal fun filterStandaloneDownloadedSongs(
+    downloadedSongs: List<SongEntity>,
+    downloadedAlbums: List<AlbumEntity>,
+): List<SongEntity> {
+    val activeAlbums = downloadedAlbums.filter { it.downloadState == DownloadState.STATE_DOWNLOADED }
+    if (activeAlbums.isEmpty()) return downloadedSongs
+    val albumTrackIds =
+        activeAlbums
+            .flatMap { it.tracks.orEmpty() }
+            .filter { it.isNotBlank() }
+            .toHashSet()
+    val albumIds =
+        activeAlbums
+            .flatMap { listOf(it.browseId, it.audioPlaylistId) }
+            .filter { it.isNotBlank() }
+            .toHashSet()
+    return downloadedSongs.filter { song ->
+        song.videoId !in albumTrackIds &&
+            (song.albumId.isNullOrBlank() || song.albumId !in albumIds)
+    }
+}
+
+/**
+ * Resolves the Library chip when device connectivity changes:
+ * - Going offline switches to [LibraryChipType.DOWNLOADED_PLAYLIST] ("Downloads") as default
+ *   (unless the user is already viewing [LibraryChipType.DEVICE_AUDIO]), and marks
+ *   `autoSwitchedToDownloadsOffline = true`.
+ * - Coming back online returns automatically to [LibraryChipType.YOUR_LIBRARY] only if the app
+ *   had previously auto-switched to Downloads because of losing internet.
+ */
+internal fun resolveLibraryTabOnConnectivityChange(
+    currentTab: LibraryChipType,
+    isOffline: Boolean,
+    autoSwitchedToDownloadsOffline: Boolean,
+): Pair<LibraryChipType, Boolean> =
+    if (isOffline) {
+        when (currentTab) {
+            LibraryChipType.DEVICE_AUDIO -> LibraryChipType.DEVICE_AUDIO to false
+            LibraryChipType.DOWNLOADED_PLAYLIST ->
+                LibraryChipType.DOWNLOADED_PLAYLIST to autoSwitchedToDownloadsOffline
+            else -> LibraryChipType.DOWNLOADED_PLAYLIST to true
+        }
+    } else {
+        if (autoSwitchedToDownloadsOffline && currentTab == LibraryChipType.DOWNLOADED_PLAYLIST) {
+            LibraryChipType.YOUR_LIBRARY to false
+        } else {
+            currentTab to false
+        }
     }

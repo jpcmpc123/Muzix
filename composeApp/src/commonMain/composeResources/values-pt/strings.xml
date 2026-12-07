@@ -1404,4 +1404,10 @@
     <string name="offline_mode_enable">Ativar Modo Offline</string>
     <string name="offline_search_hint">Buscar em baixadas, playlists e arquivos do celular</string>
     <string name="offline_search_empty">Nenhuma música ou playlist offline encontrada</string>
+    <string name="downloads_tab">Downloads</string>
+    <string name="automatic_playlist">Playlist automática</string>
+    <string name="clear_filter">Limpar filtro</string>
+    <string name="offline_showing_downloads">Sem internet · Mostrando downloads</string>
+    <string name="no_downloads_yet">Nenhum álbum, playlist ou música baixada ainda</string>
+    <string name="offline_no_connection">Sem conexão com a internet</string>
 </resources>

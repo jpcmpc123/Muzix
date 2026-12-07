@@ -1427,4 +1427,10 @@
     <string name="offline_mode_enable">Turn on Offline Mode</string>
     <string name="offline_search_hint">Search downloads, playlists &amp; device audio</string>
     <string name="offline_search_empty">No matching offline tracks or playlists found</string>
+    <string name="downloads_tab">Downloads</string>
+    <string name="automatic_playlist">Automatic playlist</string>
+    <string name="clear_filter">Clear filter</string>
+    <string name="offline_showing_downloads">No internet · Showing downloads</string>
+    <string name="no_downloads_yet">No downloaded albums, playlists or songs yet</string>
+    <string name="offline_no_connection">No internet connection</string>
 </resources>

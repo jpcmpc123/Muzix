@@ -72,7 +72,6 @@ fun OfflineHomeContent(
     downloadedPlaylists: List<PlaylistType>,
     localPlaylists: List<LocalPlaylistEntity>,
     navController: NavController,
-    onDisableOfflineMode: () -> Unit,
     onOpenDownloaded: () -> Unit,
     onOpenDeviceAudio: () -> Unit,
     onPlayDownloadedSongs: (songs: List<SongEntity>, startIndex: Int, shuffle: Boolean) -> Unit,
@@ -88,7 +87,7 @@ fun OfflineHomeContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "offline_banner") {
-            OfflineModeBanner(onDisable = onDisableOfflineMode)
+            OfflineModeBanner()
         }
 
         item(key = "offline_quick_cards") {

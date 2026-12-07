@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
+import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
@@ -13,6 +14,7 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toTrack
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
@@ -48,6 +51,7 @@ class LibraryDynamicPlaylistViewModel(
     private val artistRepository: ArtistRepository,
     private val analyticsRepository: AnalyticsRepository,
     private val cacheRepository: CacheRepository,
+    private val playlistRepository: PlaylistRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
 
@@ -62,6 +66,9 @@ class LibraryDynamicPlaylistViewModel(
 
     private val _listDownloadedSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listDownloadedSong: StateFlow<List<SongEntity>> get() = _listDownloadedSong
+
+    private val _listStandaloneDownloadedSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
+    val listStandaloneDownloadedSong: StateFlow<List<SongEntity>> get() = _listStandaloneDownloadedSong
 
     /**
      * One month's top songs, filled in only once a route names the month.
@@ -141,11 +148,19 @@ class LibraryDynamicPlaylistViewModel(
 
     private fun getDownloadedSong() {
         viewModelScope.launch {
-            songRepository.getDownloadedSongs().collectLatest { downloadedSong ->
-                _listDownloadedSong.value =
+            combine(
+                songRepository.getDownloadedSongs(),
+                playlistRepository.getAllDownloadedPlaylist(),
+            ) { downloadedSong, downloadedPlaylists ->
+                val sortedSongs =
                     (downloadedSong ?: emptyList()).sortedByDescending {
                         it.downloadedAt ?: REMOVED_SONG_DATE_TIME
                     }
+                val downloadedAlbums = downloadedPlaylists.filterIsInstance<AlbumEntity>()
+                sortedSongs to filterStandaloneDownloadedSongs(sortedSongs, downloadedAlbums)
+            }.collectLatest { (allDownloaded, standalone) ->
+                _listDownloadedSong.value = allDownloaded
+                _listStandaloneDownloadedSong.value = standalone
             }
         }
     }
@@ -280,6 +295,8 @@ class LibraryDynamicPlaylistViewModel(
             when (type) {
                 LibraryDynamicPlaylistType.Favorite -> listFavoriteSong.value to listFavoriteSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value to listDownloadedSong.value.find { it.videoId == videoId }
+                LibraryDynamicPlaylistType.StandaloneDownloaded ->
+                    listStandaloneDownloadedSong.value to listStandaloneDownloadedSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Cached -> listCachedSong.value to listCachedSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Followed -> return
                 LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value to listMostPlayedSong.value.find { it.videoId == videoId }
@@ -311,6 +328,7 @@ class LibraryDynamicPlaylistViewModel(
         when (type) {
             LibraryDynamicPlaylistType.Favorite -> listFavoriteSong.value
             LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value
+            LibraryDynamicPlaylistType.StandaloneDownloaded -> listStandaloneDownloadedSong.value
             LibraryDynamicPlaylistType.Cached -> listCachedSong.value
             LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value
             is LibraryDynamicPlaylistType.MonthlyRecap -> listMonthlyRecapSong.value

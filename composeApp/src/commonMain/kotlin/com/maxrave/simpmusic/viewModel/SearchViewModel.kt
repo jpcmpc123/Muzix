@@ -25,6 +25,8 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.hasDeviceAudioPermission
 import com.maxrave.simpmusic.expect.isDeviceAudioSupported
+import com.maxrave.simpmusic.expect.isNetworkOnline
+import com.maxrave.simpmusic.expect.observeNetworkOnline
 import com.maxrave.simpmusic.expect.scanDeviceAudioTracks
 import com.maxrave.simpmusic.localaudio.DeviceAudioTrack
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -219,11 +221,11 @@ class SearchViewModel(
     private val _searchHistory: MutableStateFlow<List<String>> = MutableStateFlow(emptyList())
     val searchHistory: StateFlow<List<String>> get() = _searchHistory.asStateFlow()
 
-    val offlineMode: StateFlow<Boolean> =
-        dataStoreManager.offlineMode
-            .map { it == TRUE }
+    val isOffline: StateFlow<Boolean> =
+        observeNetworkOnline()
+            .map { !it }
             .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), !isNetworkOnline())
 
     private val _offlineQuery = MutableStateFlow("")
     private val _deviceTracks = MutableStateFlow<List<DeviceAudioTrack>>(emptyList())
@@ -266,8 +268,8 @@ class SearchViewModel(
         }
         getSearchHistory()
         viewModelScope.launch {
-            offlineMode.collectLatest { isOffline ->
-                if (isOffline) {
+            isOffline.collectLatest { offline ->
+                if (offline) {
                     moodJob?.cancel()
                     suggestJob?.cancel()
                     searchJob?.cancel()
@@ -277,12 +279,6 @@ class SearchViewModel(
                     getMoodAndGenres()
                 }
             }
-        }
-    }
-
-    fun setOfflineMode(enabled: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setOfflineMode(enabled)
         }
     }
 
@@ -305,7 +301,7 @@ class SearchViewModel(
      * rather than spinning forever.
      */
     private fun getMoodAndGenres(forceRetry: Boolean = false) {
-        if (offlineMode.value) return
+        if (isOffline.value) return
         if (_moodAndGenres.value != null && !forceRetry) return
         moodJob?.cancel()
         _moodError.value = false
@@ -465,7 +461,7 @@ class SearchViewModel(
         type: SearchType = _searchScreenState.value.searchType,
         forceRefresh: Boolean = true,
     ) {
-        if (offlineMode.value) {
+        if (isOffline.value) {
             _offlineQuery.value = query
             return
         }
@@ -655,7 +651,7 @@ class SearchViewModel(
 
     fun suggestQuery(query: String) {
         suggestJob?.cancel()
-        if (offlineMode.value) {
+        if (isOffline.value) {
             _offlineQuery.value = query
             clearSuggestions()
             return
