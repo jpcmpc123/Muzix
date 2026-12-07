@@ -295,11 +295,13 @@ class LibraryViewModel(
                     combine(
                         dataStoreManager.loggedIn.distinctUntilChanged(),
                         dataStoreManager.cookie.distinctUntilChanged(),
-                    ) { logged, cookie ->
-                        (logged == DataStoreManager.TRUE) to cookie
-                    }.collect { (isLogged, cookie) ->
+                        dataStoreManager.pageId.distinctUntilChanged(),
+                        dataStoreManager.authUser.distinctUntilChanged(),
+                    ) { logged, cookie, pageId, authUser ->
+                        (logged == DataStoreManager.TRUE) to "$cookie|$pageId|$authUser"
+                    }.collect { (isLogged, accountKey) ->
                         _accountThumbnail.value = dataStoreManager.getString("AccountThumbUrl").first().takeIf { !it.isNullOrEmpty() }
-                        val cookieHash = cookie.hashCode()
+                        val cookieHash = accountKey.hashCode()
                         if (!isLogged) {
                             lastAppliedCookieHash = null
                             syncedYouTubeCookieHash = null
@@ -383,7 +385,10 @@ class LibraryViewModel(
                     _youTubePlaylist.value = LocalResource.Success(emptyList())
                     return@launch
                 }
-                val cookieHash = dataStoreManager.cookie.first().hashCode()
+                val cookie = dataStoreManager.cookie.first()
+                val pageId = dataStoreManager.pageId.first()
+                val authUser = dataStoreManager.authUser.first()
+                val cookieHash = "$cookie|$pageId|$authUser".hashCode()
                 val cachedFromDisk =
                     if (_youTubePlaylist.value !is LocalResource.Success || _youTubePlaylist.value.data.isNullOrEmpty()) {
                         decodeYouTubePlaylistsCache(

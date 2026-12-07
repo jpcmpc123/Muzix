@@ -110,9 +110,9 @@ import com.maxrave.simpmusic.utils.decodePromos
 import com.maxrave.simpmusic.utils.selectBestApkAsset
 import com.maxrave.simpmusic.utils.shownPromoIds
 import com.maxrave.simpmusic.utils.withShownPromo
+import com.maxrave.ktorext.getEngine
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -1531,7 +1531,7 @@ class SharedViewModel(
                 val currentPlatform = getPlatform()
                 val update =
                     withContext(Dispatchers.IO) {
-                        HttpClient(CIO).use { client ->
+                        HttpClient(getEngine()).use { client ->
                             val httpResponse =
                                 client.get("https://api.github.com/repos/jpcmpc123/Muzix/releases?per_page=15") {
                                     header(HttpHeaders.Accept, "application/vnd.github+json")

@@ -11,34 +11,42 @@ import kotlin.test.assertTrue
 
 class LibraryDownloadsAndChipsTest {
     @Test
-    fun orderLibraryFilterChipsMovesActiveFilterToFirstPosition() {
+    fun orderLibraryFilterChipsHidesInactiveChipsWhenFilteredLikeYouTubeMusic() {
         val baseOrder =
             listOf(
                 LibraryChipType.DOWNLOADED_PLAYLIST,
-                LibraryChipType.LOCAL_PLAYLIST,
-                LibraryChipType.YOUTUBE_MUSIC_PLAYLIST,
                 LibraryChipType.DEVICE_AUDIO,
                 LibraryChipType.FAVORITE_PLAYLIST,
-                LibraryChipType.YOUTUBE_MIX_FOR_YOU,
                 LibraryChipType.FAVORITE_PODCAST,
+                LibraryChipType.CHART,
+                LibraryChipType.WRAPPED,
             )
 
-        assertEquals(baseOrder, orderLibraryFilterChips(baseOrder, LibraryChipType.YOUR_LIBRARY))
-        assertEquals(baseOrder, orderLibraryFilterChips(baseOrder, LibraryChipType.DOWNLOADED_PLAYLIST))
-
-        val withDeviceActive = orderLibraryFilterChips(baseOrder, LibraryChipType.DEVICE_AUDIO)
-        assertEquals(LibraryChipType.DEVICE_AUDIO, withDeviceActive.first())
         assertEquals(
+            baseOrder,
+            orderLibraryFilterChips(baseOrder, LibraryChipType.YOUR_LIBRARY, isOffline = false),
+        )
+        assertEquals(
+            listOf(LibraryChipType.DOWNLOADED_PLAYLIST),
+            orderLibraryFilterChips(baseOrder, LibraryChipType.DOWNLOADED_PLAYLIST, isOffline = false),
+        )
+        assertEquals(
+            listOf(LibraryChipType.DEVICE_AUDIO),
+            orderLibraryFilterChips(baseOrder, LibraryChipType.DEVICE_AUDIO, isOffline = false),
+        )
+
+        val offlineOrder =
             listOf(
-                LibraryChipType.DEVICE_AUDIO,
                 LibraryChipType.DOWNLOADED_PLAYLIST,
-                LibraryChipType.LOCAL_PLAYLIST,
-                LibraryChipType.YOUTUBE_MUSIC_PLAYLIST,
-                LibraryChipType.FAVORITE_PLAYLIST,
-                LibraryChipType.YOUTUBE_MIX_FOR_YOU,
-                LibraryChipType.FAVORITE_PODCAST,
-            ),
-            withDeviceActive,
+                LibraryChipType.DEVICE_AUDIO,
+            )
+        assertEquals(
+            offlineOrder,
+            orderLibraryFilterChips(offlineOrder, LibraryChipType.DOWNLOADED_PLAYLIST, isOffline = true),
+        )
+        assertEquals(
+            listOf(LibraryChipType.DEVICE_AUDIO),
+            orderLibraryFilterChips(offlineOrder, LibraryChipType.DEVICE_AUDIO, isOffline = true),
         )
     }
 

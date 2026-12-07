@@ -197,18 +197,27 @@ internal fun sortYouTubePlaylists(
     }
 
 /**
- * Orders the library filter chips so that whenever a filter chip (other than [LibraryChipType.YOUR_LIBRARY])
- * is active, it moves to the front of the bar (YouTube Music style), preserving the natural order of
- * all other chips.
+ * Orders and filters the library chips to match YouTube Music:
+ * - In the default state ([LibraryChipType.YOUR_LIBRARY] online, or
+ *   [LibraryChipType.DOWNLOADED_PLAYLIST] offline), all visible chips stay on screen.
+ * - As soon as the user picks any other filter, every other chip disappears and only `[activeFilter]`
+ *   remains so it can slide smoothly right beside the `[✕]` clear button.
  */
 internal fun orderLibraryFilterChips(
     chips: List<LibraryChipType>,
     activeFilter: LibraryChipType,
+    isOffline: Boolean = false,
 ): List<LibraryChipType> {
-    if (activeFilter == LibraryChipType.YOUR_LIBRARY || activeFilter !in chips) {
+    val defaultFilter =
+        if (isOffline) {
+            LibraryChipType.DOWNLOADED_PLAYLIST
+        } else {
+            LibraryChipType.YOUR_LIBRARY
+        }
+    if (activeFilter == defaultFilter || activeFilter !in chips) {
         return chips
     }
-    return listOf(activeFilter) + chips.filterNot { it == activeFilter }
+    return listOf(activeFilter)
 }
 
 /**

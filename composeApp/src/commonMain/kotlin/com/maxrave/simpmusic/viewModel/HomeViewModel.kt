@@ -124,20 +124,33 @@ class HomeViewModel(
                 launch {
                     var previousTrigger: HomeLoadTrigger? = null
                     combine(
-                        dataStoreManager.location,
-                        dataStoreManager.language,
-                        dataStoreManager.cookie,
+                        combine(
+                            dataStoreManager.location,
+                            dataStoreManager.language,
+                            dataStoreManager.cookie,
+                            dataStoreManager.pageId,
+                            dataStoreManager.authUser,
+                        ) { location, language, cookie, pageId, authUser ->
+                            Triple(location, language, Triple(cookie, pageId, authUser))
+                        },
                         params,
                         isOffline,
-                    ) { location, language, cookie, params, offline ->
-                        HomeLoadTrigger(location, language, cookie, params, offline)
+                    ) { (location, language, auth), params, offline ->
+                        val (cookie, pageId, authUser) = auth
+                        HomeLoadTrigger(location, language, cookie, pageId, authUser, params, offline)
                     }.distinctUntilChanged().collectLatest { trigger ->
                         regionCode = trigger.location
                         language = trigger.language
                         val prev = previousTrigger
                         previousTrigger = trigger
                         val isFirstEmission = prev == null
-                        val cookieChanged = !isFirstEmission && prev.cookie != trigger.cookie
+                        val cookieChanged =
+                            !isFirstEmission &&
+                                (
+                                    prev.cookie != trigger.cookie ||
+                                        prev.pageId != trigger.pageId ||
+                                        prev.authUser != trigger.authUser
+                                )
                         val exitedOfflineWithContent =
                             prev != null &&
                                 prev.isOffline &&
@@ -148,6 +161,8 @@ class HomeViewModel(
                                 prev.location == trigger.location &&
                                 prev.language == trigger.language &&
                                 prev.cookie == trigger.cookie &&
+                                prev.pageId == trigger.pageId &&
+                                prev.authUser == trigger.authUser &&
                                 prev.params != trigger.params
                         if (isFirstEmission || cookieChanged) {
                             _accountInfo.emit(
@@ -466,6 +481,8 @@ private data class HomeLoadTrigger(
     val location: String,
     val language: String,
     val cookie: String,
+    val pageId: String = "",
+    val authUser: Int = 0,
     val params: String?,
     val isOffline: Boolean = false,
 )

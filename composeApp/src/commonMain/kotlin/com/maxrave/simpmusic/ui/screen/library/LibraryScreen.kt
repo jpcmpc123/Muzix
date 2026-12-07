@@ -2,6 +2,9 @@ package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -862,8 +865,8 @@ fun LibraryScreen(
                 }
             }
         val orderedChipTypes =
-            remember(visibleChipTypes, currentFilter) {
-                orderLibraryFilterChips(visibleChipTypes, currentFilter)
+            remember(visibleChipTypes, currentFilter, isOffline) {
+                orderLibraryFilterChips(visibleChipTypes, currentFilter, isOffline = isOffline)
             }
         val showClearChip =
             if (isOffline) {
@@ -872,12 +875,18 @@ fun LibraryScreen(
                 currentFilter != LibraryChipType.YOUR_LIBRARY
             }
         LaunchedEffect(currentFilter, isOffline) {
-            chipRowState.animateScrollToItem(0)
+            if (chipRowState.firstVisibleItemIndex != 0 || chipRowState.firstVisibleItemScrollOffset != 0) {
+                chipRowState.animateScrollToItem(0)
+            }
         }
+        val chipFadeInSpec = remember { tween<Float>(durationMillis = 220) }
+        val chipFadeOutSpec = remember { tween<Float>(durationMillis = 180) }
+        val chipPlacementSpec = remember { spring<androidx.compose.ui.unit.IntOffset>(stiffness = Spring.StiffnessMediumLow) }
         LazyRow(
             state = chipRowState,
             modifier =
                 Modifier
+                    .fillMaxWidth()
                     .padding(bottom = 8.dp)
                     .background(Color.Transparent),
             contentPadding = PaddingValues(horizontal = 15.dp),
@@ -889,7 +898,12 @@ fun LibraryScreen(
                     ClearFilterChip(
                         contentDescription = stringResource(Res.string.clear_filter),
                         backdrop = chipBackdrop,
-                        modifier = Modifier.animateItem(),
+                        modifier =
+                            Modifier.animateItem(
+                                fadeInSpec = chipFadeInSpec,
+                                placementSpec = chipPlacementSpec,
+                                fadeOutSpec = chipFadeOutSpec,
+                            ),
                         onClick = { viewModel.clearFilter() },
                     )
                 }
@@ -916,7 +930,12 @@ fun LibraryScreen(
                             LibraryChipType.WRAPPED -> stringResource(Res.string.wrapped)
                         },
                     backdrop = chipBackdrop,
-                    modifier = Modifier.animateItem(),
+                    modifier =
+                        Modifier.animateItem(
+                            fadeInSpec = chipFadeInSpec,
+                            placementSpec = chipPlacementSpec,
+                            fadeOutSpec = chipFadeOutSpec,
+                        ),
                 ) {
                     if (isSelected) {
                         viewModel.clearFilter()

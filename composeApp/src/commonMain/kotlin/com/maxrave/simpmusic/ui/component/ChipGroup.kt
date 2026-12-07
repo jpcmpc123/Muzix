@@ -292,15 +292,14 @@ fun ClearFilterChip(
     Box(modifier = modifier) {
         ChipFrame(isAnimated = false) {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                val baseModifier =
-                    Modifier
-                        .size(FilterChipDefaults.Height)
-                        .clip(CircleShape)
+                val baseModifier = Modifier.size(FilterChipDefaults.Height)
                 val styledModifier =
                     if (glassBackdrop != null) {
                         baseModifier.liquidGlass(glassBackdrop, highlight = Highlight(width = 1.dp), refractAtRest = false)
                     } else {
-                        baseModifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        baseModifier
+                            .clip(CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                     }
                 Box(
                     modifier = styledModifier.clickable(onClick = onClick),

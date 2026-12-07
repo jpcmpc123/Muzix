@@ -8,9 +8,9 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -76,7 +76,7 @@ internal object SongRecognizer {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val client: HttpClient by lazy {
-        HttpClient(CIO) {
+        HttpClient(getEngine()) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 6_000
                 socketTimeoutMillis = 10_000

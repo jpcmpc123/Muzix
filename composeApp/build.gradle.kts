@@ -155,7 +155,7 @@ kotlin {
             api(libs.coil.network.okhttp)
             api(libs.kmpalette.core)
             implementation(libs.materialkolor)
-            implementation(libs.ktor.client.cio)
+            implementation(projects.ktorExt)
 
             // DataStore
             implementation(libs.datastore.preferences)
