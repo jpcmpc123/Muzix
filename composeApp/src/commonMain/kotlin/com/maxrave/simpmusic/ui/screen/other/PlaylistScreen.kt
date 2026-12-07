@@ -1743,8 +1743,8 @@ fun PlaylistScreen(
     }
 }
 
-private const val LIKED_HEADER_BLUR_TEX_PX = 180
-private const val LIKED_HEADER_BLUR_RADIUS = 6
+private const val LIKED_HEADER_BLUR_TEX_PX = 144
+private const val LIKED_HEADER_BLUR_RADIUS = 13
 
 @Composable
 private fun LikedMusicPlaylistHeader(
@@ -1775,8 +1775,8 @@ private fun LikedMusicPlaylistHeader(
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        Color(0xFF5F328E),
-                        Color(0xFF341850),
+                        Color(0xFF3E1F5E),
+                        Color(0xFF231037),
                         bottomFadeColor,
                     ),
             )
@@ -1784,10 +1784,10 @@ private fun LikedMusicPlaylistHeader(
     val headerScrim =
         remember(bottomFadeColor) {
             Brush.verticalGradient(
-                0.0f to Color.Black.copy(alpha = 0.30f),
-                0.42f to Color.Black.copy(alpha = 0.20f),
-                0.70f to bottomFadeColor.copy(alpha = 0.68f),
-                0.88f to bottomFadeColor.copy(alpha = 0.93f),
+                0.0f to Color.Black.copy(alpha = 0.48f),
+                0.42f to Color.Black.copy(alpha = 0.52f),
+                0.72f to bottomFadeColor.copy(alpha = 0.84f),
+                0.90f to bottomFadeColor.copy(alpha = 0.96f),
                 1.0f to bottomFadeColor,
             )
         }
@@ -1885,7 +1885,7 @@ private fun LikedMusicPlaylistHeader(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         filterQuality = FilterQuality.Medium,
-                        alpha = 0.90f,
+                        alpha = 0.58f,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
