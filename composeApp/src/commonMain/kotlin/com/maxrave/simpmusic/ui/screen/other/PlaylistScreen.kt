@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -64,17 +65,23 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -142,6 +149,7 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.utils.blurImageBitmap
 import com.maxrave.simpmusic.utils.primeCollectionArtworkNavigation
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.PlaylistUIEvent
@@ -150,16 +158,20 @@ import com.maxrave.simpmusic.viewModel.PlaylistViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import com.maxrave.simpmusic.viewModel.YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import com.maxrave.simpmusic.extension.glassHazeSource
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -175,6 +187,7 @@ import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlist_no_tracks_yet
+import simpmusic.composeapp.generated.resources.poppins_bold
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.unlimited
@@ -359,7 +372,14 @@ fun PlaylistScreen(
     var paletteGeneratedFor by remember {
         mutableStateOf<String?>(null)
     }
-    val currentThumbnail = (uiState as? PlaylistUIState.Success)?.data?.thumbnail
+    val currentThumbnail =
+        (uiState as? PlaylistUIState.Success)?.data?.let { data ->
+            if (isLikedMusicPlaylistId(data.id)) {
+                YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL
+            } else {
+                data.thumbnail
+            }
+        }
 
     var heroPrepDone by remember(id) { mutableStateOf(false) }
     var heroVisualReady by remember(id) { mutableStateOf(false) }
@@ -396,7 +416,14 @@ fun PlaylistScreen(
             }
             return@LaunchedEffect
         }
-        val thumbUrl = success.data?.thumbnail
+        val thumbUrl =
+            success.data?.let { data ->
+                if (isLikedMusicPlaylistId(data.id)) {
+                    YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL
+                } else {
+                    data.thumbnail
+                }
+            }
         if (thumbUrl.isNullOrBlank()) {
             heroPrepDone = true
             heroVisualReady = true
@@ -518,10 +545,17 @@ fun PlaylistScreen(
                                     authorName = data.author.name,
                                     categoryLabel = stringResource(Res.string.playlist),
                                     description = playlistDescription,
+                                    initialArtwork = bitmap,
+                                    fallbackThumbnailUrl = data.thumbnail,
                                     isPortrait = isPortrait,
                                     isThisPlaying = isThisPlaying,
                                     downloadState = downloadState,
                                     bottomFadeColor = mutedPaletteBgState.value,
+                                    onArtworkLoaded = { loaded ->
+                                        if (bitmap == null) {
+                                            bitmap = loaded
+                                        }
+                                    },
                                     onBackClick = { navController.navigateUp() },
                                     onSearchClick = { showSearchBar = !showSearchBar },
                                     onMoreClick = onPlaylistMoreClick,
@@ -1709,16 +1743,22 @@ fun PlaylistScreen(
     }
 }
 
+private const val LIKED_HEADER_BLUR_TEX_PX = 180
+private const val LIKED_HEADER_BLUR_RADIUS = 6
+
 @Composable
 private fun LikedMusicPlaylistHeader(
     title: String,
     authorName: String,
     categoryLabel: String,
     description: String,
+    initialArtwork: ImageBitmap?,
+    fallbackThumbnailUrl: String?,
     isPortrait: Boolean,
     isThisPlaying: Boolean,
     downloadState: Int,
     bottomFadeColor: Color,
+    onArtworkLoaded: (ImageBitmap) -> Unit,
     onBackClick: () -> Unit,
     onSearchClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -1741,6 +1781,16 @@ private fun LikedMusicPlaylistHeader(
                     ),
             )
         }
+    val headerScrim =
+        remember(bottomFadeColor) {
+            Brush.verticalGradient(
+                0.0f to Color.Black.copy(alpha = 0.30f),
+                0.42f to Color.Black.copy(alpha = 0.20f),
+                0.70f to bottomFadeColor.copy(alpha = 0.68f),
+                0.88f to bottomFadeColor.copy(alpha = 0.93f),
+                1.0f to bottomFadeColor,
+            )
+        }
     val likedBadgeBrush =
         remember {
             Brush.linearGradient(
@@ -1751,119 +1801,168 @@ private fun LikedMusicPlaylistHeader(
                     ),
             )
         }
+    val likedTitleFont = Font(Res.font.poppins_bold, FontWeight.Bold, FontStyle.Normal)
+    val baseTitleStyle = typo().headlineSmall
+    val likedTitleStyle =
+        remember(likedTitleFont, baseTitleStyle) {
+            baseTitleStyle.copy(
+                fontFamily = FontFamily(likedTitleFont),
+                fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                letterSpacing = (-0.25).sp,
+            )
+        }
+
+    var activeArtworkUrl by remember { mutableStateOf(YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL) }
+    var loadedArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
+    val sourceArtwork = initialArtwork ?: loadedArtwork
+    var blurredBackdrop by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(sourceArtwork) {
+        val art = sourceArtwork ?: return@LaunchedEffect
+        val frosted =
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    blurImageBitmap(
+                        source = art,
+                        targetWidth = LIKED_HEADER_BLUR_TEX_PX,
+                        targetHeight = LIKED_HEADER_BLUR_TEX_PX,
+                        radius = LIKED_HEADER_BLUR_RADIUS,
+                    )
+                }.getOrNull()
+            }
+        if (frosted != null) {
+            blurredBackdrop = frosted
+        }
+    }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
+        // Backdrop SOURCE (blurred "like" artwork + scrim + foreground content — NO Liquid Glass here).
+        Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .layerBackdrop(headerBackdrop)
-                    .background(headerGradient)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = horizontalPadding)
-                    .padding(top = 68.dp, bottom = 14.dp),
+                    .background(headerGradient),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(likedBadgeBrush),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.ThumbUp,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp),
+            if (initialArtwork == null) {
+                val likedArtworkRequest =
+                    com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
+                        rawUrl = activeArtworkUrl,
+                        targetPx = com.maxrave.simpmusic.utils.THUMB_BACKDROP_PX,
+                        crossfadeMs = 0,
+                        reuseExistingRamPlaceholder = false,
                     )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = typo().headlineSmall,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subtitle = buildCollectionMetadataSubtitle(authorName, categoryLabel)
-                    if (subtitle.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = typo().bodyMedium,
-                            color = Color(0xC4FFFFFF),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable(onClick = onAuthorClick),
-                        )
-                    }
-                }
-            }
-
-            if (description.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                DescriptionView(
-                    text = description,
-                    limitLine = 3,
-                    color = Color(0xC4FFFFFF),
-                    onTimeClicked = {},
-                    onURLClicked = onUrlClick,
+                AsyncImage(
+                    model = likedArtworkRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { result ->
+                        val bmp = result.result.image.toImageBitmap()
+                        loadedArtwork = bmp
+                        onArtworkLoaded(bmp)
+                    },
+                    onError = {
+                        val fallback = fallbackThumbnailUrl?.takeIf { it.isNotBlank() && it != activeArtworkUrl }
+                        if (fallback != null) {
+                            activeArtworkUrl = fallback
+                        }
+                    },
+                    modifier = Modifier.size(1.dp).graphicsLayer { alpha = 0f },
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Crossfade(
+                targetState = blurredBackdrop,
+                animationSpec = tween(350),
+                label = "likedMusicBlurredBackdrop",
+                modifier = Modifier.matchParentSize(),
+            ) { frosted ->
+                if (frosted != null) {
+                    Image(
+                        bitmap = frosted,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.Medium,
+                        alpha = 0.90f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(headerScrim),
+            )
+
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = horizontalPadding)
+                        .padding(top = 68.dp, bottom = 14.dp),
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .clickable(onClick = onDownloadClick),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Crossfade(targetState = downloadState) { state ->
-                        when (state) {
-                            DownloadState.STATE_DOWNLOADED -> {
-                                Icon(
-                                    painter = painterResource(Res.drawable.baseline_downloaded),
-                                    tint = Color(0xFF00A0CB),
-                                    contentDescription = "",
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-
-                            DownloadState.STATE_DOWNLOADING -> {
-                                DownloadingIndicator(
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            }
-
-                            else -> {
-                                Icon(
-                                    imageVector = SimpIcons.DownloadForOffline,
-                                    tint = Color.White,
-                                    contentDescription = "Download",
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(likedBadgeBrush),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.ThumbUp,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = likedTitleStyle,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val subtitle = buildCollectionMetadataSubtitle(authorName, categoryLabel)
+                        if (subtitle.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                style = typo().bodyMedium,
+                                color = Color(0xC4FFFFFF),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable(onClick = onAuthorClick),
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                if (description.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    DescriptionView(
+                        text = description,
+                        limitLine = 3,
+                        color = Color(0xC4FFFFFF),
+                        onTimeClicked = {},
+                        onURLClicked = onUrlClick,
+                    )
+                }
 
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -1872,40 +1971,85 @@ private fun LikedMusicPlaylistHeader(
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.12f))
-                                .clickable(onClick = onShuffleClick),
+                                .clickable(onClick = onDownloadClick),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = SimpIcons.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Crossfade(targetState = downloadState) { state ->
+                            when (state) {
+                                DownloadState.STATE_DOWNLOADED -> {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.baseline_downloaded),
+                                        tint = Color(0xFF00A0CB),
+                                        contentDescription = "",
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+
+                                DownloadState.STATE_DOWNLOADING -> {
+                                    DownloadingIndicator(
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+
+                                else -> {
+                                    Icon(
+                                        imageVector = SimpIcons.DownloadForOffline,
+                                        tint = Color.White,
+                                        contentDescription = "Download",
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Box(
-                        modifier =
-                            Modifier
-                                .height(48.dp)
-                                .widthIn(min = 110.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .clickable(onClick = onPlayClick)
-                                .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.Center,
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable(onClick = onShuffleClick),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
-                                imageVector = if (isThisPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
-                                contentDescription = null,
-                                tint = Color.Black,
+                                imageVector = SimpIcons.Shuffle,
+                                contentDescription = "Shuffle",
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (isThisPlaying) "Pause" else "Play",
-                                color = Color.Black,
-                                style = typo().labelLarge,
-                            )
+                        }
+                        Box(
+                            modifier =
+                                Modifier
+                                    .height(48.dp)
+                                    .widthIn(min = 110.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .clickable(onClick = onPlayClick)
+                                    .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (isThisPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isThisPlaying) "Pause" else "Play",
+                                    color = Color.Black,
+                                    style = typo().labelLarge,
+                                )
+                            }
                         }
                     }
                 }
