@@ -1410,4 +1410,10 @@
     <string name="offline_showing_downloads">Sem internet · Mostrando downloads</string>
     <string name="no_downloads_yet">Nenhum álbum, playlist ou música baixada ainda</string>
     <string name="offline_no_connection">Sem conexão com a internet</string>
+    <string name="cancel_download_confirm_title">Cancelar download?</string>
+    <string name="cancel_download_confirm_body">Parar o download de \"%1$s\"?</string>
+    <string name="remove_collection_download_confirm_title">Remover download?</string>
+    <string name="remove_collection_download_confirm_body">Remover as músicas baixadas de \"%1$s\" deste dispositivo?</string>
+    <string name="download_collection_partial_toast">%1$d músicas baixadas (%2$d indisponíveis ignoradas)</string>
+    <string name="download_collection_failed_toast">Não foi possível baixar \"%1$s\"</string>
 </resources>

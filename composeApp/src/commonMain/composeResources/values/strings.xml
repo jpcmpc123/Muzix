@@ -1433,4 +1433,10 @@
     <string name="offline_showing_downloads">No internet · Showing downloads</string>
     <string name="no_downloads_yet">No downloaded albums, playlists or songs yet</string>
     <string name="offline_no_connection">No internet connection</string>
+    <string name="cancel_download_confirm_title">Cancel download?</string>
+    <string name="cancel_download_confirm_body">Stop downloading \"%1$s\"?</string>
+    <string name="remove_collection_download_confirm_title">Remove download?</string>
+    <string name="remove_collection_download_confirm_body">Remove downloaded songs of \"%1$s\" from this device?</string>
+    <string name="download_collection_partial_toast">Downloaded %1$d songs (%2$d unavailable skipped)</string>
+    <string name="download_collection_failed_toast">Could not download \"%1$s\"</string>
 </resources>

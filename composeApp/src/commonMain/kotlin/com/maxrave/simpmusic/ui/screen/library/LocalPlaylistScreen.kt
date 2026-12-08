@@ -192,12 +192,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.char
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -205,13 +203,15 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.cancel_download_confirm_body
+import simpmusic.composeapp.generated.resources.cancel_download_confirm_title
 import simpmusic.composeapp.generated.resources.change_order
 import simpmusic.composeapp.generated.resources.created_at
 import simpmusic.composeapp.generated.resources.done
-import simpmusic.composeapp.generated.resources.downloaded
-import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.playlist_no_tracks_yet
 import simpmusic.composeapp.generated.resources.reload
+import simpmusic.composeapp.generated.resources.remove_collection_download_confirm_body
+import simpmusic.composeapp.generated.resources.remove_collection_download_confirm_title
 import simpmusic.composeapp.generated.resources.remove_from_playlist
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.suggest
@@ -279,6 +279,8 @@ fun LocalPlaylistScreen(
     val addingSuggestionIds by viewModel.addingSuggestionIds.collectAsStateWithLifecycle()
     var showSyncAlertDialog by rememberSaveable { mutableStateOf(false) }
     var showUnsyncAlertDialog by rememberSaveable { mutableStateOf(false) }
+    var showCancelDownloadDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveDownloadDialog by rememberSaveable { mutableStateOf(false) }
     var firstTimeGetLocalPlaylist by rememberSaveable {
         mutableStateOf(false)
     }
@@ -988,9 +990,7 @@ fun LocalPlaylistScreen(
                                                                         Modifier
                                                                             .fillMaxSize()
                                                                             .clickable {
-                                                                                viewModel.makeToast(
-                                                                                    runBlocking { getString(Res.string.downloaded) },
-                                                                                )
+                                                                                showRemoveDownloadDialog = true
                                                                             },
                                                                     contentAlignment = Alignment.Center,
                                                                 ) {
@@ -1009,9 +1009,7 @@ fun LocalPlaylistScreen(
                                                                         Modifier
                                                                             .fillMaxSize()
                                                                             .clickable {
-                                                                                viewModel.makeToast(
-                                                                                    runBlocking { getString(Res.string.downloading) },
-                                                                                )
+                                                                                showCancelDownloadDialog = true
                                                                             },
                                                                     contentAlignment = Alignment.Center,
                                                                 ) {
@@ -1204,9 +1202,7 @@ fun LocalPlaylistScreen(
                                                                 Modifier
                                                                     .fillMaxSize()
                                                                     .clickable {
-                                                                        viewModel.makeToast(
-                                                                            runBlocking { getString(Res.string.downloaded) },
-                                                                        )
+                                                                        showRemoveDownloadDialog = true
                                                                     },
                                                             contentAlignment = Alignment.Center,
                                                         ) {
@@ -1225,9 +1221,7 @@ fun LocalPlaylistScreen(
                                                                 Modifier
                                                                     .fillMaxSize()
                                                                     .clickable {
-                                                                        viewModel.makeToast(
-                                                                            runBlocking { getString(Res.string.downloading) },
-                                                                        )
+                                                                        showCancelDownloadDialog = true
                                                                     },
                                                             contentAlignment = Alignment.Center,
                                                         ) {
@@ -1602,6 +1596,56 @@ fun LocalPlaylistScreen(
             dismissButton = {
                 TextButton(onClick = {
                     showUnsyncAlertDialog = false
+                }) {
+                    Text(text = stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
+    if (showCancelDownloadDialog) {
+        AlertDialog(
+            containerColor = rememberSurfaceDarkColors().container,
+            titleContentColor = rememberSurfaceDarkColors().content,
+            textContentColor = rememberSurfaceDarkColors().content,
+            title = { Text(text = stringResource(Res.string.cancel_download_confirm_title)) },
+            text = { Text(text = stringResource(Res.string.cancel_download_confirm_body)) },
+            onDismissRequest = { showCancelDownloadDialog = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCancelDownloadDialog = false
+                    viewModel.cancelPlaylistDownload()
+                }) {
+                    Text(text = stringResource(Res.string.yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCancelDownloadDialog = false
+                }) {
+                    Text(text = stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
+    if (showRemoveDownloadDialog) {
+        AlertDialog(
+            containerColor = rememberSurfaceDarkColors().container,
+            titleContentColor = rememberSurfaceDarkColors().content,
+            textContentColor = rememberSurfaceDarkColors().content,
+            title = { Text(text = stringResource(Res.string.remove_collection_download_confirm_title)) },
+            text = { Text(text = stringResource(Res.string.remove_collection_download_confirm_body)) },
+            onDismissRequest = { showRemoveDownloadDialog = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveDownloadDialog = false
+                    viewModel.removePlaylistDownload()
+                }) {
+                    Text(text = stringResource(Res.string.yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRemoveDownloadDialog = false
                 }) {
                     Text(text = stringResource(Res.string.cancel))
                 }

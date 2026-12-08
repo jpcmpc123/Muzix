@@ -32,10 +32,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -98,6 +100,7 @@ import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
@@ -126,8 +129,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import com.maxrave.domain.repository.SongRepository
@@ -139,11 +140,15 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.album_recommendations_title
 import simpmusic.composeapp.generated.resources.baseline_downloaded
-import simpmusic.composeapp.generated.resources.downloaded
-import simpmusic.composeapp.generated.resources.downloading
+import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.cancel_download_confirm_body
+import simpmusic.composeapp.generated.resources.cancel_download_confirm_title
 import simpmusic.composeapp.generated.resources.duration_hours_short
 import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.other_version
+import simpmusic.composeapp.generated.resources.remove_collection_download_confirm_body
+import simpmusic.composeapp.generated.resources.remove_collection_download_confirm_title
+import simpmusic.composeapp.generated.resources.yes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +175,8 @@ fun AlbumScreen(
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var albumBottomSheetShow by rememberSaveable { mutableStateOf(false) }
     var chosenSong: Track? by remember { mutableStateOf(null) }
+    var showCancelDownloadDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveDownloadDialog by rememberSaveable { mutableStateOf(false) }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -741,11 +748,7 @@ fun AlbumScreen(
                                                                                     Modifier
                                                                                         .fillMaxSize()
                                                                                         .clickable {
-                                                                                            viewModel.makeToast(
-                                                                                                runBlocking {
-                                                                                                    getString(Res.string.downloaded)
-                                                                                                },
-                                                                                            )
+                                                                                            showRemoveDownloadDialog = true
                                                                                         },
                                                                                 contentAlignment = Alignment.Center,
                                                                             ) {
@@ -764,11 +767,7 @@ fun AlbumScreen(
                                                                                     Modifier
                                                                                         .fillMaxSize()
                                                                                         .clickable {
-                                                                                            viewModel.makeToast(
-                                                                                                runBlocking {
-                                                                                                    getString(Res.string.downloading)
-                                                                                                },
-                                                                                            )
+                                                                                            showCancelDownloadDialog = true
                                                                                         },
                                                                                 contentAlignment = Alignment.Center,
                                                                             ) {
@@ -963,11 +962,7 @@ fun AlbumScreen(
                                                                             Modifier
                                                                                 .fillMaxSize()
                                                                                 .clickable {
-                                                                                    viewModel.makeToast(
-                                                                                        runBlocking {
-                                                                                            getString(Res.string.downloaded)
-                                                                                        },
-                                                                                    )
+                                                                                    showRemoveDownloadDialog = true
                                                                                 },
                                                                         contentAlignment = Alignment.Center,
                                                                     ) {
@@ -986,11 +981,7 @@ fun AlbumScreen(
                                                                             Modifier
                                                                                 .fillMaxSize()
                                                                                 .clickable {
-                                                                                    viewModel.makeToast(
-                                                                                        runBlocking {
-                                                                                            getString(Res.string.downloading)
-                                                                                        },
-                                                                                    )
+                                                                                    showCancelDownloadDialog = true
                                                                                 },
                                                                         contentAlignment = Alignment.Center,
                                                                     ) {
@@ -1259,6 +1250,52 @@ fun AlbumScreen(
                             sharedViewModel.addListToQueue(
                                 uiState.listTrack.toCollection(arrayListOf()),
                             )
+                        },
+                    )
+                }
+                if (showCancelDownloadDialog) {
+                    AlertDialog(
+                        containerColor = rememberSurfaceDarkColors().container,
+                        titleContentColor = rememberSurfaceDarkColors().content,
+                        textContentColor = rememberSurfaceDarkColors().content,
+                        title = { Text(text = stringResource(Res.string.cancel_download_confirm_title)) },
+                        text = { Text(text = stringResource(Res.string.cancel_download_confirm_body)) },
+                        onDismissRequest = { showCancelDownloadDialog = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showCancelDownloadDialog = false
+                                viewModel.cancelAlbumDownload()
+                            }) {
+                                Text(text = stringResource(Res.string.yes))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showCancelDownloadDialog = false }) {
+                                Text(text = stringResource(Res.string.cancel))
+                            }
+                        },
+                    )
+                }
+                if (showRemoveDownloadDialog) {
+                    AlertDialog(
+                        containerColor = rememberSurfaceDarkColors().container,
+                        titleContentColor = rememberSurfaceDarkColors().content,
+                        textContentColor = rememberSurfaceDarkColors().content,
+                        title = { Text(text = stringResource(Res.string.remove_collection_download_confirm_title)) },
+                        text = { Text(text = stringResource(Res.string.remove_collection_download_confirm_body)) },
+                        onDismissRequest = { showRemoveDownloadDialog = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRemoveDownloadDialog = false
+                                viewModel.removeAlbumDownload()
+                            }) {
+                                Text(text = stringResource(Res.string.yes))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRemoveDownloadDialog = false }) {
+                                Text(text = stringResource(Res.string.cancel))
+                            }
                         },
                     )
                 }

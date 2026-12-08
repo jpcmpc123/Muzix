@@ -827,10 +827,8 @@ class SharedViewModel(
             playlistNameJob.join()
             liveStreamJob.join()
         }
-        // Reset downloading songs & playlists to not downloaded
-        checkAllDownloadingSongs()
-        checkAllDownloadingPlaylists()
-        checkAllDownloadingLocalPlaylists()
+        // Reconcile downloading songs & collections with DownloadHandler without clobbering active transfers
+        getKoin().getOrNull<com.maxrave.simpmusic.download.CollectionDownloadCoordinator>()?.reconcileOnStartup()
     }
 
     fun setIntent(intent: GenericIntent?) {

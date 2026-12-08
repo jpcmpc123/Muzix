@@ -18,6 +18,9 @@ import com.maxrave.domain.utils.toAlbumEntity
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.logger.LogLevel
+import com.maxrave.simpmusic.download.CollectionDownloadCoordinator
+import com.maxrave.simpmusic.download.CollectionKey
+import com.maxrave.simpmusic.download.CollectionKind
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,21 +35,54 @@ import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
+import simpmusic.composeapp.generated.resources.download_collection_failed_toast
+import simpmusic.composeapp.generated.resources.download_collection_partial_toast
 import simpmusic.composeapp.generated.resources.downloaded
+import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist_is_empty
+import simpmusic.composeapp.generated.resources.removed_download
 
 class AlbumViewModel(
     private val songRepository: SongRepository,
     private val albumRepository: AlbumRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
+    private val collectionDownloadCoordinator: CollectionDownloadCoordinator by inject()
     private val _uiState: MutableStateFlow<AlbumUIState> = MutableStateFlow(AlbumUIState.initial())
     val uiState: StateFlow<AlbumUIState> = _uiState
 
     private var updateJob: Job? = null
     private var job: Job? = null
     private var collectDownloadStateJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            collectionDownloadCoordinator.completionEvents.collect { notice ->
+                if (notice.key.kind != CollectionKind.ALBUM) return@collect
+                if (notice.key.id != uiState.value.browseId) return@collect
+                val targetState =
+                    if (notice.succeeded) DownloadState.STATE_DOWNLOADED else DownloadState.STATE_NOT_DOWNLOADED
+                _uiState.update { it.copy(downloadState = targetState) }
+                if (notice.succeeded && notice.failedCount > 0) {
+                    makeToast(
+                        org.jetbrains.compose.resources.getString(
+                            Res.string.download_collection_partial_toast,
+                            notice.downloadedCount,
+                            notice.failedCount,
+                        ),
+                    )
+                } else if (!notice.succeeded) {
+                    makeToast(
+                        org.jetbrains.compose.resources.getString(
+                            Res.string.download_collection_failed_toast,
+                            notice.title,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 
     fun updateBrowseId(browseId: String) {
         updateJob?.cancel()
@@ -221,13 +257,18 @@ class AlbumViewModel(
         collectDownloadStateJob =
             viewModelScope.launch {
                 downloadUtils.downloadTask.collectLatest { downloadTask ->
+                    val tracks = uiState.value.listTrack
+                    if (tracks.isEmpty()) return@collectLatest
+                    if (CollectionKey(CollectionKind.ALBUM, uiState.value.browseId) in collectionDownloadCoordinator.activeCollections.value) {
+                        return@collectLatest
+                    }
                     var count = 0
-                    uiState.value.listTrack.forEach { track ->
+                    tracks.forEach { track ->
                         if (downloadTask[track.videoId] == DownloadState.STATE_DOWNLOADED) {
                             count++
                         }
                     }
-                    if (count == uiState.value.listTrack.size) {
+                    if (count == tracks.size && uiState.value.downloadState != DownloadState.STATE_DOWNLOADED) {
                         albumRepository.updateAlbumDownloadState(uiState.value.browseId, DownloadState.STATE_DOWNLOADED)
                         _uiState.update {
                             it.copy(
@@ -278,36 +319,38 @@ class AlbumViewModel(
 
     fun downloadFullAlbum() {
         viewModelScope.launch {
-            // Insert all song to database
-            uiState.value.listTrack.forEach { track ->
-                songRepository.insertSong(track.toSongEntity()).singleOrNull()?.let {
-                    log("Insert Song $it")
-                }
-            }
-            val fullListSong =
-                songRepository
-                    .getSongsByListVideoId(uiState.value.listTrack.map { it.videoId })
-                    .singleOrNull() ?: emptyList()
-            log("Full list song: $fullListSong")
-            if (fullListSong.isEmpty()) {
+            val tracks = uiState.value.listTrack
+            if (tracks.isEmpty()) {
                 makeToast(getString(Res.string.playlist_is_empty))
                 return@launch
             }
-            val listJob = fullListSong.filter { it.downloadState != DownloadState.STATE_DOWNLOADED }
-            log("List job: $listJob")
-            if (listJob.isEmpty()) {
-                makeToast(getString(Res.string.downloaded))
-                return@launch
-            }
-            albumRepository.updateAlbumDownloadState(uiState.value.browseId, DownloadState.STATE_DOWNLOADING)
-            listJob.forEach {
-                log("Download: ${it.videoId} ${it.thumbnails}")
-                downloadUtils.downloadTrack(
-                    it.videoId,
-                    it.title,
-                    it.thumbnails ?: "",
-                )
-            }
+            makeToast(getString(Res.string.downloading))
+            _uiState.update { it.copy(downloadState = DownloadState.STATE_DOWNLOADING) }
+            collectionDownloadCoordinator.downloadAlbum(
+                browseId = uiState.value.browseId,
+                title = uiState.value.title,
+                tracks = tracks,
+            )
+        }
+    }
+
+    fun cancelAlbumDownload() {
+        val browseId = uiState.value.browseId
+        if (browseId.isBlank()) return
+        collectionDownloadCoordinator.cancelCollectionDownload(CollectionKey(CollectionKind.ALBUM, browseId))
+        _uiState.update { it.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED) }
+    }
+
+    fun removeAlbumDownload() {
+        val browseId = uiState.value.browseId
+        if (browseId.isBlank()) return
+        collectionDownloadCoordinator.removeCollectionDownload(
+            CollectionKey(CollectionKind.ALBUM, browseId),
+            uiState.value.listTrack.map { it.videoId },
+        )
+        _uiState.update { it.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED) }
+        viewModelScope.launch {
+            makeToast(getString(Res.string.removed_download))
         }
     }
 }

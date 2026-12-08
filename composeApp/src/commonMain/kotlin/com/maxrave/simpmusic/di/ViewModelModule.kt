@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.di
 
+import com.maxrave.simpmusic.download.CollectionDownloadCoordinator
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
@@ -42,6 +43,15 @@ import org.koin.dsl.onClose
 
 val viewModelModule =
     module {
+        single {
+            CollectionDownloadCoordinator(
+                downloadHandler = get(),
+                songRepository = get(),
+                playlistRepository = get(),
+                albumRepository = get(),
+                localPlaylistRepository = get(),
+            )
+        }
         single {
             SharedViewModel(
                 get(),

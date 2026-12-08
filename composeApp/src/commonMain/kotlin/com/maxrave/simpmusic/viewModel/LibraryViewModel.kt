@@ -270,6 +270,15 @@ class LibraryViewModel(
                         }
                     }
                 }
+            val downloadCompletionJob =
+                launch {
+                    getKoin()
+                        .getOrNull<com.maxrave.simpmusic.download.CollectionDownloadCoordinator>()
+                        ?.completionEvents
+                        ?.collect {
+                            getDownloadedPlaylist()
+                        }
+                }
             val connectivityJob =
                 launch {
                     isOffline.collectLatest { offline ->

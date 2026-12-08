@@ -5,6 +5,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
 import com.maxrave.domain.data.entities.PlaylistEntity
@@ -30,6 +31,9 @@ import com.maxrave.domain.utils.toPlaylistEntity
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.download.CollectionDownloadCoordinator
+import com.maxrave.simpmusic.download.CollectionKey
+import com.maxrave.simpmusic.download.CollectionKind
 import com.maxrave.simpmusic.viewModel.PlaylistUIState.Error
 import com.maxrave.simpmusic.viewModel.PlaylistUIState.Loading
 import com.maxrave.simpmusic.viewModel.PlaylistUIState.Success
@@ -42,6 +46,8 @@ import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
@@ -54,6 +60,8 @@ import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_to_playlist
 import simpmusic.composeapp.generated.resources.auto_created_by_youtube_music
+import simpmusic.composeapp.generated.resources.download_collection_failed_toast
+import simpmusic.composeapp.generated.resources.download_collection_partial_toast
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist
@@ -62,6 +70,7 @@ import simpmusic.composeapp.generated.resources.playlist_deleted_toast
 import simpmusic.composeapp.generated.resources.playlist_is_empty
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.radio_not_available
+import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.shuffle_not_available
 import simpmusic.composeapp.generated.resources.suggest
@@ -75,6 +84,7 @@ class PlaylistViewModel(
     private val playlistRepository: PlaylistRepository,
 ) : BaseViewModel() {
     val downloadUtils: DownloadHandler by inject<DownloadHandler>()
+    private val collectionDownloadCoordinator: CollectionDownloadCoordinator by inject()
     private var _uiState = MutableStateFlow<PlaylistUIState>(Loading)
     val uiState: StateFlow<PlaylistUIState> = _uiState
 
@@ -132,53 +142,51 @@ class PlaylistViewModel(
 
     init {
         viewModelScope.launch {
-            val listTrackStringJob =
-                launch(Dispatchers.IO) {
-                    downloadState
-                        .collectLatest { state ->
-                            newUpdateJob?.cancel()
-                            val id = playlistEntity.value?.id ?: return@collectLatest
-                            if (state == STATE_DOWNLOADING || state == STATE_DOWNLOADED) {
-                                getFullTracks { tracks ->
-                                    newUpdateJob =
-                                        launch {
-                                            val listSongs = songRepository.getSongsByListVideoId(tracks.toListVideoId()).firstOrNull() ?: emptyList()
-                                            if (state == STATE_DOWNLOADED && listSongs.isNotEmpty()) {
-                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED }.let { notDownloaded ->
-                                                    if (notDownloaded.isNotEmpty()) {
-                                                        downloadTracks(notDownloaded.map { it.videoId })
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADING)
-                                                    } else {
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADED)
-                                                    }
-                                                }
-                                            }
-                                            downloadUtils.downloads.collectLatest { downloads ->
-                                                var count = 0
-                                                tracks.forEachIndexed { _, track ->
-                                                    val trackDownloadState = downloads[track.videoId]?.first?.state
-                                                    val videoDownloadState =
-                                                        downloads[track.videoId]?.second?.state ?: DownloadHandler.State.STATE_COMPLETED
-                                                    if (trackDownloadState == DownloadHandler.State.STATE_DOWNLOADING ||
-                                                        videoDownloadState == DownloadHandler.State.STATE_DOWNLOADING
-                                                    ) {
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADING)
-                                                    } else if (trackDownloadState == DownloadHandler.State.STATE_COMPLETED &&
-                                                        videoDownloadState == DownloadHandler.State.STATE_COMPLETED
-                                                    ) {
-                                                        count++
-                                                    }
-                                                    if (count == tracks.size) {
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADED)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                }
+            launch {
+                combine(
+                    _playlistEntity.map { it?.id }.distinctUntilChanged(),
+                    collectionDownloadCoordinator.activeCollections,
+                ) { id, active ->
+                    id?.let { CollectionKey(CollectionKind.PLAYLIST, it) in active } == true
+                }.distinctUntilChanged()
+                    .collectLatest { isActive ->
+                        val id = _playlistEntity.value?.id ?: return@collectLatest
+                        if (isActive) {
+                            _playlistEntity.update { it?.copy(downloadState = STATE_DOWNLOADING) }
+                        } else {
+                            val fresh = withContext(Dispatchers.IO) { playlistRepository.getPlaylist(id).firstOrNull() }
+                            if (fresh != null) {
+                                _playlistEntity.value = fresh
                             }
                         }
+                    }
+            }
+            launch {
+                collectionDownloadCoordinator.completionEvents.collect { notice ->
+                    if (notice.key.kind != CollectionKind.PLAYLIST) return@collect
+                    val currentId = _playlistEntity.value?.id ?: return@collect
+                    if (notice.key.id != currentId) return@collect
+                    val targetState =
+                        if (notice.succeeded) STATE_DOWNLOADED else DownloadState.STATE_NOT_DOWNLOADED
+                    _playlistEntity.update { it?.copy(downloadState = targetState) }
+                    if (notice.succeeded && notice.failedCount > 0) {
+                        makeToast(
+                            org.jetbrains.compose.resources.getString(
+                                Res.string.download_collection_partial_toast,
+                                notice.downloadedCount,
+                                notice.failedCount,
+                            ),
+                        )
+                    } else if (!notice.succeeded) {
+                        makeToast(
+                            org.jetbrains.compose.resources.getString(
+                                Res.string.download_collection_failed_toast,
+                                notice.title,
+                            ),
+                        )
+                    }
                 }
-            listTrackStringJob.join()
+            }
         }
     }
 
@@ -186,24 +194,11 @@ class PlaylistViewModel(
         id: String,
         state: Int,
     ) {
-        viewModelScope.launch {
-            playlistRepository.updatePlaylistDownloadState(id, state)
-            delay(500)
-            _playlistEntity.update {
-                it?.copy(downloadState = state)
-            }
+        _playlistEntity.update {
+            it?.copy(downloadState = state)
         }
-    }
-
-    private fun downloadTracks(listJob: List<String>) {
-        viewModelScope.launch {
-            listJob.forEach { videoId ->
-                songRepository.getSongById(videoId).singleOrNull()?.let { song ->
-                    if (song.downloadState != STATE_DOWNLOADED) {
-                        downloadUtils.downloadTrack(videoId, song.title, song.thumbnails ?: "")
-                    }
-                }
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            playlistRepository.updatePlaylistDownloadState(id, state)
         }
     }
 
@@ -840,15 +835,28 @@ class PlaylistViewModel(
     fun downloadFullPlaylist() {
         viewModelScope.launch {
             val id = playlistEntity.value?.id ?: return@launch
+            val title = uiState.value.data?.title ?: playlistEntity.value?.title.orEmpty()
             makeToast(getString(Res.string.downloading))
             updatePlaylistDownloadState(id, STATE_DOWNLOADING)
-            getFullTracks { tracks ->
-                tracks.forEach {
-                    viewModelScope.launch {
-                        downloadUtils.downloadTrack(it.videoId, it.title, it.thumbnails?.lastOrNull()?.url ?: "")
-                    }
-                }
+            getFullTracks { fullTracks ->
+                collectionDownloadCoordinator.downloadPlaylist(id, title, fullTracks)
             }
+        }
+    }
+
+    fun cancelPlaylistDownload() {
+        val id = playlistEntity.value?.id ?: return
+        collectionDownloadCoordinator.cancelCollectionDownload(CollectionKey(CollectionKind.PLAYLIST, id))
+        _playlistEntity.update { it?.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED) }
+    }
+
+    fun removePlaylistDownload() {
+        val id = playlistEntity.value?.id ?: return
+        val trackIds = tracks.value.map { it.videoId }.ifEmpty { playlistEntity.value?.tracks.orEmpty() }
+        collectionDownloadCoordinator.removeCollectionDownload(CollectionKey(CollectionKind.PLAYLIST, id), trackIds)
+        _playlistEntity.update { it?.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED) }
+        viewModelScope.launch {
+            makeToast(getString(Res.string.removed_download))
         }
     }
 
