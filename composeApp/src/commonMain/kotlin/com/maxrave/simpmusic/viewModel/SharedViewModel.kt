@@ -439,7 +439,7 @@ class SharedViewModel(
                                 // A songEntity that does not belong to the mediaItem is a transition
                                 // caught half-way: acting on it fetched the OLD song's lyrics.
                                 if (nowPlaying.songEntity?.videoId != currentMediaId) {
-                                    Logger.w(tag, "Skipping canvas/lyrics: songEntity ${nowPlaying.songEntity?.videoId} != media $currentMediaId")
+                                    Logger.d(tag, "Skipping canvas/lyrics: songEntity ${nowPlaying.songEntity?.videoId} != media $currentMediaId")
                                     return@collectLatest
                                 }
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId) &&
@@ -449,8 +449,8 @@ class SharedViewModel(
                                     canvasRequestedFor != currentMediaId
                                 ) {
                                     canvasRequestedFor = currentMediaId
-                                    Logger.w(tag, "Duration is ${timeline.total}")
-                                    Logger.w(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
+                                    Logger.d(tag, "Duration is ${timeline.total}")
+                                    Logger.d(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
                                     getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
                                 }
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId)) {
@@ -460,7 +460,7 @@ class SharedViewModel(
                                             !LiveStreamRegistry.isLive(song.videoId)
                                         ) {
                                             lyricsRequestedFor = song.videoId
-                                            Logger.w(tag, "Get lyrics from format")
+                                            Logger.d(tag, "Get lyrics from format")
                                             startLyricsResolution(
                                                 song = song,
                                                 artistHint = nowPlaying.mediaItem.metadata.artist,
@@ -781,9 +781,9 @@ class SharedViewModel(
                 }
             val controllerJob =
                 launch {
-                    Logger.w(tag, "ControllerJob is running")
+                    Logger.d(tag, "ControllerJob is running")
                     mediaPlayerHandler.controlState.collectLatest {
-                        Logger.w(tag, "ControlState is $it")
+                        Logger.d(tag, "ControlState is $it")
                         _controllerState.value = it
                         // Propagate crossfade state and clear stale loading if paused without playWhenReady
                         val pausedAndNotWaiting = !it.isPlaying && !mediaPlayerHandler.player.playWhenReady
@@ -910,7 +910,7 @@ class SharedViewModel(
         duration: Int,
     ) {
         if (isLocalDeviceAudioId(videoId)) return
-        Logger.w(tag, "Start getCanvas: $videoId $duration")
+        Logger.d(tag, "Start getCanvas: $videoId $duration")
         canvasJob?.cancel()
         canvasJob = viewModelScope.launch {
             delay(350L)
@@ -1224,7 +1224,7 @@ class SharedViewModel(
                     .getSongById(track.videoId)
                     .collect { songEntity ->
                         if (songEntity != null) {
-                            Logger.w("Check like", "loadMediaItemFromTrack ${songEntity.liked}")
+                            Logger.d("Check like", "loadMediaItemFromTrack ${songEntity.liked}")
                             _liked.value = songEntity.liked
                         }
                     }
@@ -1333,7 +1333,7 @@ class SharedViewModel(
                 UIEvent.ToggleLike -> {
                     val currentId = nowPlayingState.value?.mediaItem?.mediaId
                     if (!isLocalDeviceAudioId(currentId)) {
-                        Logger.w(tag, "ToggleLike")
+                        Logger.d(tag, "ToggleLike")
                         mediaPlayerHandler.onPlayerEvent(PlayerEvent.ToggleLike)
                     }
                 }
@@ -1349,7 +1349,7 @@ class SharedViewModel(
         }
 
     override fun onCleared() {
-        Logger.w("Check onCleared", "onCleared")
+        Logger.d("Check onCleared", "onCleared")
         super.onCleared()
     }
 

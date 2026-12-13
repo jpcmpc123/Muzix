@@ -1,8 +1,8 @@
 diff --git a/common/src/commonMain/kotlin/com/maxrave/logger/Logger.kt b/common/src/commonMain/kotlin/com/maxrave/logger/Logger.kt
-index 8b3c1c0..fc0d1b4 100644
+index 004695a..b362a2b 100644
 --- a/common/src/commonMain/kotlin/com/maxrave/logger/Logger.kt
 +++ b/common/src/commonMain/kotlin/com/maxrave/logger/Logger.kt
-@@ -62,11 +62,15 @@ object Logger {
+@@ -71,11 +71,15 @@ object Logger {
          }
      }
  
@@ -20,10 +20,10 @@ index 8b3c1c0..fc0d1b4 100644
              tag = tag,
              message = {
 diff --git a/data/src/androidMain/kotlin/com/maxrave/data/mediaservice/MediaServiceHandlerImpl.kt b/data/src/androidMain/kotlin/com/maxrave/data/mediaservice/MediaServiceHandlerImpl.kt
-index 296f454..c47321a 100644
+index 6effc09..9ff3aa7 100644
 --- a/data/src/androidMain/kotlin/com/maxrave/data/mediaservice/MediaServiceHandlerImpl.kt
 +++ b/data/src/androidMain/kotlin/com/maxrave/data/mediaservice/MediaServiceHandlerImpl.kt
-@@ -1103,7 +1103,7 @@ internal class MediaServiceHandlerImpl(
+@@ -1448,7 +1448,7 @@ internal class MediaServiceHandlerImpl(
                  val positionPersistIntervalMs = 5_000L
                  // Named so the persist counter below cannot drift out of step with it, which is
                  // what a second hardcoded copy of the number did.
@@ -127,9 +127,10 @@ index 72cd9aa..e5837d3 100644
          listOf(
              module { single { appIdentity } },
 diff --git a/media/media3/src/main/java/com/maxrave/media3/exoplayer/CrossfadeExoPlayerAdapter.kt b/media/media3/src/main/java/com/maxrave/media3/exoplayer/CrossfadeExoPlayerAdapter.kt
+index 45bbbf2..613c338 100644
 --- a/media/media3/src/main/java/com/maxrave/media3/exoplayer/CrossfadeExoPlayerAdapter.kt
 +++ b/media/media3/src/main/java/com/maxrave/media3/exoplayer/CrossfadeExoPlayerAdapter.kt
-@@ -3477,7 +3477,8 @@
+@@ -4391,7 +4391,8 @@ internal class CrossfadeExoPlayerAdapter(
  
                      if (watchdogFired) break
  
