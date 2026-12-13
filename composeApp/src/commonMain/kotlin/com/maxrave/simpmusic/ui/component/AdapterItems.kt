@@ -573,14 +573,18 @@ fun Content.homeCardAspectRatio(): Float {
     return if (!opensPage && wide) 16f / 9f else 1f
 }
 
-internal fun Content.playRadio(viewModel: BaseViewModel) {
+internal fun Content.playRadio(
+    viewModel: BaseViewModel,
+    radioLabel: String? = null,
+) {
     val firstQueue: Track = toTrack()
+    val resolvedLabel = radioLabel ?: getStringBlocking(Res.string.radio)
     viewModel.setQueueData(
         QueueData.Data(
             listTracks = arrayListOf(firstQueue),
             firstPlayedTrack = firstQueue,
             playlistId = "RDAMVM$videoId",
-            playlistName = "\"$title\" ${getStringBlocking(Res.string.radio)}",
+            playlistName = "\"$title\" $resolvedLabel",
             playlistType = PlaylistType.RADIO,
             continuation = null,
         ),

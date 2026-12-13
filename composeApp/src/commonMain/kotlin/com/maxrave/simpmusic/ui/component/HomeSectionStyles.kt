@@ -21,11 +21,14 @@ import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -33,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.home.Content
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
@@ -44,17 +49,34 @@ import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.LocalForcedDarkColorScheme
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS
-import com.maxrave.simpmusic.utils.THUMB_HERO_PX
+import com.maxrave.simpmusic.utils.THUMB_HEADER_HERO_PX
+import com.maxrave.simpmusic.utils.enqueueArtworkPrefetch
 import com.maxrave.simpmusic.utils.rememberOptimizedImageRequest
+import com.maxrave.simpmusic.utils.rememberRamFirstTransform
 import com.maxrave.simpmusic.viewModel.HomeViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.radio
 
 // The large card's target width. Fixed rather than a share of the row, so a wider row fits more
 // large cards instead of the same two stretched wider.
 private val HERO_TARGET_WIDTH = 360.dp
+private val DISCOVER_CARD_SHAPE = RoundedCornerShape(28.dp)
+
+@Immutable
+private data class DiscoverCardUi(
+    val content: Content,
+    val videoId: String,
+    val title: String,
+    val subtitle: String,
+    val thumbUrl: String?,
+    val isLive: Boolean,
+)
 
 /**
  * "Your daily discover" as ArchiveTune's hero carousel: large cards in the middle, narrow
@@ -71,8 +93,37 @@ fun HomeDiscoverSection(
     navController: NavController,
     homeViewModel: HomeViewModel,
 ) {
-    val songs = remember(data.contents) { data.contents.filterNotNull() }
-    if (songs.isEmpty()) return
+    val cards =
+        remember(data.contents) {
+            val playable =
+                data.contents
+                    .asSequence()
+                    .filterNotNull()
+                    .filter { !it.videoId.isNullOrBlank() }
+                    .distinctBy { it.videoId }
+                    .toList()
+            val squareOnly = playable.filter { it.homeCardAspectRatio() == 1f }
+            val chosen = squareOnly.ifEmpty { playable }
+            chosen.map { song ->
+                DiscoverCardUi(
+                    content = song,
+                    videoId = song.videoId.orEmpty(),
+                    title = song.title,
+                    subtitle =
+                        listOfNotNull(
+                            song.artists
+                                ?.toListName()
+                                ?.connectArtists()
+                                ?.takeIf { it.isNotBlank() },
+                            song.album?.name?.takeIf { it.isNotBlank() },
+                        ).joinToString(" • "),
+                    thumbUrl = song.thumbnails.lastOrNull()?.url,
+                    isLive = song.isLive,
+                )
+            }
+        }
+    if (cards.isEmpty()) return
+
     var sheetTrack by remember { mutableStateOf<Track?>(null) }
     sheetTrack?.let { track ->
         NowPlayingBottomSheet(
@@ -81,10 +132,17 @@ fun HomeDiscoverSection(
             navController = navController,
         )
     }
-    val state = rememberCarouselState { songs.size }
+
+    val state = rememberCarouselState { cards.size }
     // The carousel's own default, named so a mouse drag released on Desktop advances the same one card.
     val flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = state)
     val scope = rememberCoroutineScope()
+    val isDesktop = getPlatform() == Platform.Desktop
+    val radioLabel = stringResource(Res.string.radio)
+    val platformContext = LocalPlatformContext.current
+    val holderPainter = rememberHolderPainter()
+    val imageTransform = rememberRamFirstTransform(fallbackPlaceholder = holderPainter, error = holderPainter)
+
     val scrimColor = MaterialTheme.colorScheme.scrim
     val discoverScrimBrush =
         remember(scrimColor) {
@@ -94,105 +152,132 @@ fun HomeDiscoverSection(
                 startFraction = 0.45f,
             )
         }
+
+    // The scrim is dark in either theme, so resolve force-dark colors and typography once per
+    // section instead of instantiating MaterialExpressiveTheme per card.
+    val darkScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme
+    val darkTypo = typo(colorScheme = darkScheme, forceDark = true)
+    val titleStyle = darkTypo.headlineMedium
+    val subtitleStyle = darkTypo.bodyMedium
+    val titleColor = darkScheme.onSurface
+    val subtitleColor = darkScheme.onSurfaceVariant
+
+    LaunchedEffect(cards, state, platformContext) {
+        snapshotFlow { state.currentItem }
+            .distinctUntilChanged()
+            .collect { current ->
+                val start = (current - 1).coerceAtLeast(0)
+                val end = (current + 2).coerceAtMost(cards.lastIndex)
+                for (i in start..end) {
+                    enqueueArtworkPrefetch(
+                        platformContext = platformContext,
+                        rawUrl = cards[i].thumbUrl,
+                        targetPx = THUMB_HEADER_HERO_PX,
+                    )
+                }
+            }
+    }
+
     Column {
         HomeSectionHeader(data = data, navController = navController, onPlayAll = { homeViewModel.playAll(data) })
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // A phone narrower than two targets still gets one large card with neighbours beside it.
             val heroWidth = (maxWidth * 0.74f).coerceAtMost(HERO_TARGET_WIDTH)
+            val carouselModifier =
+                Modifier
+                    .fillMaxWidth()
+                    // The gap other shelves get from their cards' own 10dp top padding.
+                    .padding(top = 10.dp)
+                    .height(320.dp)
+                    .let { if (isDesktop) it.mouseDragScroll(state, flingBehavior) else it }
             HorizontalCenteredHeroCarousel(
                 state = state,
                 maxItemWidth = heroWidth,
                 itemSpacing = 8.dp,
                 flingBehavior = flingBehavior,
                 contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        // The gap other shelves get from their cards' own 10dp top padding.
-                        .padding(top = 10.dp)
-                        .height(320.dp)
-                        .mouseDragScroll(state, flingBehavior),
+                modifier = carouselModifier,
             ) { index ->
-                val song = songs[index]
+                val card = cards.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                 val info = carouselItemDrawInfo
                 // A neighbour is only brought to the middle; the middle card is the one that plays.
                 val play: () -> Unit = {
-                    if (info.isHero()) song.playRadio(homeViewModel) else scope.launch { state.animateScrollToItem(index) }
+                    if (info.isHero()) {
+                        card.content.playRadio(homeViewModel, radioLabel)
+                    } else {
+                        scope.launch { state.animateScrollToItem(index) }
+                    }
                 }
-                val (hoverModifier, hovered) = rememberCardHover(enabled = true)
-                val thumbUrl = song.thumbnails.lastOrNull()?.url
+                val (hoverModifier, hovered) =
+                    if (isDesktop) {
+                        rememberCardHover(enabled = true)
+                    } else {
+                        Modifier to false
+                    }
                 val imageRequest =
                     rememberOptimizedImageRequest(
-                        rawUrl = thumbUrl,
-                        targetPx = THUMB_HERO_PX,
+                        rawUrl = card.thumbUrl,
+                        targetPx = THUMB_HEADER_HERO_PX,
                         crossfadeMs = IMAGE_CROSSFADE_HERO_MS,
                     )
                 Box(
                     Modifier
                         .fillMaxSize()
                         .then(hoverModifier)
-                        .maskClip(RoundedCornerShape(28.dp))
+                        .maskClip(DISCOVER_CARD_SHAPE)
                         .combinedClickable(
                             onClick = play,
-                            onLongClick = { sheetTrack = song.toTrack() },
+                            onLongClick = { sheetTrack = card.content.toTrack() },
                         ),
                 ) {
                     AsyncImage(
                         model = imageRequest,
                         contentDescription = null,
-                        placeholder = rememberHolderPainter(),
-                        error = rememberHolderPainter(),
+                        transform = imageTransform,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().hoverZoom(hovered),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .let { if (isDesktop) it.hoverZoom(hovered) else it },
                     )
                     Box(
                         Modifier
                             .fillMaxSize()
                             .background(discoverScrimBrush),
                     )
-                    // The scrim is dark in either theme, so the text takes the app's force-dark styles.
-                    // Both colours are named: force-dark typo() paints headlineMedium and bodyMedium in its
-                    // #A8A8A8 body grey, which sinks into the scrim over a bright sleeve.
-                    ForceDarkContent {
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 20.dp, end = 64.dp, bottom = 20.dp),
-                        ) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 20.dp, end = 64.dp, bottom = 20.dp),
+                    ) {
+                        Text(
+                            text = card.title,
+                            // The size of Home's section titles (HomeSectionHeader).
+                            style = titleStyle,
+                            color = titleColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (card.isLive) {
+                                LiveBadge(modifier = Modifier.padding(end = 6.dp))
+                            }
                             Text(
-                                text = song.title,
-                                // The size of Home's section titles (HomeSectionHeader).
-                                style = typo().headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
+                                text = card.subtitle,
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (song.isLive) {
-                                    LiveBadge(modifier = Modifier.padding(end = 6.dp))
-                                }
-                                Text(
-                                    text =
-                                        listOfNotNull(
-                                            song.artists
-                                                .toListName()
-                                                .connectArtists()
-                                                .takeIf { it.isNotBlank() },
-                                            song.album?.name?.takeIf { it.isNotBlank() },
-                                        ).joinToString(" • "),
-                                    style = typo().bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
                     }
-                    HoverPlayButton(visible = hovered && info.isHero(), onClick = play)
+                    if (isDesktop) {
+                        HoverPlayButton(visible = hovered && info.isHero(), onClick = play)
+                    }
                 }
             }
         }
-        if (getPlatform() == Platform.Desktop) {
+        if (isDesktop) {
             HorizontalScrollBar(
                 modifier =
                     Modifier
@@ -201,7 +286,7 @@ fun HomeDiscoverSection(
                         // cards' own bottom padding is added here.
                         .padding(start = 16.dp, top = 10.dp, end = 16.dp),
                 scrollState = state,
-                itemCount = songs.size,
+                itemCount = cards.size,
             )
         }
     }

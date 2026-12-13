@@ -112,6 +112,7 @@ import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
+import com.maxrave.domain.data.model.home.isDailyDiscoverShelf
 import com.maxrave.domain.data.model.home.isQuickPicksShelf
 import com.maxrave.domain.data.model.home.normalizeQuickPicksShelves
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -818,7 +819,7 @@ fun HomeScreen(
                             contentType = { index, item ->
                                 when {
                                     index == 0 && isQuickPicks(item) -> "quick_picks"
-                                    item.isSongCardShelf() -> "discover"
+                                    item.isDiscoverCarouselShelf() -> "discover"
                                     else -> "shelf"
                                 }
                             },
@@ -857,7 +858,7 @@ fun HomeScreen(
                                             navController = navController,
                                             viewModel = viewModel,
                                         )
-                                    } else if (item.isSongCardShelf()) {
+                                    } else if (item.isDiscoverCarouselShelf()) {
                                         HomeDiscoverSection(
                                             data = item,
                                             navController = navController,
@@ -1423,14 +1424,23 @@ private fun AccountAvatar(
 // column stretched across the whole screen, so every row there is capped instead.
 private val LandscapeGridItemMaxWidth = 400.dp
 
-// A card shelf of songs only that leads to no page of its own ("Your daily discover"). List shelves
-// (Quick picks, Heard in Shorts) carry itemsPerColumn and keep their own look; a shelf with a More
-// page (Listen again can be all songs) keeps its cards; videos draw as wide cards, so never match.
-private fun HomeItem.isSongCardShelf(): Boolean =
-    itemsPerColumn == null &&
-        moreEndpoint == null &&
-        contents.isNotEmpty() &&
-        contents.all { it != null && !it.videoId.isNullOrEmpty() && it.homeCardAspectRatio() == 1f }
+// A card shelf of songs ("Your daily discover" / "Suas descobertas diárias"). Native Daily
+// Discover shelves keep the hero carousel even if YouTube mixes 16:9 clips or sends a More endpoint;
+// untitled song card shelves fall back to the >= 75% square-art threshold while excluding Quick picks,
+// Heard in Shorts (itemsPerColumn), albums/playlists, and 16:9 video shelves.
+internal fun HomeItem.isDiscoverCarouselShelf(): Boolean {
+    if (isQuickPicksShelf()) return false
+    val nonNull = contents.filterNotNull()
+    if (nonNull.isEmpty()) return false
+    val playableSongs = nonNull.filter { !it.videoId.isNullOrBlank() }
+    if (playableSongs.isEmpty()) return false
+    if (isDailyDiscoverShelf()) {
+        return playableSongs.any { it.homeCardAspectRatio() == 1f }
+    }
+    if (itemsPerColumn != null || moreEndpoint != null) return false
+    val squareSongCount = playableSongs.count { it.homeCardAspectRatio() == 1f }
+    return squareSongCount > 0 && squareSongCount * 4 >= nonNull.size * 3
+}
 
 @ExperimentalFoundationApi
 @Composable
