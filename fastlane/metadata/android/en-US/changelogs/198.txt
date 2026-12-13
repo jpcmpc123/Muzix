@@ -1,0 +1,4 @@
+- New clean Android FOSS build (Muzix-foss-*) ready for IzzyOnDroid and F-Droid: no Sentry, no Google Play Services Cast, no DEPENDENCY_INFO_BLOCK, no REQUEST_INSTALL_PACKAGES, and opt-in update checks
+- Variant-aware update selector keeps full users on full APKs and foss users on foss APKs
+- Updated README ("What's new compared to SimpMusic?") and Fastlane metadata with official Muzix icon & screenshots
+- Removed development assistant files from the main branch root

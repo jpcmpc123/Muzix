@@ -49,3 +49,9 @@ sentry.properties
 /desktopApp/generated.conveyor.conf
 # Conveyor output directory
 /output/
+
+# Local AI assistant / session state
+/.claude/
+/CLAUDE.md
+/PROGRESS.md
+/skills-lock.json

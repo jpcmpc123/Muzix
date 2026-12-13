@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- FOSS builds rely on IzzyOnDroid / F-Droid / Obtainium / browser for updates -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <meta-data
+            android:name="io.sentry.auto-init"
+            tools:node="remove" />
+    </application>
+</manifest>

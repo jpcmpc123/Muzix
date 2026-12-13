@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.maxrave.domain.data.model.update.ReleaseAsset
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.BuildKonfig
 import com.maxrave.simpmusic.utils.isAllowedUpdateDownloadUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ private fun File.sha256Hex(): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-actual fun supportsInAppApkUpdate(): Boolean = true
+actual fun supportsInAppApkUpdate(): Boolean = BuildKonfig.isFullBuild
 
 actual fun deviceSupportedAbis(): List<String> = Build.SUPPORTED_ABIS.toList()
 

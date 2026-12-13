@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="androidApp/src/main/res/drawable/app_icon.png" alt="Muzix" width="140" />
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Muzix" width="140" />
   <h1>Muzix</h1>
   <p><strong>Free, ad-free YouTube Music client &amp; local audio player for Android</strong></p>
   <p>
@@ -16,6 +16,8 @@
   <p>
     <a href="https://github.com/jpcmpc123/Muzix/releases/latest"><strong>⬇️ Download Latest APK</strong></a>
     &nbsp;·&nbsp;
+    <a href="#whats-new-compared-to-simpmusic">What's New</a>
+    &nbsp;·&nbsp;
     <a href="#screenshots">Screenshots</a>
     &nbsp;·&nbsp;
     <a href="#features">Features</a>
@@ -29,6 +31,19 @@
 ---
 
 **Muzix** is an open-source Android music player (GPLv3, based on SimpMusic) that combines **ad-free YouTube Music / YouTube streaming** with a built-in **On-Device local music player**, an **audiophile Float32 audio pipeline**, **synced & translated lyrics**, and **four customizable Now Playing styles**.
+
+## What's new compared to SimpMusic?
+
+Muzix builds upon upstream SimpMusic with an independent audio engine, local playback, UI customization, and clean FOSS packaging:
+
+| Area | What Muzix adds / improves |
+|---|---|
+| **Audiophile Float32 DSP & Parametric EQ** | Dedicated Float32 pipeline with **10-band Vicanek parametric EQ** + custom saved profiles, **AutoEq** headphone presets (live preview & save), **cut-only linear ReplayGain**, **−1.0 dBTP lookahead limiter** with live **Gain Reduction (GR) meter**, **3-mode Bass Mono** (`Off` / `On` / `Auto`), Delay, Reverb, and Cast DSP bypass banner |
+| **On-Device Local Music Player** | Dedicated **On Device** tab for local files (**MP3, M4A/MP4, FLAC, OGG/Opus, WAV, AAC, WebM, AMR, AC3/AC4**) browsable by Songs, Folders, Artists, and Albums |
+| **4 Now Playing Styles & OLED UI** | Choose between **Spotify**, **Material 3 Expressive**, **Apple Music**, and **SoundCloud** layouts, **Pure Black OLED** theme, collapsing YouTube Music Library chip bar, optimized native **Daily Discover** hero carousel, and persistent `SmoothMarqueeText` |
+| **Offline Resilience & Smart Downloads** | `CollectionDownloadCoordinator` with safe cancel/remove UX, automatic offline mode surfacing cached songs in Downloads, network switch & `MediaCodec 4006` error recovery, and 4-tier **Quick picks** fallback filtering OMV/UGC clips |
+| **Song Recognition & Synced Lyrics** | Built-in microphone **Song Recognition** (+ Quick Settings tile) and multi-engine synced lyrics (**LRCLIB, SimpMusic Lyrics, BetterLyrics, Spotify, Paxsenix, YouTube Transcript**) with native **TTML & DeepL** translation |
+| **Clean FOSS Build & Windows Desktop** | Dedicated **`foss`** Android build (no Sentry, no Google Play Services Cast, no `DEPENDENCY_INFO_BLOCK`, no `REQUEST_INSTALL_PACKAGES`, opt-in updater) alongside **`full`**, native **Windows x64** installers (`.msi` + `.zip`), and independent package ID (`com.jpcmpc123.muzix`) that installs side-by-side with SimpMusic |
 
 ## Screenshots
 
@@ -79,19 +94,28 @@
 
 ## Installation
 
-Muzix is distributed exclusively through **[GitHub Releases](https://github.com/jpcmpc123/Muzix/releases/latest)**.
+Muzix builds are published through **[GitHub Releases](https://github.com/jpcmpc123/Muzix/releases/latest)** (Android APKs + Windows x64 `.msi` / portable `.zip`).
 
-### Which APK should I download?
+### Full vs. FOSS Variants
+
+| Variant | What's included | Best for |
+|---|---|---|
+| **`Muzix-full-*`** | Includes Google Cast support, Last.fm integration, Sentry crash reporting, and automatic in-app GitHub Releases updater | General Android users downloading directly from GitHub Releases |
+| **`Muzix-foss-*`** | **100% FOSS:** strips Google Play Services Cast, Sentry, `DEPENDENCY_INFO_BLOCK`, and `REQUEST_INSTALL_PACKAGES`; auto-update checks are **opt-in (off by default)** | **IzzyOnDroid / F-Droid / Obtainium** and users who want zero proprietary dependencies |
+
+### Which architecture APK should I download?
 
 | APK File | Best For |
 |---|---|
-| `Muzix-full-arm64-v8a-release.apk` | **Most modern Android phones (Recommended — smallest download)** |
-| `Muzix-full-armeabi-v7a-release.apk` | Older 32-bit ARM Android devices |
-| `Muzix-full-x86_64-release.apk` | x86_64 emulators / tablets / Chromebooks |
-| `Muzix-full-universal-release.apk` | Works on all Android architectures |
+| `Muzix-<variant>-arm64-v8a-release.apk` | **Most modern Android phones (Recommended — smallest download)** |
+| `Muzix-<variant>-armeabi-v7a-release.apk` | Older 32-bit ARM Android devices |
+| `Muzix-<variant>-x86_64-release.apk` | x86_64 emulators / tablets / Chromebooks |
+| `Muzix-<variant>-universal-release.apk` | Works on all Android architectures |
+
+*(Replace `<variant>` with `full` or `foss`.)*
 
 - Muzix uses package ID `com.jpcmpc123.muzix`, so it installs cleanly alongside other music apps (including official SimpMusic).
-- **Automatic updates:** You can check for updates inside the app or track this repository with **[Obtainium](https://github.com/ImranR98/Obtainium)** using `https://github.com/jpcmpc123/Muzix`.
+- **Updates:** `full` checks GitHub Releases automatically and supports in-app installation; `foss` defaults auto-checks to **off** (opt-in) and opens GitHub Releases in your browser when enabled, or can be tracked with **[Obtainium](https://github.com/ImranR98/Obtainium)** using `https://github.com/jpcmpc123/Muzix`.
 
 ## Privacy
 

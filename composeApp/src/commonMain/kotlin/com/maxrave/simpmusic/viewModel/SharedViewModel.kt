@@ -107,6 +107,7 @@ import com.maxrave.simpmusic.utils.LyricsPromo
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.utils.decodeLyricsPromos
 import com.maxrave.simpmusic.utils.decodePromos
+import com.maxrave.simpmusic.utils.resolveAutoCheckForUpdates
 import com.maxrave.simpmusic.utils.selectBestApkAsset
 import com.maxrave.simpmusic.utils.shownPromoIds
 import com.maxrave.simpmusic.utils.withShownPromo
@@ -3017,11 +3018,14 @@ class SharedViewModel(
         _reloadDestination.value = null
     }
 
-    fun shouldCheckForUpdate(): Boolean = runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE }
+    fun shouldCheckForUpdate(): Boolean =
+        runBlocking {
+            resolveAutoCheckForUpdates(dataStoreManager.getString("auto_check_for_updates").first())
+        }
 
     fun checkForUpdateIfEnabled() {
         viewModelScope.launch {
-            if (dataStoreManager.autoCheckForUpdates.first() == TRUE) {
+            if (resolveAutoCheckForUpdates(dataStoreManager.getString("auto_check_for_updates").first())) {
                 checkForUpdate()
             }
         }

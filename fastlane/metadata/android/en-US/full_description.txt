@@ -1,19 +1,10 @@
-Muzix — YouTube Music client for Android, based on SimpMusic (by maxrave-dev, licensed under GPLv3).
+Muzix — Open-source YouTube Music client & audiophile local audio player for Android (GPLv3, based on SimpMusic by maxrave-dev).
 
-<br><b>Features:</b>
+<br><b>What sets Muzix apart:</b>
 
-- Play music from YouTube Music or YouTube for free, without ads and in the background
-- Browsing Home, Charts, Podcast, Moods & Genre with YouTube Music data at high speed
-- Search everything on YouTube
-- Analyze your playing data, create custom playlists, and sync with YouTube Music
-- Spotify Canvas supported
-- Play 1080p video option with subtitle
-- AI song suggestions
-- Notifications from followed artists
-- Caching and offline playback support
-- Synced lyrics from SimpMusic Lyrics, LRCLIB, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA)
-- Personalize data and multi-YouTube-account support
-- Supports SponsorBlock and Return YouTube Dislike
-- Sleep Timer
-- Android Auto with online content
-- And many more!
+- Audiophile Float32 DSP pipeline with 10-band Vicanek parametric EQ, custom profiles, AutoEq headphone presets (live preview & save), cut-only linear ReplayGain, -1.0 dBTP lookahead limiter with live Gain Reduction meter, 3-mode Bass Mono (Off / On / Auto), Delay & Reverb
+- Built-in On-Device local music player supporting MP3, M4A/MP4, FLAC, OGG/Opus, WAV, AAC, WebM, AMR, AC3 & AC4, browsable by Songs, Folders, Artists & Albums
+- Four Now Playing styles (Spotify, Material 3 Expressive, Apple Music, SoundCloud), Pure Black OLED dark theme, collapsing Library chip bar, native Daily Discover carousel & persistent marquee
+- Offline resilience: automatic offline mode with cached downloads, safe collection download coordinator, network switch recovery & clean audio-only Quick picks
+- Built-in Song Recognition (+ Quick Settings tile) and multi-engine synced lyrics (LRCLIB, SimpMusic Lyrics, BetterLyrics, Spotify, Paxsenix, YouTube Transcript) with translation
+- Ad-free, tracker-free YouTube & YouTube Music streaming, Android Auto, widgets, SponsorBlock, Return YouTube Dislike, and clean FOSS builds

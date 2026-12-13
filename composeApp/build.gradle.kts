@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
+import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.BOOLEAN
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.INT
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
 import org.gradle.api.file.RelativePath
@@ -11,11 +12,10 @@ import java.util.Properties
 import java.util.zip.ZipInputStream
 
 val isFullBuild: Boolean =
-    try {
-        extra["isFullBuild"] == "true"
-    } catch (e: Exception) {
-        false
-    }
+    providers
+        .gradleProperty("isFullBuild")
+        .map { it.equals("true", ignoreCase = true) }
+        .getOrElse(false)
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -845,6 +845,7 @@ buildkonfig {
                 .toInt()
         buildConfigField(STRING, "versionName", versionName)
         buildConfigField(INT, "versionCode", "$versionCode")
+        buildConfigField(BOOLEAN, "isFullBuild", isFullBuild.toString())
 
         if (isFullBuild) {
             try {

@@ -1,1 +1,1 @@
-YouTube Music client for Android, based on SimpMusic
+Ad-free YouTube Music client & local player with Float32 EQ and synced lyrics

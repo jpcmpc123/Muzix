@@ -43,6 +43,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
+import com.maxrave.simpmusic.utils.resolveAutoCheckForUpdates
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -891,8 +892,8 @@ class SettingsViewModel(
 
     private fun getAutoCheckUpdate() {
         viewModelScope.launch {
-            dataStoreManager.autoCheckForUpdates.collect { autoCheckUpdate ->
-                _autoCheckUpdate.value = autoCheckUpdate == DataStoreManager.TRUE
+            dataStoreManager.getString("auto_check_for_updates").collect { stored ->
+                _autoCheckUpdate.value = resolveAutoCheckForUpdates(stored)
             }
         }
     }

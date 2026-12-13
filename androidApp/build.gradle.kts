@@ -1,11 +1,10 @@
 import java.util.Properties
 
 val isFullBuild: Boolean =
-    try {
-        extra["isFullBuild"] == "true"
-    } catch (e: Exception) {
-        false
-    }
+    providers
+        .gradleProperty("isFullBuild")
+        .map { it.equals("true", ignoreCase = true) }
+        .getOrElse(false)
 
 plugins {
     alias(libs.plugins.android.application)
@@ -80,6 +79,23 @@ android {
     bundle {
         language {
             enableSplit = false
+        }
+    }
+
+    dependenciesInfo {
+        // Exclude Google's encrypted binary dependency block (0x504b4453) from APKs/bundles for FOSS scanners.
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    if (!isFullBuild) {
+        sourceSets {
+            getByName("release") {
+                manifest.srcFile("src/foss/AndroidManifest.xml")
+            }
+            getByName("debug") {
+                manifest.srcFile("src/foss/AndroidManifest.xml")
+            }
         }
     }
 
@@ -189,7 +205,7 @@ sentry {
     org.set("simpmusic")
     projectName.set("android")
     ignoredFlavors.set(setOf("foss"))
-    ignoredBuildTypes.set(setOf("debug"))
+    ignoredBuildTypes.set(if (isFullBuild) setOf("debug") else setOf("debug", "release"))
     autoInstallation.enabled = false
     if (isFullBuild) {
         val token =

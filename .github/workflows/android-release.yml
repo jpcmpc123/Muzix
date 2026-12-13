@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  build-android-release:
-    name: Build & sign Muzix Android Release APKs
+  build-android-full:
+    name: Build & sign Muzix Android Full APKs
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,34 +56,215 @@ jobs:
         run: |
           printf '%s' "$BASE_64_SIGNING_KEY" | tr -d '\r\n ' | base64 -d > muzix.jks
 
-      - name: Update build product flavor
+      - name: Update build product flavor (full)
         run: |
-          echo "" >> ./gradle.properties
+          sed -i '/^isFullBuild=/d' ./gradle.properties
           echo "isFullBuild=true" >> ./gradle.properties
+          grep -q '^isFullBuild=true$' ./gradle.properties
 
       - name: Generate aboutLibraries.json
-        run: ./gradlew exportLibraryDefinitions
+        run: ./gradlew exportLibraryDefinitions -PisFullBuild=true
 
       - name: Run unit tests (lyrics, scraper, domain, data, composeApp)
         run: |
-          ./gradlew :lyricsService:jvmTest :kotlinYtmusicScraper:jvmTest :domain:jvmTest :composeApp:jvmTest --build-cache
-          ./gradlew :data:jvmTest --tests "com.maxrave.data.mapping.*" --tests "com.maxrave.data.repository.*" --build-cache
+          ./gradlew :lyricsService:jvmTest :kotlinYtmusicScraper:jvmTest :domain:jvmTest :composeApp:jvmTest -PisFullBuild=true --build-cache
+          ./gradlew :data:jvmTest --tests "com.maxrave.data.mapping.*" --tests "com.maxrave.data.repository.*" -PisFullBuild=true --build-cache
 
-      - name: Build and sign Muzix release APKs
+      - name: Build and sign Muzix full release APKs
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./build_and_sign_apk.sh --release --full
 
-      - name: Upload signed release APKs
+      - name: Upload signed full release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: muzix-release-apks
-          path: androidApp/build/outputs/apk/release/Muzix-*.apk
+          name: muzix-release-apks-full
+          path: androidApp/build/outputs/apk/release/Muzix-full-*.apk
+
+  build-android-foss:
+    name: Build, audit & sign Muzix Android FOSS APKs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Swap core submodule for the three-layers fix fork
+        run: |
+          rm -rf core
+          git clone --depth 1 --branch fix/playback-three-layers https://github.com/jpcmpc123/core.git core
+          if [ -s .github/patches/core-optimizations.patch ]; then
+            git -C core apply ../.github/patches/core-optimizations.patch
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+          cache: 'gradle'
+
+      - name: Write empty secrets for clean FOSS build
+        run: |
+          {
+            echo "SENTRY_DSN="
+            echo "SENTRY_AUTH_TOKEN="
+            echo "LASTFM_API_KEY="
+            echo "LASTFM_SECRET="
+            echo "DISCORD_CLIENT_ID="
+          } > ./local.properties
+
+      - name: Decode Muzix signing keystore
+        env:
+          BASE_64_SIGNING_KEY: ${{ secrets.BASE_64_SIGNING_KEY }}
+        run: |
+          printf '%s' "$BASE_64_SIGNING_KEY" | tr -d '\r\n ' | base64 -d > muzix.jks
+
+      - name: Update build product flavor (foss)
+        run: |
+          sed -i '/^isFullBuild=/d' ./gradle.properties
+          echo "isFullBuild=false" >> ./gradle.properties
+          grep -q '^isFullBuild=false$' ./gradle.properties
+
+      - name: Generate aboutLibraries.json
+        run: ./gradlew exportLibraryDefinitions -PisFullBuild=false
+
+      - name: Run composeApp FOSS unit tests
+        run: ./gradlew :composeApp:jvmTest -PisFullBuild=false --build-cache
+
+      - name: Build and sign Muzix FOSS release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./build_and_sign_apk.sh --release --foss
+
+      - name: Audit FOSS APKs (Signing Block, Manifest, Sentry & GMS Cast)
+        run: |
+          set -euo pipefail
+          AAPT2="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt2"
+          shopt -s nullglob
+          APKS=(androidApp/build/outputs/apk/release/Muzix-foss-*.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No Muzix-foss-*.apk files found to audit"
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            echo "=== Auditing FOSS compliance for $apk ==="
+            if "$AAPT2" dump permissions "$apk" | grep -q "REQUEST_INSTALL_PACKAGES"; then
+              echo "::error::$apk unexpectedly declares REQUEST_INSTALL_PACKAGES"
+              exit 1
+            fi
+            if "$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml | grep -q "io.sentry.auto-init"; then
+              echo "::error::$apk unexpectedly contains io.sentry.auto-init in AndroidManifest.xml"
+              exit 1
+            fi
+            python3 - "$apk" <<'PY'
+          import struct
+          import sys
+          import zipfile
+
+          apk_path = sys.argv[1]
+          DEPENDENCY_INFO_BLOCK_ID = 0x504B4453
+
+          with open(apk_path, "rb") as f:
+              data = f.read()
+
+          # Locate End of Central Directory (search backwards from tail, max 64KB comment + 22 bytes)
+          search_start = max(0, len(data) - 65557)
+          eocd_pos = data.rfind(b"PK\x05\x06", search_start)
+          assert eocd_pos != -1, f"EOCD not found in {apk_path}"
+          cd_offset = struct.unpack_from("<I", data, eocd_pos + 16)[0]
+
+          magic_start = cd_offset - 16
+          assert data[magic_start:cd_offset] == b"APK Sig Block 42", (
+              f"Missing APK Signing Block magic before central directory in {apk_path}"
+          )
+          block_size_footer = struct.unpack_from("<Q", data, magic_start - 8)[0]
+          block_start = cd_offset - block_size_footer - 8
+          block_size_header = struct.unpack_from("<Q", data, block_start)[0]
+          assert block_size_header == block_size_footer, (
+              f"APK Signing Block size mismatch in {apk_path}: {block_size_header} != {block_size_footer}"
+          )
+
+          pos = block_start + 8
+          end_pairs = magic_start - 8
+          block_ids = []
+          while pos < end_pairs:
+              pair_len = struct.unpack_from("<Q", data, pos)[0]
+              block_id = struct.unpack_from("<I", data, pos + 8)[0]
+              block_ids.append(block_id)
+              pos += 8 + pair_len
+
+          assert block_ids, f"No signing blocks parsed in {apk_path}"
+          print("  Signing Block IDs:", [hex(i) for i in block_ids])
+          assert DEPENDENCY_INFO_BLOCK_ID not in block_ids, (
+              f"Forbidden DEPENDENCY_INFO_BLOCK (0x504b4453) present in {apk_path}"
+          )
+
+          with zipfile.ZipFile(apk_path, "r") as zf:
+              names = zf.namelist()
+              bad_meta = [n for n in names if n.endswith("sentry-debug-meta.properties")]
+              assert not bad_meta, f"Found Sentry debug meta inside {apk_path}: {bad_meta}"
+              dex_files = [n for n in names if n.startswith("classes") and n.endswith(".dex")]
+              assert dex_files, f"No classes*.dex found in {apk_path}"
+              for dex_name in dex_files:
+                  dex = zf.read(dex_name)
+                  assert b"Lio/sentry/" not in dex, f"Found Sentry classes in {apk_path}:{dex_name}"
+                  assert b"Lcom/google/android/gms/cast/" not in dex, (
+                      f"Found Google Cast SDK classes in {apk_path}:{dex_name}"
+                  )
+          print(f"  FOSS audit passed for {apk_path}")
+          PY
+          done
+
+      - name: Upload signed FOSS release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzix-release-apks-foss
+          path: androidApp/build/outputs/apk/release/Muzix-foss-*.apk
+
+  publish-release:
+    name: Publish Android APKs to GitHub Release
+    needs: [build-android-full, build-android-foss]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Download full APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: muzix-release-apks-full
+          path: release-apks
+
+      - name: Download FOSS APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: muzix-release-apks-foss
+          path: release-apks
+
+      - name: Verify full and FOSS APK sets
+        run: |
+          set -euo pipefail
+          ls -lh release-apks/
+          FULL_COUNT=$(find release-apks -maxdepth 1 -name 'Muzix-full-*.apk' | wc -l)
+          FOSS_COUNT=$(find release-apks -maxdepth 1 -name 'Muzix-foss-*.apk' | wc -l)
+          echo "Full APKs: $FULL_COUNT | FOSS APKs: $FOSS_COUNT"
+          test "$FULL_COUNT" -ge 4
+          test "$FOSS_COUNT" -ge 4
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -96,10 +277,10 @@ jobs:
             printf 'Muzix %s\n\nBaseado no SimpMusic, de maxrave-dev, licenciado sob a GPLv3.\n' "$TAG" > "$NOTES_FILE"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" --clobber androidApp/build/outputs/apk/release/Muzix-*.apk
+            gh release upload "$TAG" --clobber release-apks/Muzix-*.apk
           else
             gh release create "$TAG" \
               --title "Muzix ${TAG}" \
               --notes-file "$NOTES_FILE" \
-              androidApp/build/outputs/apk/release/Muzix-*.apk
+              release-apks/Muzix-*.apk
           fi

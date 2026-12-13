@@ -65,6 +65,12 @@ while [[ "$#" -gt 0 ]]; do
   shift
 done
 
+if [ "$BUILD_VARIANT" = "foss" ]; then
+  IS_FULL_BUILD="false"
+else
+  IS_FULL_BUILD="true"
+fi
+
 # Set derived variables based on selected options
 APK_OUTPUT_DIR="./$MODULE/build/outputs/apk/$BUILD_TYPE"
 SIGNED_APK_OUTPUT_DIR="./$MODULE/build/outputs/apk/$BUILD_TYPE"
@@ -83,14 +89,15 @@ echo "===================="
 echo "Building APK Process"
 echo "===================="
 echo "Build Type: $BUILD_TYPE"
+echo "Build Variant: $BUILD_VARIANT (isFullBuild=$IS_FULL_BUILD)"
 echo "===================="
 
 # Step 1: Build the APK
 echo "[Step 1] Building APK..."
 if [ "$BUILD_TYPE" = "release" ]; then
-  ./gradlew "$MODULE":assembleRelease --build-cache -x lintVitalAnalyzeRelease
+  ./gradlew "$MODULE":assembleRelease -PisFullBuild="$IS_FULL_BUILD" --build-cache -x lintVitalAnalyzeRelease
 else
-  ./gradlew "$MODULE":assemble"$BUILD_TYPE" --build-cache
+  ./gradlew "$MODULE":assemble"$BUILD_TYPE" -PisFullBuild="$IS_FULL_BUILD" --build-cache
 fi
 echo "APK built successfully."
 

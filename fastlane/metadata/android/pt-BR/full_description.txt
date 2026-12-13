@@ -1,0 +1,10 @@
+Muzix — Cliente open-source do YouTube Music e player local audiófilo para Android (GPLv3, baseado no SimpMusic por maxrave-dev).
+
+<br><b>Diferenciais do Muzix:</b>
+
+- Pipeline de áudio Float32 com equalizador paramétrico Vicanek de 10 bandas, perfis salvos, presets AutoEq para fones (preview ao vivo e salvar), ReplayGain linear cut-only, Limiter lookahead -1.0 dBTP com medidor de redução de ganho (GR) ao vivo, Bass Mono em 3 modos (Desligado / Ligado / Automático), Delay e Reverb
+- Player local On-Device integrado para MP3, M4A/MP4, FLAC, OGG/Opus, WAV, AAC, WebM, AMR, AC3 e AC4 organizado por Músicas, Pastas, Artistas e Álbuns
+- 4 estilos de Now Playing (Spotify, Material 3 Expressive, Apple Music e SoundCloud), tema Pure Black OLED, barra de filtros na Biblioteca, carrossel nativo de Descobertas diárias e letreiro contínuo
+- Downloads resilientes e modo offline automático com músicas em cache unificadas, recuperação automática ao trocar de rede e Escolhas rápidas limpas
+- Reconhecimento de músicas integrado (+ atalho nos Ajustes Rápidos) e letras sincronizadas de múltiplas fontes (LRCLIB, SimpMusic Lyrics, BetterLyrics, Spotify, Paxsenix e YouTube) com tradução
+- Streaming sem anúncios e sem rastreadores, Android Auto, widgets, SponsorBlock, Return YouTube Dislike e variante 100% FOSS

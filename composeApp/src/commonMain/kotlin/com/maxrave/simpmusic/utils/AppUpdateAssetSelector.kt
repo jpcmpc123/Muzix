@@ -2,6 +2,8 @@ package com.maxrave.simpmusic.utils
 
 import com.maxrave.domain.data.model.update.ReleaseAsset
 import com.maxrave.domain.data.model.update.UpdateData
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.BuildKonfig
 import com.maxrave.simpmusic.Platform
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -21,12 +23,27 @@ private val ALLOWED_UPDATE_HOSTS =
     )
 
 /**
- * Picks the smallest matching `.apk` release asset for the device's ABI list, falling back to
- * a universal APK if no ABI-specific build is present.
+ * Resolves whether automatic startup update checks are enabled.
+ * Explicit user choices always win; unset defaults to enabled on full builds and opt-in (off) on FOSS builds.
+ */
+internal fun resolveAutoCheckForUpdates(
+    storedValue: String?,
+    isFullBuild: Boolean = BuildKonfig.isFullBuild,
+): Boolean =
+    when (storedValue) {
+        DataStoreManager.TRUE -> true
+        DataStoreManager.FALSE -> false
+        else -> isFullBuild
+    }
+
+/**
+ * Picks the smallest matching `.apk` release asset for the device's ABI list, filtering by build
+ * variant (`-foss-` vs `-full-`) when available and falling back to a universal APK if needed.
  */
 internal fun selectBestApkAsset(
     assets: List<ReleaseAsset>,
     supportedAbis: List<String>,
+    preferFoss: Boolean = !BuildKonfig.isFullBuild,
 ): ReleaseAsset? {
     val apkAssets =
         assets.filter {
@@ -35,19 +52,23 @@ internal fun selectBestApkAsset(
         }
     if (apkAssets.isEmpty()) return null
 
+    val variantMarker = if (preferFoss) "-foss-" else "-full-"
+    val variantAssets = apkAssets.filter { variantMarker in it.name.lowercase() }
+    val candidates = variantAssets.ifEmpty { apkAssets }
+
     for (abi in supportedAbis) {
         val normalizedAbi = abi.trim().lowercase()
         if (normalizedAbi.isEmpty()) continue
         val exactMatch =
-            apkAssets.firstOrNull { asset ->
+            candidates.firstOrNull { asset ->
                 val lower = asset.name.lowercase()
                 "-$normalizedAbi-" in lower || "-$normalizedAbi." in lower
             }
         if (exactMatch != null) return exactMatch
     }
 
-    return apkAssets.firstOrNull { "universal" in it.name.lowercase() }
-        ?: apkAssets.singleOrNull()
+    return candidates.firstOrNull { "universal" in it.name.lowercase() }
+        ?: candidates.singleOrNull()
 }
 
 internal fun isDesktopAssetForOs(

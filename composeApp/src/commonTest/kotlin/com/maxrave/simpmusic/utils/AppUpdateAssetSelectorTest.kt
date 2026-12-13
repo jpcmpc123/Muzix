@@ -166,4 +166,53 @@ class AppUpdateAssetSelectorTest {
         assertFalse(isNewerRelease(current = "1.0.84", tag = "desktop-v1.0.84"))
         assertFalse(isNewerRelease(current = "1.0.84", tag = "windows-v1.0.83"))
     }
+
+    @Test
+    fun `selectBestApkAsset separates full and foss assets when both exist in the same release`() {
+        val mixedAssets =
+            listOf(
+                // Alphabetically, -foss- appears before -full- in GitHub release assets
+                ReleaseAsset(
+                    name = "Muzix-foss-arm64-v8a-release.apk",
+                    downloadUrl = "https://github.com/jpcmpc123/Muzix/releases/download/v1.0.98/Muzix-foss-arm64-v8a-release.apk",
+                ),
+                ReleaseAsset(
+                    name = "Muzix-foss-universal-release.apk",
+                    downloadUrl = "https://github.com/jpcmpc123/Muzix/releases/download/v1.0.98/Muzix-foss-universal-release.apk",
+                ),
+                ReleaseAsset(
+                    name = "Muzix-full-arm64-v8a-release.apk",
+                    downloadUrl = "https://github.com/jpcmpc123/Muzix/releases/download/v1.0.98/Muzix-full-arm64-v8a-release.apk",
+                ),
+                ReleaseAsset(
+                    name = "Muzix-full-universal-release.apk",
+                    downloadUrl = "https://github.com/jpcmpc123/Muzix/releases/download/v1.0.98/Muzix-full-universal-release.apk",
+                ),
+            )
+
+        val pickedForFull = selectBestApkAsset(mixedAssets, listOf("arm64-v8a"), preferFoss = false)
+        assertNotNull(pickedForFull)
+        assertEquals("Muzix-full-arm64-v8a-release.apk", pickedForFull.name)
+
+        val pickedForFoss = selectBestApkAsset(mixedAssets, listOf("arm64-v8a"), preferFoss = true)
+        assertNotNull(pickedForFoss)
+        assertEquals("Muzix-foss-arm64-v8a-release.apk", pickedForFoss.name)
+
+        val pickedFullFallback = selectBestApkAsset(mixedAssets, listOf("riscv64"), preferFoss = false)
+        assertNotNull(pickedFullFallback)
+        assertEquals("Muzix-full-universal-release.apk", pickedFullFallback.name)
+
+        val pickedFossFallback = selectBestApkAsset(mixedAssets, listOf("riscv64"), preferFoss = true)
+        assertNotNull(pickedFossFallback)
+        assertEquals("Muzix-foss-universal-release.apk", pickedFossFallback.name)
+    }
+
+    @Test
+    fun `resolveAutoCheckForUpdates defaults to on for full and opt-in off for foss while honoring explicit preference`() {
+        assertTrue(resolveAutoCheckForUpdates(storedValue = null, isFullBuild = true))
+        assertFalse(resolveAutoCheckForUpdates(storedValue = null, isFullBuild = false))
+
+        assertTrue(resolveAutoCheckForUpdates(storedValue = "TRUE", isFullBuild = false))
+        assertFalse(resolveAutoCheckForUpdates(storedValue = "FALSE", isFullBuild = true))
+    }
 }

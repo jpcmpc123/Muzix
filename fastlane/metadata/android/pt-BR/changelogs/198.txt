@@ -1,0 +1,4 @@
+- Nova variante Android FOSS limpa (Muzix-foss-*) pronta para IzzyOnDroid e F-Droid: sem Sentry, sem Google Cast, sem DEPENDENCY_INFO_BLOCK, sem REQUEST_INSTALL_PACKAGES e atualização opt-in
+- Seletor de atualização por variante mantém usuários full em APKs full e usuários foss em APKs foss
+- README atualizado ("What's new compared to SimpMusic?") e metadados Fastlane com ícone e capturas oficiais do Muzix
+- Remoção de arquivos auxiliares de desenvolvimento da raiz da branch principal

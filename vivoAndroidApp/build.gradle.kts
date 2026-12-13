@@ -8,11 +8,10 @@ import java.util.Properties
 // Everything except the package and the ABI mirrors androidApp/build.gradle.kts: keep the two in step.
 
 val isFullBuild: Boolean =
-    try {
-        extra["isFullBuild"] == "true"
-    } catch (e: Exception) {
-        false
-    }
+    providers
+        .gradleProperty("isFullBuild")
+        .map { it.equals("true", ignoreCase = true) }
+        .getOrElse(false)
 
 plugins {
     alias(libs.plugins.android.application)
@@ -80,6 +79,11 @@ android {
         ndk {
             abiFilters.add("arm64-v8a")
         }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     sourceSets {
