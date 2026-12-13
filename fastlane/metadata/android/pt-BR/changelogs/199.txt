@@ -1,0 +1,4 @@
+- Rádio ao clicar em música otimizada para 1 requisição (com fallback) e filtro de áudio já nas primeiras 50 faixas
+- Pré-filtragem de faixas explícitas na montagem da fila quando desativadas nas configurações
+- Fila Contínua destravada em Favoritas, Mais Tocadas, Em Cache, Recap e Analytics, mantendo Baixadas, On-Device e Podcasts sempre finitos
+- Músicas Populares do Artista em sequência, correção de índice nas Sugestões locais e paridade Desktop/JVM no player

@@ -1,0 +1,4 @@
+- Faster 1-RTT SONG_CLICK radio lookup with automatic fallback & initial radio audio filtering
+- Pre-filter explicit tracks cleanly during queue assembly when disabled in settings
+- Unlock Endless Queue for Favorites, Most Played, Cached, Recap & Analytics while keeping Downloads, On-Device audio, and Podcasts strictly finite
+- Queue Artist Popular tracks sequentially, fix local playlist suggestion track index, and bring Desktop/JVM queue & toggleRadio parity with Android
