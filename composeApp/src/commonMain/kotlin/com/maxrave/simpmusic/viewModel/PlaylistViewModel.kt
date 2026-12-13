@@ -1017,9 +1017,9 @@ class PlaylistViewModel(
             QueueData.Data(
                 listTracks = ArrayList(list),
                 firstPlayedTrack = track,
-                playlistId = "RDAMVM${track.videoId}",
+                playlistId = null,
                 playlistName = "${getString(Res.string.playlist)} \"${data.title}\" ${getString(Res.string.suggest)}",
-                playlistType = PlaylistType.RADIO,
+                playlistType = PlaylistType.PLAYLIST,
                 continuation = null,
             ),
         )

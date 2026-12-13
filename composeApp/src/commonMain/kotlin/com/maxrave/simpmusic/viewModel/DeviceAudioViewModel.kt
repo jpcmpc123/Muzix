@@ -277,6 +277,7 @@ class DeviceAudioViewModel(
                     playlistName = queueTitle,
                     playlistType = PlaylistType.LOCAL_PLAYLIST,
                     continuation = null,
+                    allowEndlessQueue = false,
                 ),
             )
             mediaPlayerHandler.loadMediaItem(

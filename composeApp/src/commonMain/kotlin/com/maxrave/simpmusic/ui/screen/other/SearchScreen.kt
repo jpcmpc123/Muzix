@@ -598,6 +598,7 @@ fun SearchScreen(
                             playlistName = deviceQueueTitle,
                             playlistType = PlaylistType.LOCAL_PLAYLIST,
                             continuation = null,
+                            allowEndlessQueue = false,
                         ),
                     )
                     searchViewModel.loadMediaItem(first, Config.PLAYLIST_CLICK, index)

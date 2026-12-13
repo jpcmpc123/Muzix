@@ -991,12 +991,13 @@ class LocalPlaylistViewModel(
             is LocalPlaylistUIEvent.SuggestionsItemClick -> {
                 val suggestionsList = uiState.value.suggestions?.songs ?: return
                 val clickedSong = suggestionsList.find { it.videoId == ev.videoId } ?: return
+                val clickedIndex = suggestionsList.indexOfFirst { it.videoId == clickedSong.videoId }.coerceAtLeast(0)
 
                 setQueueData(
                     QueueData.Data(
                         listTracks = suggestionsList.toCollection(ArrayList()),
                         firstPlayedTrack = clickedSong,
-                        playlistId = "RDAMVM${clickedSong.videoId}",
+                        playlistId = null,
                         playlistName = "${
                             getString(
                                 Res.string.playlist,
@@ -1004,14 +1005,14 @@ class LocalPlaylistViewModel(
                         } \"${uiState.value.title}\" ${
                             getString(Res.string.suggest)
                         }",
-                        playlistType = PlaylistType.RADIO,
+                        playlistType = PlaylistType.PLAYLIST,
                         continuation = null,
                     ),
                 )
                 loadMediaItem(
                     clickedSong,
                     Config.PLAYLIST_CLICK,
-                    0,
+                    clickedIndex,
                 )
             }
 

@@ -832,6 +832,7 @@ class LibraryViewModel(
                     playlistName = queueTitle,
                     playlistType = com.maxrave.domain.mediaservice.handler.PlaylistType.LOCAL_PLAYLIST,
                     continuation = null,
+                    allowEndlessQueue = false,
                 ),
             )
             mediaPlayerHandler.loadMediaItem(

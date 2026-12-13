@@ -276,8 +276,9 @@ class PodcastViewModel(
                             firstPlayedTrack = firstEpisode.toTrack(),
                             playlistId = event.podcastId,
                             playlistName = "Podcast \"${podcastData.title}\"",
-                            playlistType = PlaylistType.PLAYLIST,
+                            playlistType = PlaylistType.PODCAST,
                             continuation = null,
+                            allowEndlessQueue = false,
                         )
                     setQueueData(queueData)
                     loadMediaItem(
@@ -302,8 +303,9 @@ class PodcastViewModel(
                             firstPlayedTrack = firstPlayItem.toTrack(),
                             playlistId = event.podcastId,
                             playlistName = "Podcast \"${podcastData.title}\"",
-                            playlistType = PlaylistType.PLAYLIST,
+                            playlistType = PlaylistType.PODCAST,
                             continuation = null,
+                            allowEndlessQueue = false,
                         )
                     setQueueData(queueData)
                     loadMediaItem(
@@ -325,8 +327,9 @@ class PodcastViewModel(
                         firstPlayedTrack = episode.toTrack(),
                         playlistId = event.podcastId,
                         playlistName = "Podcast \"${podcastData.title}\"",
-                        playlistType = PlaylistType.PLAYLIST,
+                        playlistType = PlaylistType.PODCAST,
                         continuation = null,
+                        allowEndlessQueue = false,
                     )
                 setQueueData(queueData)
                 loadMediaItem(

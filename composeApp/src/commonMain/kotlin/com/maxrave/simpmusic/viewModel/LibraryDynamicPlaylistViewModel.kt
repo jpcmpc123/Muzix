@@ -325,6 +325,7 @@ class LibraryDynamicPlaylistViewModel(
                 playlistName = playlistName(type),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
+                allowEndlessQueue = isEndlessQueueAllowed(type),
             ),
         )
         loadMediaItem(
@@ -333,6 +334,10 @@ class LibraryDynamicPlaylistViewModel(
             targetList.indexOf(playTrack).coerceAtLeast(0),
         )
     }
+
+    private fun isEndlessQueueAllowed(type: LibraryDynamicPlaylistType): Boolean =
+        type != LibraryDynamicPlaylistType.Downloaded &&
+            type != LibraryDynamicPlaylistType.StandaloneDownloaded
 
     private fun getSongList(type: LibraryDynamicPlaylistType): List<SongEntity> =
         when (type) {
@@ -357,6 +362,7 @@ class LibraryDynamicPlaylistViewModel(
                 playlistName = playlistName(type),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
+                allowEndlessQueue = isEndlessQueueAllowed(type),
             ),
         )
         loadMediaItem(
@@ -379,6 +385,7 @@ class LibraryDynamicPlaylistViewModel(
                 playlistName = playlistName(type),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
+                allowEndlessQueue = isEndlessQueueAllowed(type),
             ),
         )
         loadMediaItem(

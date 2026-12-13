@@ -1002,7 +1002,7 @@ private fun ArtistSections(
                     if (popularSongIds.isEmpty()) flowOf(emptyList()) else songRepository.getSongsByListVideoId(popularSongIds)
                 }.collectAsStateWithLifecycle(initialValue = emptyList())
                 val localSongById = remember(localSongs) { localSongs.associateBy { it.videoId } }
-                state.data.popularSongs.forEach { song ->
+                state.data.popularSongs.forEachIndexed { index, song ->
                     SongFullWidthItems(
                         forceDark = true,                        track = song, localSongOverride = localSongById[song.videoId], hasLocalSongOverride = true,
                         isPlaying = song.videoId == playingTrack,
@@ -1011,20 +1011,20 @@ private fun ArtistSections(
                             onTrackMore(song)
                         },
                         onClickListener = {
-                            val firstQueue: Track = song
                             viewModel.setQueueData(
                                 QueueData.Data(
-                                    listTracks = arrayListOf(firstQueue),
-                                    firstPlayedTrack = firstQueue,
-                                    playlistId = "RDAMVM${song.videoId}",
+                                    listTracks = ArrayList(state.data.popularSongs),
+                                    firstPlayedTrack = song,
+                                    playlistId = null,
                                     playlistName = "\"${state.data.title ?: ""}\" ${getStringBlocking(Res.string.popular)}",
-                                    playlistType = PlaylistType.RADIO,
+                                    playlistType = PlaylistType.PLAYLIST,
                                     continuation = null,
                                 ),
                             )
                             viewModel.loadMediaItem(
-                                firstQueue,
-                                type = Config.SONG_CLICK,
+                                song,
+                                type = Config.PLAYLIST_CLICK,
+                                index = index,
                             )
                         },
                         onAddToQueue = {
