@@ -1302,6 +1302,17 @@
     <string name="equalizer_autoeq_speaker_bypass_desc">Automatically suspends headphone AutoEq correction when playing through the phone speaker</string>
     <string name="equalizer_crossfeed">BS2B Headphone Crossfeed</string>
     <string name="equalizer_crossfeed_desc">Natural stereo imaging (700 Hz / 4.5 dB) that reduces listening fatigue on headphones</string>
+    <string name="equalizer_cast_active">Playing via Google Cast — DSP effects are bypassed on external speakers</string>
+    <string name="equalizer_gain_reduction">Limiter gain reduction</string>
+    <string name="equalizer_bass_mono_mode">Bass Mono (&lt; 100 Hz)</string>
+    <string name="equalizer_bass_mono_off">Off</string>
+    <string name="equalizer_bass_mono_auto">When widened</string>
+    <string name="equalizer_bass_mono_always">Always</string>
+    <string name="equalizer_bass_mono_desc">Centers deep sub-bass below 100 Hz in mono while keeping stereo width in mids and highs</string>
+    <string name="equalizer_save_autoeq_section">Headphone correction (AutoEq) on load</string>
+    <string name="equalizer_save_autoeq_include">Include current AutoEq</string>
+    <string name="equalizer_save_autoeq_keep">Keep active AutoEq</string>
+    <string name="equalizer_save_autoeq_clear">No AutoEq (clear on load)</string>
     <string name="downloading_update">Downloading update…</string>
     <string name="verifying_update">Verifying package integrity…</string>
     <string name="install_update">Install now</string>

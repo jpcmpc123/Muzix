@@ -7,6 +7,7 @@ import com.maxrave.domain.data.player.computePeakResponseDb
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EqualizerPresetsTest {
@@ -42,5 +43,31 @@ class EqualizerPresetsTest {
         val openStage = assertNotNull(EQUALIZER_PRESETS.firstOrNull { it.name == "Open Stage" })
         assertTrue(openStage.spatialStage > 0f && openStage.stereoWidth >= 1.25f)
         assertNotNull(EQUALIZER_PRESETS.firstOrNull { it.name == "Clean Bass" })
+    }
+
+    @Test
+    fun equalizerPresetForValidatesDspExtrasWhenEnhancementsProvided() {
+        val harman = assertNotNull(EQUALIZER_PRESETS.firstOrNull { it.name == "Hi-Fi / Harman" })
+        val openStage = assertNotNull(EQUALIZER_PRESETS.firstOrNull { it.name == "Open Stage" })
+        val cleanBass = assertNotNull(EQUALIZER_PRESETS.firstOrNull { it.name == "Clean Bass" })
+
+        fun extrasFor(preset: EqualizerPreset) =
+            EqualizerEnhancements(
+                bassBoostDb = preset.bassBoostDb,
+                trebleBoostDb = preset.trebleBoostDb,
+                stereoWidth = preset.stereoWidth,
+                spatialStage = preset.spatialStage,
+                loudnessAmount = preset.loudnessAmount,
+            )
+
+        assertEquals("Hi-Fi / Harman", equalizerPresetFor(harman.bandsDb, extrasFor(harman))?.name)
+        assertEquals("Open Stage", equalizerPresetFor(openStage.bandsDb, extrasFor(openStage))?.name)
+        assertEquals("Clean Bass", equalizerPresetFor(cleanBass.bandsDb, extrasFor(cleanBass))?.name)
+
+        // Modifying any DSP extra drops preset match to null (Custom)
+        assertNull(equalizerPresetFor(harman.bandsDb, extrasFor(harman).copy(bassBoostDb = harman.bassBoostDb + 1.5f)))
+        assertNull(equalizerPresetFor(harman.bandsDb, extrasFor(harman).copy(stereoWidth = 1.4f)))
+        assertNull(equalizerPresetFor(openStage.bandsDb, extrasFor(openStage).copy(spatialStage = 0f)))
+        assertNull(equalizerPresetFor(cleanBass.bandsDb, extrasFor(cleanBass).copy(loudnessAmount = cleanBass.loudnessAmount + 0.25f)))
     }
 }

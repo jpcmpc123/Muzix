@@ -142,10 +142,25 @@ private fun preset(
     loudnessAmount = loudnessAmount,
 )
 
-fun equalizerPresetFor(bandsDb: List<Float>): EqualizerPreset? =
-    EQUALIZER_PRESETS.firstOrNull { preset ->
-        preset.bandsDb.indices.all { i -> abs(preset.bandsDb[i] - bandsDb.getOrElse(i) { 0f }) < 0.05f }
+fun equalizerPresetFor(
+    bandsDb: List<Float>,
+    enhancements: EqualizerEnhancements? = null,
+): EqualizerPreset? {
+    val safeEnh = enhancements?.sanitized()
+    return EQUALIZER_PRESETS.firstOrNull { preset ->
+        val bandsMatch =
+            preset.bandsDb.indices.all { i ->
+                abs(preset.bandsDb[i] - bandsDb.getOrElse(i) { 0f }) < 0.05f
+            }
+        if (!bandsMatch) return@firstOrNull false
+        if (safeEnh == null) return@firstOrNull true
+        abs(preset.bassBoostDb - safeEnh.bassBoostDb) < 0.05f &&
+            abs(preset.trebleBoostDb - safeEnh.trebleBoostDb) < 0.05f &&
+            abs(preset.stereoWidth - safeEnh.stereoWidth) < 0.02f &&
+            abs(preset.spatialStage - safeEnh.spatialStage) < 0.02f &&
+            abs(preset.loudnessAmount - safeEnh.loudnessAmount) < 0.02f
     }
+}
 
 fun autoEqLabelFor(
     stored: String,

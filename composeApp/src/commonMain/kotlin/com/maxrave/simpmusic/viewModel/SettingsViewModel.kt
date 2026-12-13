@@ -14,13 +14,16 @@ import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.player.AudioOutput
 import com.maxrave.domain.data.player.AutoEqLayer
+import com.maxrave.domain.data.player.BassMonoMode
 import com.maxrave.domain.data.player.EqualizerConfig
 import com.maxrave.domain.data.player.EqualizerEnhancements
+import com.maxrave.domain.data.player.EqualizerMeterTelemetry
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.PreampMode
 import com.maxrave.domain.data.player.ReverbPreset
+import com.maxrave.domain.data.player.SavedAutoEqBehavior
 import com.maxrave.domain.data.player.SavedEqualizerProfile
 import com.maxrave.domain.data.player.audioOutputKeyFor
 import com.maxrave.domain.extension.toNetScapeString
@@ -1961,9 +1964,12 @@ class SettingsViewModel(
         }
     }
 
+    fun readLimiterGainReductionDb(): Float =
+        if (!mediaPlayerHandler.controlState.value.isPlaying) 0f else EqualizerMeterTelemetry.readFresh()
+
     fun saveEqualizerProfile(
         name: String,
-        includeAutoEq: Boolean,
+        autoEqBehavior: SavedAutoEqBehavior = SavedAutoEqBehavior.KEEP_CURRENT,
         overwriteId: String? = null,
     ) {
         val cleanName = name.trim().ifEmpty { return }
@@ -1971,7 +1977,15 @@ class SettingsViewModel(
             val nowMs = Clock.System.now().toEpochMilliseconds()
             val enh = _equalizerEnhancements.value.sanitized()
             val curBands = List(EQUALIZER_BAND_COUNT) { _equalizerBands.value.getOrElse(it) { 0f } }
-            val autoLayer = if (includeAutoEq) _equalizerAutoEqLayer.value?.takeIf { it.enabled } else null
+            val activeAutoLayer = _equalizerAutoEqLayer.value?.takeIf { it.enabled }
+            val effectiveBehavior =
+                if (autoEqBehavior == SavedAutoEqBehavior.APPLY_SAVED && activeAutoLayer == null) {
+                    SavedAutoEqBehavior.KEEP_CURRENT
+                } else {
+                    autoEqBehavior
+                }
+            val autoLayer = if (effectiveBehavior == SavedAutoEqBehavior.APPLY_SAVED) activeAutoLayer else null
+            val resolvedBassMono = enh.resolvedBassMonoMode
             val existingList = _equalizerSavedProfiles.value
             val targetId = overwriteId ?: "eq_${nowMs}_${existingList.size}"
             val entry =
@@ -1984,7 +1998,7 @@ class SettingsViewModel(
                     bassBoostDb = enh.bassBoostDb,
                     trebleBoostDb = enh.trebleBoostDb,
                     stereoWidth = enh.stereoWidth,
-                    bassMonoEnabled = enh.bassMonoEnabled,
+                    bassMonoEnabled = resolvedBassMono != BassMonoMode.OFF,
                     spatialStage = enh.spatialStage,
                     crossfeedEnabled = enh.crossfeedEnabled,
                     bypassAutoEqOnSpeaker = enh.bypassAutoEqOnSpeaker,
@@ -1993,6 +2007,8 @@ class SettingsViewModel(
                     limiterEnabled = enh.limiterEnabled,
                     autoEqLayer = autoLayer,
                     updatedAtEpochMs = nowMs,
+                    bassMonoMode = resolvedBassMono,
+                    autoEqBehavior = effectiveBehavior,
                 )
             val nextList =
                 if (overwriteId != null && existingList.any { it.id == overwriteId }) {
@@ -2011,8 +2027,15 @@ class SettingsViewModel(
             dataStoreManager.setEqualizerPreamp(profile.manualPreampDb)
             dataStoreManager.setEqualizerBands(profile.bandsDb)
             dataStoreManager.setEqualizerEnhancements(profile.toEnhancements())
-            if (profile.autoEqLayer != null) {
-                dataStoreManager.setEqualizerAutoEqLayer(profile.autoEqLayer)
+            when (profile.resolvedAutoEqBehavior) {
+                SavedAutoEqBehavior.APPLY_SAVED -> {
+                    profile.autoEqLayer?.let { dataStoreManager.setEqualizerAutoEqLayer(it) }
+                }
+                SavedAutoEqBehavior.CLEAR -> {
+                    dataStoreManager.setEqualizerAutoEqLayer(null)
+                    dataStoreManager.setEqualizerAutoEqProfile("", emptyList())
+                }
+                SavedAutoEqBehavior.KEEP_CURRENT -> Unit
             }
             dataStoreManager.setEqualizerActiveProfileId(profile.id)
             if (!_equalizerEnabled.value) {

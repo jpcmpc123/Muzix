@@ -22,15 +22,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,8 +64,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.maxrave.domain.data.player.AudioOutputKind
+import com.maxrave.domain.data.player.BassMonoMode
 import com.maxrave.domain.data.player.EQUALIZER_BASS_MAX_DB
 import com.maxrave.domain.data.player.EQUALIZER_PREAMP_MAX_DB
 import com.maxrave.domain.data.player.EQUALIZER_PREAMP_MIN_DB
@@ -75,6 +81,7 @@ import com.maxrave.domain.data.player.EQUALIZER_TREBLE_MIN_DB
 import com.maxrave.domain.data.player.EqualizerConfig
 import com.maxrave.domain.data.player.EqualizerEnhancements
 import com.maxrave.domain.data.player.PreampMode
+import com.maxrave.domain.data.player.SavedAutoEqBehavior
 import com.maxrave.domain.data.player.SavedEqualizerProfile
 import com.maxrave.domain.data.player.audioOutputFallbackKeyFor
 import com.maxrave.domain.data.player.audioOutputKeyFor
@@ -89,6 +96,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.EQUALIZER_BAND_LABELS
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
@@ -101,17 +109,22 @@ import simpmusic.composeapp.generated.resources.equalizer_autoeq_paused_speaker
 import simpmusic.composeapp.generated.resources.equalizer_autoeq_speaker_bypass
 import simpmusic.composeapp.generated.resources.equalizer_autoeq_speaker_bypass_desc
 import simpmusic.composeapp.generated.resources.equalizer_bass_boost
-import simpmusic.composeapp.generated.resources.equalizer_bass_mono
+import simpmusic.composeapp.generated.resources.equalizer_bass_mono_always
+import simpmusic.composeapp.generated.resources.equalizer_bass_mono_auto
+import simpmusic.composeapp.generated.resources.equalizer_bass_mono_desc
+import simpmusic.composeapp.generated.resources.equalizer_bass_mono_mode
+import simpmusic.composeapp.generated.resources.equalizer_bass_mono_off
 import simpmusic.composeapp.generated.resources.equalizer_bind_output
 import simpmusic.composeapp.generated.resources.equalizer_bypass_active
 import simpmusic.composeapp.generated.resources.equalizer_bypass_off
+import simpmusic.composeapp.generated.resources.equalizer_cast_active
 import simpmusic.composeapp.generated.resources.equalizer_crossfeed
 import simpmusic.composeapp.generated.resources.equalizer_crossfeed_desc
 import simpmusic.composeapp.generated.resources.equalizer_delete
 import simpmusic.composeapp.generated.resources.equalizer_delete_confirm
 import simpmusic.composeapp.generated.resources.equalizer_duplicate
 import simpmusic.composeapp.generated.resources.equalizer_effective_preamp
-import simpmusic.composeapp.generated.resources.equalizer_include_autoeq
+import simpmusic.composeapp.generated.resources.equalizer_gain_reduction
 import simpmusic.composeapp.generated.resources.equalizer_limiter
 import simpmusic.composeapp.generated.resources.equalizer_limiter_desc
 import simpmusic.composeapp.generated.resources.equalizer_loudness
@@ -133,6 +146,10 @@ import simpmusic.composeapp.generated.resources.equalizer_protection_section
 import simpmusic.composeapp.generated.resources.equalizer_rename
 import simpmusic.composeapp.generated.resources.equalizer_reset
 import simpmusic.composeapp.generated.resources.equalizer_save_as_new
+import simpmusic.composeapp.generated.resources.equalizer_save_autoeq_clear
+import simpmusic.composeapp.generated.resources.equalizer_save_autoeq_include
+import simpmusic.composeapp.generated.resources.equalizer_save_autoeq_keep
+import simpmusic.composeapp.generated.resources.equalizer_save_autoeq_section
 import simpmusic.composeapp.generated.resources.equalizer_save_profile
 import simpmusic.composeapp.generated.resources.equalizer_save_profile_title
 import simpmusic.composeapp.generated.resources.equalizer_spatial_stage
@@ -171,6 +188,8 @@ fun EqualizerSection(
     val audioOutputs by viewModel.audioOutputs.collectAsStateWithLifecycle()
     val perOutputEnabled by viewModel.equalizerPerOutputEnabled.collectAsStateWithLifecycle()
     val outputProfileMap by viewModel.equalizerOutputProfileMap.collectAsStateWithLifecycle()
+    val castState by viewModel.castState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val curveColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
@@ -188,6 +207,24 @@ fun EqualizerSection(
     LaunchedEffect(preamp) { draftManualPreamp = null }
     val shownManualPreamp = draftManualPreamp ?: preamp
 
+    var meterGrDb by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(eqEnabled, shownEnh.limiterEnabled, castState.isRemote, lifecycleOwner) {
+        if (!eqEnabled || !shownEnh.limiterEnabled || castState.isRemote) {
+            meterGrDb = 0f
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    meterGrDb = viewModel.readLimiterGainReductionDb()
+                    delay(100L)
+                }
+            } finally {
+                meterGrDb = 0f
+            }
+        }
+    }
+
     var presetMenuOpen by remember { mutableStateOf(false) }
     var useSlidersMode by rememberSaveable { mutableStateOf(false) }
     var protectionExpanded by rememberSaveable { mutableStateOf(false) }
@@ -196,7 +233,7 @@ fun EqualizerSection(
     var renamingProfile by remember { mutableStateOf<SavedEqualizerProfile?>(null) }
     var deletingProfile by remember { mutableStateOf<SavedEqualizerProfile?>(null) }
 
-    val activePreset = remember(bands) { equalizerPresetFor(bands) }
+    val activePreset = remember(bands, shownEnh) { equalizerPresetFor(bands, shownEnh) }
     val autoEqLabel =
         remember(bands, autoEqProfile, autoEqLayer) {
             autoEqLayer?.label ?: autoEqLabelFor(autoEqProfile, bands)
@@ -250,6 +287,21 @@ fun EqualizerSection(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            if (castState.isRemote) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.equalizer_cast_active),
+                        style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+
             // 1. Top A/B Bypass + Quick Save + Reset bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -315,7 +367,7 @@ fun EqualizerSection(
                                     .clickable {
                                         viewModel.saveEqualizerProfile(
                                             name = activeSavedProfile.name,
-                                            includeAutoEq = activeSavedProfile.autoEqLayer != null,
+                                            autoEqBehavior = activeSavedProfile.resolvedAutoEqBehavior,
                                             overwriteId = activeSavedProfile.id,
                                         )
                                     },
@@ -393,7 +445,7 @@ fun EqualizerSection(
                                     menuOpen = false
                                     viewModel.saveEqualizerProfile(
                                         name = profile.name,
-                                        includeAutoEq = profile.autoEqLayer != null || autoEqLayer?.enabled == true,
+                                        autoEqBehavior = profile.resolvedAutoEqBehavior,
                                         overwriteId = profile.id,
                                     )
                                 },
@@ -720,25 +772,41 @@ fun EqualizerSection(
                 onCommit = { v -> viewModel.setEqualizerEnhancements(shownEnh.copy(stereoWidth = v)) },
             )
 
-            AnimatedVisibility(visible = abs(shownEnh.stereoWidth - 1f) > 0.01f) {
+            val currentBassMono = shownEnh.resolvedBassMonoMode
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.equalizer_bass_mono_mode),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = stringResource(Res.string.equalizer_bass_mono),
-                        style = typo().bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                    Chip(
+                        isSelected = currentBassMono == BassMonoMode.OFF,
+                        text = stringResource(Res.string.equalizer_bass_mono_off),
+                        onClick = { viewModel.setEqualizerEnhancements(shownEnh.withBassMonoMode(BassMonoMode.OFF)) },
                     )
-                    Switch(
-                        checked = shownEnh.bassMonoEnabled,
-                        onCheckedChange = { checked ->
-                            viewModel.setEqualizerEnhancements(shownEnh.copy(bassMonoEnabled = checked))
-                        },
+                    Chip(
+                        isSelected = currentBassMono == BassMonoMode.AUTO_ON_WIDEN,
+                        text = stringResource(Res.string.equalizer_bass_mono_auto),
+                        onClick = { viewModel.setEqualizerEnhancements(shownEnh.withBassMonoMode(BassMonoMode.AUTO_ON_WIDEN)) },
+                    )
+                    Chip(
+                        isSelected = currentBassMono == BassMonoMode.ALWAYS,
+                        text = stringResource(Res.string.equalizer_bass_mono_always),
+                        onClick = { viewModel.setEqualizerEnhancements(shownEnh.withBassMonoMode(BassMonoMode.ALWAYS)) },
                     )
                 }
+                Text(
+                    text = stringResource(Res.string.equalizer_bass_mono_desc),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
             }
 
             LiveToneSlider(
@@ -987,6 +1055,47 @@ fun EqualizerSection(
                         )
                     }
 
+                    if (shownEnh.limiterEnabled) {
+                        val absGrTenths = (abs(meterGrDb) * 10f).roundToInt().coerceAtLeast(0)
+                        val grText =
+                            if (absGrTenths == 0) {
+                                "0.0 dB"
+                            } else {
+                                "-${absGrTenths / 10}.${absGrTenths % 10} dB"
+                            }
+                        val grFraction = (abs(meterGrDb) / 12f).coerceIn(0f, 1f)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.equalizer_gain_reduction),
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = grText,
+                                    style = typo().labelSmall,
+                                    color =
+                                        if (absGrTenths > 0) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { grFraction },
+                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1048,9 +1157,10 @@ fun EqualizerSection(
             title = stringResource(Res.string.equalizer_save_profile_title),
             initialName = suggestedName,
             hasAutoEqLayer = autoEqLayer?.enabled == true,
+            showAutoEqOptions = true,
             onDismiss = { showSaveDialog = false },
-            onConfirm = { name, includeAuto ->
-                viewModel.saveEqualizerProfile(name = name, includeAutoEq = includeAuto)
+            onConfirm = { name, autoEqBehavior ->
+                viewModel.saveEqualizerProfile(name = name, autoEqBehavior = autoEqBehavior)
                 showSaveDialog = false
             },
         )
@@ -1061,6 +1171,7 @@ fun EqualizerSection(
             title = stringResource(Res.string.equalizer_rename),
             initialName = profile.name,
             hasAutoEqLayer = false,
+            showAutoEqOptions = false,
             onDismiss = { renamingProfile = null },
             onConfirm = { newName, _ ->
                 viewModel.renameSavedProfile(profile.id, newName)
@@ -1340,11 +1451,17 @@ private fun SaveEqualizerProfileDialog(
     title: String,
     initialName: String,
     hasAutoEqLayer: Boolean,
+    showAutoEqOptions: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, includeAutoEq: Boolean) -> Unit,
+    onConfirm: (name: String, autoEqBehavior: SavedAutoEqBehavior) -> Unit,
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
-    var includeAutoEq by remember { mutableStateOf(hasAutoEqLayer) }
+    var autoEqBehavior by
+        remember(hasAutoEqLayer, showAutoEqOptions) {
+            mutableStateOf(
+                if (hasAutoEqLayer) SavedAutoEqBehavior.APPLY_SAVED else SavedAutoEqBehavior.KEEP_CURRENT,
+            )
+        }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title, style = typo().titleSmall) },
@@ -1357,19 +1474,57 @@ private fun SaveEqualizerProfileDialog(
                     label = { Text(stringResource(Res.string.equalizer_profile_name)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (hasAutoEqLayer) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { includeAutoEq = !includeAutoEq },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = includeAutoEq, onCheckedChange = { includeAutoEq = it })
-                        Text(
-                            text = stringResource(Res.string.equalizer_include_autoeq),
-                            style = typo().bodySmall,
+                if (showAutoEqOptions) {
+                    Text(
+                        text = stringResource(Res.string.equalizer_save_autoeq_section),
+                        style = typo().labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    val options =
+                        listOf(
+                            Triple(
+                                SavedAutoEqBehavior.APPLY_SAVED,
+                                stringResource(Res.string.equalizer_save_autoeq_include),
+                                hasAutoEqLayer,
+                            ),
+                            Triple(
+                                SavedAutoEqBehavior.KEEP_CURRENT,
+                                stringResource(Res.string.equalizer_save_autoeq_keep),
+                                true,
+                            ),
+                            Triple(
+                                SavedAutoEqBehavior.CLEAR,
+                                stringResource(Res.string.equalizer_save_autoeq_clear),
+                                true,
+                            ),
                         )
+                    options.forEach { (behavior, label, enabled) ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(enabled = enabled) { autoEqBehavior = behavior }
+                                    .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = autoEqBehavior == behavior,
+                                onClick = if (enabled) ({ autoEqBehavior = behavior }) else null,
+                                enabled = enabled,
+                            )
+                            Text(
+                                text = label,
+                                style = typo().bodySmall,
+                                color =
+                                    if (enabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -1377,7 +1532,7 @@ private fun SaveEqualizerProfileDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank(),
-                onClick = { onConfirm(name, includeAutoEq) },
+                onClick = { onConfirm(name, autoEqBehavior) },
             ) {
                 Text(stringResource(Res.string.equalizer_save_profile))
             }

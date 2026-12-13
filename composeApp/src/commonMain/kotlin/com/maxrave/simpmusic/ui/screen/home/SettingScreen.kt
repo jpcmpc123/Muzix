@@ -1511,25 +1511,28 @@ fun SettingScreen(
                             DataStoreManager.EQUALIZER_TYPE_BUILT_IN to stringResource(Res.string.equalizer_type_built_in),
                             DataStoreManager.EQUALIZER_TYPE_SYSTEM to stringResource(Res.string.equalizer_type_system),
                         )
+                    val equalizerTypeTitle = stringResource(Res.string.equalizer_type)
+                    val changeText = stringResource(Res.string.change)
+                    val cancelText = stringResource(Res.string.cancel)
                     SettingItem(
-                        title = stringResource(Res.string.equalizer_type),
+                        title = equalizerTypeTitle,
                         subtitle = equalizerTypeLabels.firstOrNull { it.first == equalizerType }?.second ?: "",
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
-                                    title = runBlocking { getString(Res.string.equalizer_type) },
+                                    title = equalizerTypeTitle,
                                     selectOne =
                                         SettingAlertState.SelectData(
                                             listSelect = equalizerTypeLabels.map { (it.first == equalizerType) to it.second },
                                         ),
                                     confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
+                                        changeText to { state ->
                                             val selected = state.selectOne?.getSelected()
                                             equalizerTypeLabels.firstOrNull { it.second == selected }?.first?.let {
                                                 viewModel.setEqualizerType(it)
                                             }
                                         },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                    dismiss = cancelText,
                                 ),
                             )
                         },
@@ -1561,17 +1564,27 @@ fun SettingScreen(
                 // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the
                 // Media3 sink on Android, driven from the same stored curve.
                 AnimatedVisibility(visible = getPlatform() != Platform.Android || equalizerType != DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
+                    var eqCardExpanded by rememberSaveable { mutableStateOf(equalizerEnabled) }
+                    LaunchedEffect(equalizerEnabled) {
+                        if (equalizerEnabled) {
+                            eqCardExpanded = true
+                        }
+                    }
                     Column {
                         SettingItem(
                             title = stringResource(Res.string.equalizer),
                             subtitle = stringResource(Res.string.equalizer_description),
                             smallSubtitle = true,
-                            switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
+                            switch =
+                                (equalizerEnabled to { enabled ->
+                                    eqCardExpanded = enabled
+                                    viewModel.setEqualizerEnabled(enabled)
+                                }),
                         )
-                        // Only while on. A curve that visibly does nothing is worse than no curve —
-                        // and the stored bands survive the switch, so turning it back on returns to
-                        // the shape the user built rather than to flat.
-                        AnimatedVisibility(visible = equalizerEnabled) {
+                        // Only while expanded via the outer master switch (or initially on). Keeping this
+                        // decoupled from equalizerEnabled lets the inner A/B bypass chip toggle live sound
+                        // without collapsing the equalizer panel under the user's finger.
+                        AnimatedVisibility(visible = eqCardExpanded) {
                             EqualizerSection()
                         }
                     }

@@ -1279,6 +1279,17 @@
     <string name="equalizer_autoeq_speaker_bypass_desc">Suspende automaticamente a correção do fone quando o áudio toca no alto-falante do celular</string>
     <string name="equalizer_crossfeed">Crossfeed BS2B (fones)</string>
     <string name="equalizer_crossfeed_desc">Palco natural estilo caixas (700 Hz / 4,5 dB) que reduz a fadiga auditiva em fones</string>
+    <string name="equalizer_cast_active">Reproduzindo via Google Cast — efeitos DSP do celular ficam em espera na caixa externa</string>
+    <string name="equalizer_gain_reduction">Redução ativa do limiter</string>
+    <string name="equalizer_bass_mono_mode">Bass Mono (&lt; 100 Hz)</string>
+    <string name="equalizer_bass_mono_off">Desligado</string>
+    <string name="equalizer_bass_mono_auto">Ao alargar palco</string>
+    <string name="equalizer_bass_mono_always">Sempre</string>
+    <string name="equalizer_bass_mono_desc">Centraliza subgraves abaixo de 100 Hz em mono mantendo o palco estéreo nos médios e agudos</string>
+    <string name="equalizer_save_autoeq_section">Correção de fone (AutoEq) ao carregar</string>
+    <string name="equalizer_save_autoeq_include">Incluir AutoEq atual</string>
+    <string name="equalizer_save_autoeq_keep">Manter AutoEq ativo</string>
+    <string name="equalizer_save_autoeq_clear">Sem AutoEq (limpar ao carregar)</string>
     <string name="downloading_update">Baixando atualização…</string>
     <string name="verifying_update">Verificando integridade do pacote…</string>
     <string name="install_update">Instalar agora</string>
