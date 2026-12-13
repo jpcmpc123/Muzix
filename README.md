@@ -115,7 +115,17 @@ Muzix builds are published through **[GitHub Releases](https://github.com/jpcmpc
 *(Replace `<variant>` with `full` or `foss`.)*
 
 - Muzix uses package ID `com.jpcmpc123.muzix`, so it installs cleanly alongside other music apps (including official SimpMusic).
-- **Updates:** `full` checks GitHub Releases automatically and supports in-app installation; `foss` defaults auto-checks to **off** (opt-in) and opens GitHub Releases in your browser when enabled, or can be tracked with **[Obtainium](https://github.com/ImranR98/Obtainium)** using `https://github.com/jpcmpc123/Muzix`.
+- **Updates:** `full` checks GitHub Releases automatically and supports in-app installation; `foss` defaults auto-checks to **off** (opt-in) and opens GitHub Releases in your browser when enabled, or can be tracked with **[Obtainium](https://github.com/ImranR98/Obtainium)** using `https://github.com/jpcmpc123/Muzix`:
+
+<p>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.jpcmpc123.muzix%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fjpcmpc123%2FMuzix%22%2C%22author%22%3A%22jpcmpc123%22%2C%22name%22%3A%22Muzix%20%28FOSS%29%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22Muzix-foss-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D">
+    <img src="https://img.shields.io/badge/Get_it_on-Obtainium_(FOSS)-8a2be2?style=for-the-badge&logo=android&logoColor=white" alt="Get it on Obtainium (FOSS)" />
+  </a>
+  &nbsp;
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.jpcmpc123.muzix%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fjpcmpc123%2FMuzix%22%2C%22author%22%3A%22jpcmpc123%22%2C%22name%22%3A%22Muzix%20%28Full%29%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22Muzix-full-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D">
+    <img src="https://img.shields.io/badge/Get_it_on-Obtainium_(Full)-4f46e5?style=for-the-badge&logo=android&logoColor=white" alt="Get it on Obtainium (Full)" />
+  </a>
+</p>
 
 ## Privacy
 
