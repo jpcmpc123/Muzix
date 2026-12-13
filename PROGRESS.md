@@ -1,15 +1,12 @@
 # PROGRESS
 
 ## Objetivo atual
-Validar em dispositivo real a release v1.0.95 (estabilidade de rede, resolução de streams, modo offline, TIDAL desativado e logs limpos) e atuar sobre eventuais novos logs.
+Disponibilizar e validar em dispositivo real a release `v1.0.96` (melhorias das Fases 1 e 2 do Equalizador Android no `core` e `Muzix`, somadas à base de rede da `v1.0.95`).
 
 ## O que foi feito
-- `core` (`fix/playback-three-layers`, `f5216c7`): criado `NetworkCoordinator` + `SharedHttpControl`, com `pingInterval` 15s e `evictAll()` em `SharedOkHttp` e `sharedMediaOkHttpClient`.
-- `core/media/media3/.../Media3ServiceModule.kt`: `STREAM_RESOLVE_TIMEOUT_MS` 25s com segunda chance pós-evict, serialização em falha de transporte e checagem offline; `TrackCachePreloader.kt` respeita offline/irrecuperável.
-- `core/service/kotlinYtmusicScraper/.../{YouTube.kt,Ytmusic.kt,DirectAudioFastPath.kt}`: timeouts por cliente (6s/5s), `Reason.BOT_CHECK`, `StreamHealthRegistry`, cache LRU OMV→ATV e TIDAL desabilitado sem remoção.
-- `core/data/.../{StreamRepositoryImpl.kt,CommonRepositoryImpl.kt,LyricsCanvasRepositoryImpl.kt}` e demais repositórios: `BOT_CHECK` recuperável, fila de reenvio `initPlayback` (3 pings/10m), `AMArtwork` com timeout + circuit breaker (10m) e rethrow de `CancellationException`.
-- `core/data/.../MediaServiceHandlerImpl.kt`, `MergingMediaSourceFactory.kt`, `Muzix/.../{SharedViewModel.kt,BaseViewModel.kt}`: `ConnectivityManager` integrado ao `NetworkCoordinator` e `Logger.w` rotineiros rebaixados para `Logger.d`.
-- `Muzix` (`main`, `60aa49e`, tag `v1.0.95`, `versionCode 195`): `.github/patches/core-optimizations.patch` regenerado, `changelogs/1.0.95/pt-BR.md` adicionado e GitHub Release publicada (APKs Android + Windows `.msi`/`.zip`).
+- `core` (`fix/playback-three-layers`, `cb37a93`): aplicadas as Fases 1 e 2 do equalizador — teto linear `-1,0 dBTP` com *dual-release*, normalização `-14 LUFS` *cut-only*, `PreampMode.AUTO_STRICT` padrão, micro-fade `5 ms` em trocas de AutoEq, **Mono 4x True-Peak Lookahead**, `BassMonoMode` (`OFF` / `AUTO_ON_WIDEN` / `ALWAYS`), `SavedAutoEqBehavior` (`KEEP_CURRENT` / `APPLY_SAVED` / `CLEAR`), guarda suave pós-reverb (`0.985f..0.998f`) em `ConvolutionReverbAudioProcessor.kt` e `EqualizerMeterTelemetry` `@Volatile` com resets em pause/idle/ended/Cast em `MediaServiceHandlerImpl.kt`.
+- `Muzix` (`main`, `2003aa5` → release `v1.0.96`, `versionCode 196`): desacoplado bypass A/B em `SettingScreen.kt`, removidos `runBlocking { getString(...) }` em `OpenEq.android.kt` e `SettingScreen.kt`, adicionados medidor compacto de `GR`, banner de Google Cast, seletor `BassMonoMode`, opções `SavedAutoEqBehavior` no diálogo de salvar perfil, validação dos 5 extras DSP em `EqualizerPresets.kt` e strings EN/PT-BR.
+- Validação local completa: **440/440** testes passaram (`domain`: 144, `autoEqService`: 2, `data`: 62, `media3`: 49, `composeApp`: 183) e `git apply --check .github/patches/core-optimizations.patch` retornou `PATCH_CHECK_OK`.
 
 ## Decisões e travas
 - Responder sempre em `pt-BR`, de forma concisa; UX limpa estilo YouTube Music.
@@ -17,11 +14,11 @@ Validar em dispositivo real a release v1.0.95 (estabilidade de rede, resolução
 - Mini player: NÃO exibir mensagem "Conectando…".
 - Nunca encerrar executores de `SharedOkHttp`/`sharedMediaOkHttpClient` (apenas `connectionPool.evictAll()`).
 - Manter `Muzix/core/` vazio nos commits; CI clona `jpcmpc123/core` (`fix/playback-three-layers`) e aplica `.github/patches/core-optimizations.patch` (validar com `git apply --check`).
-- Evitar editar `CrossfadeExoPlayerAdapter.kt`; não usar `runBlocking { getString(...) }` em handlers de clique.
+- Nunca editar `CrossfadeExoPlayerAdapter.kt`; não usar `runBlocking { getString(...) }` em handlers de clique.
 
 ## Pendências e bugs conhecidos
 - `BrowserCookieTest.kt:171` (`:data:jvmTest` sem filtro): falha pré-existente por timestamp fixo de expiração (fora do filtro `mapping.*`/`repository.*` da CI).
-- Pendente validação em aparelho real da `v1.0.95` (troca Wi-Fi ↔ dados móveis, cold start offline/Android Auto e inspeção do novo log).
+- Pendente instalação e teste em aparelho real da `v1.0.96` via GitHub Releases.
 
 ## Próximo passo exato
-- Instalar e testar a `v1.0.95` no dispositivo; ao receber um novo log ou relato, analisar os eventos remanescentes e iniciar o ciclo da `v1.0.96`.
+- Instalar o APK oficial da release `v1.0.96` em dispositivo real e validar na prática Equalizador (A/B, Bass Mono, GR meter, AutoEq e Bluetooth/Speaker) além da estabilidade de rede.
