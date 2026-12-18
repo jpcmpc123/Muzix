@@ -1,0 +1,3 @@
+- Fewer HTTP 403 playback delays: BravePipe only skips the HEAD check again after 5 good checks and a cooldown
+- Retried tracks are always verified before playing
+- VISIONOS backs off 15 → 30 → 60 min after repeated 403s

@@ -1,0 +1,3 @@
+- Menos atrasos por HTTP 403: o BravePipe só pula a verificação HEAD de novo após 5 verificações boas e uma pausa
+- Faixas em nova tentativa são sempre verificadas antes de tocar
+- VISIONOS com pausa progressiva de 15 → 30 → 60 min após 403 repetidos
