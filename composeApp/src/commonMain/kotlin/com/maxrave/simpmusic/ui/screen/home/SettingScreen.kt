@@ -1042,9 +1042,10 @@ fun SettingScreen(
                         showYouTubeAccountDialog = true
                     },
                 )
+                val currentLanguageName = remember(language) { SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US") }
                 SettingItem(
                     title = stringResource(Res.string.language),
-                    subtitle = SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US"),
+                    subtitle = currentLanguageName,
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
@@ -1053,7 +1054,7 @@ fun SettingScreen(
                                     SettingAlertState.SelectData(
                                         listSelect =
                                             SUPPORTED_LANGUAGE.items.map {
-                                                (it.toString() == SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US")) to it.toString()
+                                                (it.toString() == currentLanguageName) to it.toString()
                                             },
                                     ),
                                 confirm =

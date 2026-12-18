@@ -1,0 +1,4 @@
+- Playback timeout caps and instant failure when offline
+- Fixed OMV/ATV audio cache and auto-skip (max 3) of unrecoverable tracks
+- HTTP compression: Brotli race fixed, priority gzip > deflate > brotli
+- Re-tapping the current tab no longer stacks duplicate Home screens

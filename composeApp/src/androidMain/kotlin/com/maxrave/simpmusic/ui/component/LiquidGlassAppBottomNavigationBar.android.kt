@@ -200,8 +200,14 @@ actual fun LiquidGlassAppBottomNavigationBar(
                 } == true
             ) {
                 reloadDestinationIfNeeded(screen.destination::class)
-            } else {
-                navController.navigate(screen.destination)
+            } else if (!navController.popBackStack(screen.destination, inclusive = false)) {
+                navController.navigate(screen.destination) {
+                    popUpTo(navController.graph.startDestinationId) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         } else {
             selectedIndex = index

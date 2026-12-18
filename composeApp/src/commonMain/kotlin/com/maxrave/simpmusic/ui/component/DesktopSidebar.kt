@@ -179,8 +179,14 @@ fun DesktopSidebar(
         if (selectedIndex == screen.ordinal) {
             if (currentBackStackEntry?.destination?.hierarchy?.any { it.hasRoute(screen.destination::class) } == true) {
                 reloadDestinationIfNeeded(screen.destination::class)
-            } else {
-                navController.navigate(screen.destination)
+            } else if (!navController.popBackStack(screen.destination, inclusive = false)) {
+                navController.navigate(screen.destination) {
+                    popUpTo(navController.graph.startDestinationId) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         } else {
             selectedIndex = screen.ordinal

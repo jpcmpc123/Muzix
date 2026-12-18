@@ -1,0 +1,4 @@
+- Tetos de tempo no playback e falha imediata quando offline
+- Cache de áudio OMV/ATV corrigido e pulo automático (máx. 3) de faixas irrecuperáveis
+- Compressão HTTP: corrida do Brotli corrigida, prioridade gzip > deflate > brotli
+- Tocar na aba atual não empilha mais telas Home duplicadas
