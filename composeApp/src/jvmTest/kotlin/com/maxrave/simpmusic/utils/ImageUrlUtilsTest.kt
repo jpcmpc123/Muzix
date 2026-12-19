@@ -179,6 +179,28 @@ class ImageUrlUtilsTest {
             ),
         )
         assertNull(resolveNowPlayingThumbnailUrl(mediaItemArtworkUri = "", songThumbnails = null))
+        assertEquals(
+            "https://lh3.googleusercontent.com/song=w544-h544",
+            resolveNowPlayingThumbnailUrl(
+                mediaItemArtworkUri = "null",
+                songThumbnails = "https://lh3.googleusercontent.com/song=w544-h544",
+            ),
+        )
+        assertNull(resolveNowPlayingThumbnailUrl(mediaItemArtworkUri = "NULL", songThumbnails = "null"))
+    }
+
+    @Test
+    fun candidateArtworkDiskUrlsCoversGoogleAndYtimgVariantsHighestFirst() {
+        val googleCandidates = candidateArtworkDiskUrls("https://lh3.googleusercontent.com/abc=w240-h240-l90-rj")
+        assertEquals("https://lh3.googleusercontent.com/abc=w800-h800-l90-rj", googleCandidates.first())
+        assertEquals(true, "https://lh3.googleusercontent.com/abc=w544-h544-l90-rj" in googleCandidates)
+        assertEquals(true, "https://lh3.googleusercontent.com/abc=w240-h240-l90-rj" in googleCandidates)
+
+        val ytCandidates = candidateArtworkDiskUrls("https://i.ytimg.com/vi/abc123/mqdefault.jpg")
+        assertEquals("https://i.ytimg.com/vi/abc123/maxresdefault.jpg", ytCandidates.first())
+        assertEquals(true, "https://i.ytimg.com/vi/abc123/hqdefault.jpg" in ytCandidates)
+        assertEquals(true, "https://i.ytimg.com/vi/abc123/mqdefault.jpg" in ytCandidates)
+        assertEquals(true, "http://i.ytimg.com/vi/abc123/maxresdefault.jpg" in ytCandidates)
     }
 
     private class DummyImage : Image {

@@ -1,0 +1,4 @@
+- Android: persistent offline artwork store (800px, album-deduplicated) for downloaded and fully-cached tracks
+- Offline fallback across cached cover resolutions for both full player and MiniPlayer
+- Background backfill for already downloaded/cached songs and orphan cleanup on removal
+- Fixed cleartext http://i.ytimg.com fallback URLs and literal "null" artworkUri handling

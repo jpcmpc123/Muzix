@@ -1320,6 +1320,7 @@ class SettingsViewModel(
     fun clearPlayerCache() {
         viewModelScope.launch {
             cacheRepository.clearCache(Config.PLAYER_CACHE)
+            pruneOrphanOfflineArtwork(includePlayerCache = false, includeDownloads = true)
             makeToast(getString(Res.string.clear_player_cache))
             getPlayerCacheSize()
         }
@@ -1342,9 +1343,47 @@ class SettingsViewModel(
                     songRepository.updateDownloadState(song.videoId, DownloadState.STATE_NOT_DOWNLOADED)
                 }
             }
+            pruneOrphanOfflineArtwork(includePlayerCache = true, includeDownloads = false)
             makeToast(getString(Res.string.clear_downloaded_cache))
             getDownloadedCacheSize()
             downloadUtils.removeAllDownloads()
+        }
+    }
+
+    private fun pruneOrphanOfflineArtwork(
+        includePlayerCache: Boolean,
+        includeDownloads: Boolean,
+    ) {
+        val store =
+            runCatching {
+                org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
+            }.getOrNull() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val activeUrls = LinkedHashSet<String>()
+                if (includeDownloads) {
+                    songRepository
+                        .getDownloadedSongs()
+                        .firstOrNull()
+                        .orEmpty()
+                        .forEach { song ->
+                            song.thumbnails?.takeIf { it.isNotBlank() }?.let(activeUrls::add)
+                        }
+                }
+                if (includePlayerCache) {
+                    val cachedIds = cacheRepository.getFullyCachedSongIds()
+                    if (cachedIds.isNotEmpty()) {
+                        songRepository
+                            .getSongsByListVideoId(cachedIds)
+                            .firstOrNull()
+                            .orEmpty()
+                            .forEach { song ->
+                                song.thumbnails?.takeIf { it.isNotBlank() }?.let(activeUrls::add)
+                            }
+                    }
+                }
+                store.pruneOrphans(activeUrls)
+            }
         }
     }
 

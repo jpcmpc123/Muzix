@@ -22,9 +22,14 @@ import coil3.request.crossfade
 import coil3.request.maxBitmapSize
 import coil3.size.Size
 import com.maxrave.common.AppIdentity
+import com.maxrave.common.NetworkCoordinator
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
+import com.maxrave.domain.repository.OfflineArtworkKey
+import com.maxrave.domain.repository.OfflineArtworkStore
+import com.maxrave.domain.repository.SongRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
@@ -32,12 +37,17 @@ import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.theme.ThemeSnapshot
 import com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_FAST_MS
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
+import com.maxrave.simpmusic.utils.THUMB_HEADER_HERO_PX
+import com.maxrave.simpmusic.utils.THUMB_HERO_PX
+import com.maxrave.simpmusic.utils.sizedArtworkUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -47,6 +57,7 @@ import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.component.KoinComponent
@@ -176,6 +187,82 @@ class SimpMusicApplication :
         AppContext.apply {
             set(applicationContext)
         }
+
+        scheduleOfflineArtworkBackfill()
+    }
+
+    private fun scheduleOfflineArtworkBackfill() {
+        applicationScope.launch(Dispatchers.IO) {
+            delay(OFFLINE_ARTWORK_BACKFILL_DELAY_MS)
+            if (!NetworkCoordinator.isOnline) return@launch
+            runCatching {
+                val store = get<OfflineArtworkStore>()
+                val songRepository = get<SongRepository>()
+                val cacheRepository = get<CacheRepository>()
+                val diskCache = SingletonImageLoader.get(this@SimpMusicApplication).diskCache
+
+                val candidates = LinkedHashSet<String>()
+                songRepository
+                    .getDownloadedSongs()
+                    .firstOrNull()
+                    .orEmpty()
+                    .forEach { song ->
+                        song.thumbnails?.takeIf { it.isNotBlank() }?.let(candidates::add)
+                    }
+                val cachedIds = cacheRepository.getFullyCachedSongIds()
+                if (cachedIds.isNotEmpty()) {
+                    songRepository
+                        .getSongsByListVideoId(cachedIds)
+                        .firstOrNull()
+                        .orEmpty()
+                        .forEach { song ->
+                            song.thumbnails?.takeIf { it.isNotBlank() }?.let(candidates::add)
+                        }
+                }
+
+                val seenKeys = HashSet<String>(candidates.size)
+                var promotedFromDisk = 0
+                var fetchedFromNetwork = 0
+                for (rawUrl in candidates) {
+                    if (!NetworkCoordinator.isOnline) break
+                    val storageKey = OfflineArtworkKey.storageFileKey(rawUrl) ?: continue
+                    if (!seenKeys.add(storageKey)) continue
+                    if (store.findFilePath(rawUrl) != null) continue
+
+                    // Prefer existing high-res bytes already on disk to avoid extra network traffic.
+                    var promoted = false
+                    if (diskCache != null) {
+                        for (px in listOf(THUMB_HERO_PX, THUMB_HEADER_HERO_PX, 544)) {
+                            val key = rawUrl.sizedArtworkUrl(px) ?: continue
+                            val bytes =
+                                runCatching {
+                                    diskCache.openSnapshot(key)?.use { snapshot ->
+                                        diskCache.fileSystem.read(snapshot.data) { readByteArray() }
+                                    }
+                                }.getOrNull()
+                            if (bytes != null && store.tryPromoteBytes(rawUrl, bytes)) {
+                                promoted = true
+                                promotedFromDisk++
+                                break
+                            }
+                        }
+                    }
+                    if (!promoted) {
+                        if (store.ensureCached(rawUrl)) {
+                            fetchedFromNetwork++
+                        }
+                    }
+                }
+                if (promotedFromDisk > 0 || fetchedFromNetwork > 0) {
+                    Logger.i(
+                        "OfflineArtwork",
+                        "Backfill complete: promoted=$promotedFromDisk, downloaded=$fetchedFromNetwork",
+                    )
+                }
+            }.onFailure { error ->
+                Logger.d("OfflineArtwork", "Backfill skipped: ${error::class.simpleName}: ${error.message}")
+            }
+        }
     }
 
     override fun onTerminate() {
@@ -191,7 +278,15 @@ class SimpMusicApplication :
             ImageLoader
                 .Builder(context)
                 .components {
-                    add(NetworkFirstInterceptor(revalidateScope = applicationScope) { imageLoader })
+                    add(
+                        NetworkFirstInterceptor(
+                            revalidateScope = applicationScope,
+                            isOnline = { NetworkCoordinator.isOnline },
+                            offlineArtworkPath = { url ->
+                                runCatching { get<OfflineArtworkStore>().findFilePath(url)?.toPath() }.getOrNull()
+                            },
+                        ) { imageLoader },
+                    )
                     add(
                         OkHttpNetworkFetcherFactory(
                             callFactory = {
@@ -220,5 +315,9 @@ class SimpMusicApplication :
                 .preferEndFirstIntrinsicSize(true)
                 .build()
         return imageLoader
+    }
+
+    private companion object {
+        const val OFFLINE_ARTWORK_BACKFILL_DELAY_MS = 15_000L
     }
 }

@@ -1,0 +1,4 @@
+- Android: capas offline persistentes (800px, deduplicadas por álbum) para músicas baixadas e em cache
+- Fallback offline entre resoluções em cache no player completo e no MiniPlayer
+- Preenchimento em segundo plano para músicas já baixadas/em cache e limpeza de arquivos órfãos
+- Correção de URLs http://i.ytimg.com e do artworkUri "null" literal

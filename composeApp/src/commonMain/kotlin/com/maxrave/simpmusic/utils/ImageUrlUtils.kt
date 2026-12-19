@@ -154,6 +154,36 @@ internal fun artworkIdentityKey(url: String): String {
     return url
 }
 
+/**
+ * Returns candidate DiskCache URLs representing the same artwork across resolutions, ordered from
+ * highest to lowest quality so offline misses (e.g. player asking for `800px` when only `240px`
+ * or `544px` sits on disk, or MiniPlayer asking for `240px` when only `800px` is cached) still
+ * render immediately without network access.
+ */
+internal fun candidateArtworkDiskUrls(rawUrl: String): List<String> {
+    if (rawUrl.isBlank()) return emptyList()
+    if (isResizableGoogleImageUrl(rawUrl)) {
+        val candidates = LinkedHashSet<String>()
+        for (px in listOf(THUMB_HERO_PX, THUMB_HEADER_HERO_PX, 544, THUMB_CARD_PX, THUMB_SMALL_PX, THUMB_BLUR_BACKDROP_PX)) {
+            rawUrl.sizedArtworkUrl(px)?.let(candidates::add)
+        }
+        candidates.add(rawUrl)
+        return candidates.toList()
+    }
+    YTIMG_VIDEO_ID_REGEX.find(rawUrl)?.groupValues?.getOrNull(1)?.let { videoId ->
+        val candidates = LinkedHashSet<String>()
+        for (variant in listOf("maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg", "mqdefault.jpg")) {
+            candidates.add("https://i.ytimg.com/vi/$videoId/$variant")
+        }
+        candidates.add(rawUrl)
+        for (variant in listOf("maxresdefault.jpg", "hqdefault.jpg", "mqdefault.jpg")) {
+            candidates.add("http://i.ytimg.com/vi/$videoId/$variant")
+        }
+        return candidates.toList()
+    }
+    return listOf(rawUrl)
+}
+
 internal fun artworkMemoryCacheKey(
     url: String,
     targetPx: Int,

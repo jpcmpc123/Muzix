@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okio.Path
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
@@ -37,11 +38,17 @@ import kotlin.coroutines.coroutineContext
  *
  * When [revalidateScope] is provided, expired cache hits return immediately (stale-while-revalidate)
  * while a deduplicated background refresh updates disk & RAM without blocking UI rendering.
+ *
+ * Optional [offlineArtworkPath] and [isOnline] hooks (enabled on Android) allow serving persisted
+ * artwork directly at 0 ms network cost, skipping OkHttp timeouts while offline, and falling back
+ * across cached resolutions via [candidateArtworkDiskUrls] when an exact disk key misses.
  */
 class NetworkFirstInterceptor(
     private val ttlMillis: Long = DEFAULT_TTL_MILLIS,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val revalidateScope: CoroutineScope? = null,
+    private val isOnline: () -> Boolean = { true },
+    private val offlineArtworkPath: (String) -> Path? = { null },
     private val imageLoader: () -> ImageLoader,
 ) : Interceptor {
     init {
@@ -86,6 +93,9 @@ class NetworkFirstInterceptor(
                 val memoryCachedAt =
                     cachedValue?.takeIf { it.image === ramResult.image }?.extras?.get(CACHED_AT_KEY) as? Long
                 if (isFresh(memoryCachedAt, url)) {
+                    return ramResult.copy(request = request)
+                }
+                if (!isOnline()) {
                     return ramResult.copy(request = request)
                 }
                 if (revalidateScope != null) {
@@ -137,6 +147,11 @@ class NetworkFirstInterceptor(
     ): ImageResult {
         val loader = imageLoader()
         val diskCache = loader.diskCache
+
+        // Serve persisted offline artwork directly (O(1) memory index lookup on Android) for both
+        // offline and online requests — YouTube/Google artwork URLs are immutable.
+        loadFromOfflineFile(chain, request, url, loader)?.let { return it }
+
         val cacheRequest =
             request
                 .newBuilder()
@@ -162,6 +177,7 @@ class NetworkFirstInterceptor(
                 updateMemoryEntry(loader.memoryCache, cachedResult, cachedAtMillis = cachedAtMillis)
             }
             if (isFresh(cachedAtMillis, url)) return cachedResult.copy(request = request)
+            if (!isOnline()) return cachedResult.copy(request = request)
             if (revalidateScope != null) {
                 scheduleBackgroundRevalidate(chain, request, url, diskKey)
                 return cachedResult.copy(request = request)
@@ -173,7 +189,21 @@ class NetworkFirstInterceptor(
                 (!request.diskCachePolicy.readEnabled && hasDiskEntry(diskCache, diskKey))
 
         if (!hasExistingFallback) {
-            return fetchDirectOnMiss(chain, request, loader, diskCache, diskKey)
+            if (!isOnline()) {
+                loadFromAlternateDiskResolution(chain, request, url, diskKey, diskCache)?.let { return it }
+                return (cachedResult as ErrorResult).copy(request = request)
+            }
+            val networkResult = fetchDirectOnMiss(chain, request, loader, diskCache, diskKey)
+            if (networkResult is ErrorResult) {
+                loadFromAlternateDiskResolution(chain, request, url, diskKey, diskCache)?.let { return it }
+            }
+            return networkResult
+        }
+
+        if (!isOnline()) {
+            val fallback = cachedResult as? SuccessResult
+            if (fallback != null) return fallback.copy(request = request)
+            loadFromAlternateDiskResolution(chain, request, url, diskKey, diskCache)?.let { return it }
         }
 
         return refreshProtectingFallback(
@@ -185,6 +215,68 @@ class NetworkFirstInterceptor(
             cachedResult = cachedResult as? SuccessResult,
             cacheRequest = cacheRequest,
         )
+    }
+
+    private suspend fun loadFromOfflineFile(
+        chain: Interceptor.Chain,
+        request: ImageRequest,
+        url: String,
+        loader: ImageLoader,
+    ): SuccessResult? {
+        val path = offlineArtworkPath(url) ?: return null
+        val localRequest =
+            request
+                .newBuilder()
+                .data(path)
+                .memoryCachePolicy(if (request.memoryCachePolicy.writeEnabled) CachePolicy.WRITE_ONLY else CachePolicy.DISABLED)
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .networkCachePolicy(CachePolicy.DISABLED)
+                .apply {
+                    if (request.memoryCacheKey == null && request.memoryCachePolicy.writeEnabled) {
+                        memoryCacheKey(url)
+                    }
+                }.build()
+        val localResult = chain.withRequest(localRequest).proceed()
+        if (localResult is SuccessResult) {
+            updateMemoryEntry(
+                memoryCache = loader.memoryCache,
+                result = localResult,
+                cachedAtMillis = nowMillis(),
+            )
+            return localResult.copy(request = request)
+        }
+        return null
+    }
+
+    private suspend fun loadFromAlternateDiskResolution(
+        chain: Interceptor.Chain,
+        request: ImageRequest,
+        url: String,
+        diskKey: String,
+        diskCache: DiskCache?,
+    ): SuccessResult? {
+        if (diskCache == null || !request.diskCachePolicy.readEnabled) return null
+        val candidates = candidateArtworkDiskUrls(url)
+        for (candidate in candidates) {
+            if (candidate == diskKey) continue
+            if (!hasDiskEntry(diskCache, candidate)) continue
+            val altRequest =
+                request
+                    .newBuilder()
+                    .data(candidate)
+                    .diskCacheKey(candidate)
+                    // Do not pin a lower-resolution fallback into the requested RAM key with a
+                    // fresh TTL; once back online the caller can still upgrade to the target size.
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .diskCachePolicy(CachePolicy.READ_ONLY)
+                    .networkCachePolicy(CachePolicy.DISABLED)
+                    .build()
+            val altResult = chain.withRequest(altRequest).proceed()
+            if (altResult is SuccessResult) {
+                return altResult.copy(request = request)
+            }
+        }
+        return null
     }
 
     /**

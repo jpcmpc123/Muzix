@@ -645,6 +645,14 @@ class SharedViewModel(
                         _liked.value = false
                         _dbFormat.value = null
                     } else {
+                        resolvedThumbnail?.let { thumbUrl ->
+                            val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
+                            if (store != null && store.findFilePath(thumbUrl) == null) {
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    runCatching { store.ensureCached(thumbUrl) }
+                                }
+                            }
+                        }
                         getLikeStatus(now.mediaId)
                         getSongInfo(now.mediaId)
                         getFormat(now.mediaId)
@@ -3350,8 +3358,8 @@ internal fun resolveNowPlayingThumbnailUrl(
     mediaItemArtworkUri: String?,
     songThumbnails: String?,
 ): String? =
-    mediaItemArtworkUri?.takeIf { it.isNotBlank() }
-        ?: songThumbnails?.takeIf { it.isNotBlank() }
+    mediaItemArtworkUri?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+        ?: songThumbnails?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
 
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
 

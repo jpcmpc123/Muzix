@@ -46,6 +46,11 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
     return withContext(Dispatchers.Default) {
         val playerCache = cacheRepository.getCacheSize(Config.PLAYER_CACHE)
         val downloadCache = cacheRepository.getCacheSize(Config.DOWNLOAD_CACHE)
+        val offlineArtworkBytes =
+            runCatching {
+                getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()?.totalSizeBytes() ?: 0L
+            }.getOrDefault(0L)
+        val effectiveDownloadCache = downloadCache + offlineArtworkBytes
         val canvasCache = cacheRepository.getCacheSize(Config.CANVAS_CACHE)
         val mStorageStatsManager =
             application.getSystemService(StorageStatsManager::class.java)
@@ -59,14 +64,15 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
             val thumbSize = (application.imageLoader.diskCache?.size ?: 0L).bytesToMB()
             val otherApp = simpMusicSize.let { usedSpace.minus(it) - thumbSize }
             val databaseSize =
-                simpMusicSize - playerCache.bytesToMB() - downloadCache.bytesToMB() - canvasCache.bytesToMB()
+                (simpMusicSize - playerCache.bytesToMB() - effectiveDownloadCache.bytesToMB() - canvasCache.bytesToMB())
+                    .coerceAtLeast(0L)
             if (totalByte ==
                 freeSpace + otherApp + simpMusicSize + thumbSize
             ) {
                 SettingsStorageSectionFraction(
                     otherApp = otherApp.toFloat().div(totalByte.toFloat()),
                     downloadCache =
-                        downloadCache
+                        effectiveDownloadCache
                             .bytesToMB()
                             .toFloat()
                             .div(totalByte.toFloat()),

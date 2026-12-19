@@ -219,6 +219,10 @@ fun MiniPlayer(
         remember {
             mutableStateOf<SongEntity?>(null)
         }
+    val (resolvedArtworkUrl, setResolvedArtworkUrl) =
+        remember {
+            mutableStateOf<String?>(null)
+        }
     val (liked, setLiked) =
         remember {
             mutableStateOf(false)
@@ -247,6 +251,12 @@ fun MiniPlayer(
                 sharedViewModel.nowPlayingState.collect { item ->
                     if (item != null) {
                         setSongEntity(item.songEntity)
+                        setResolvedArtworkUrl(
+                            com.maxrave.simpmusic.viewModel.resolveNowPlayingThumbnailUrl(
+                                mediaItemArtworkUri = item.mediaItem.metadata.artworkUri,
+                                songThumbnails = item.songEntity?.thumbnails,
+                            ),
+                        )
                     }
                 }
             }
@@ -272,10 +282,16 @@ fun MiniPlayer(
     }
 
     val miniPlayerContext = coil3.compose.LocalPlatformContext.current
-    LaunchedEffect(songEntity?.thumbnails, miniPlayerContext) {
+    val effectiveArtworkUrl =
+        if (getPlatform() == Platform.Android) {
+            resolvedArtworkUrl ?: songEntity?.thumbnails
+        } else {
+            songEntity?.thumbnails
+        }
+    LaunchedEffect(effectiveArtworkUrl, miniPlayerContext) {
         com.maxrave.simpmusic.utils.enqueueArtworkPrefetch(
             platformContext = miniPlayerContext,
-            rawUrl = songEntity?.thumbnails,
+            rawUrl = effectiveArtworkUrl,
             targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
         )
     }
@@ -419,7 +435,7 @@ fun MiniPlayer(
                                 }
                                 val thumbRequest =
                                     com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
-                                        rawUrl = songEntity?.thumbnails,
+                                        rawUrl = effectiveArtworkUrl,
                                         targetPx = com.maxrave.simpmusic.utils.THUMB_SMALL_PX,
                                         crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_FAST_MS,
                                     )

@@ -358,6 +358,108 @@ class NetworkFirstInterceptorTest {
         }
     }
 
+    @Test
+    fun offlineArtworkFileServesWithoutNetworkAndWarmsRam() = withFixture(ttlMillis = DAY_MS) { fixture ->
+        val localFile = fixture.directory.resolve("persisted.img").toFile()
+        localFile.writeText("cover:offline")
+        fixture.offlinePath = { localFile.absolutePath.toPath() }
+        fixture.online = true
+
+        val first = assertIs<SuccessResult>(fixture.load())
+        assertEquals("offline", assertIs<TestImage>(first.image).label)
+        assertEquals(0, fixture.client.requests.size)
+
+        val second = assertIs<SuccessResult>(fixture.load())
+        assertEquals("offline", assertIs<TestImage>(second.image).label)
+        assertEquals(DataSource.MEMORY_CACHE, second.dataSource)
+        assertEquals(0, fixture.client.requests.size)
+    }
+
+    @Test
+    fun offlineMissOn800pxFallsBackToCached240pxInDiskCache() = withFixture(ttlMillis = DAY_MS) { fixture ->
+        val url240 = "https://lh3.googleusercontent.com/track=w240-h240-l90-rj"
+        val url800 = "https://lh3.googleusercontent.com/track=w800-h800-l90-rj"
+        fixture.client.body = "cover:small"
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url240).diskCacheKey(url240).size(1, 1).build()
+        fixture.prime()
+        fixture.loader.memoryCache?.clear()
+
+        fixture.online = false
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url800).diskCacheKey(url800).size(1, 1).build()
+        val result = assertIs<SuccessResult>(fixture.load())
+
+        assertEquals("small", assertIs<TestImage>(result.image).label)
+        assertEquals(DataSource.DISK, result.dataSource)
+        assertEquals(0, fixture.client.requests.size)
+    }
+
+    @Test
+    fun offlineMissOn240pxMiniPlayerFallsBackToCached800pxInDiskCache() = withFixture(ttlMillis = DAY_MS) { fixture ->
+        val url800 = "https://lh3.googleusercontent.com/track=w800-h800-l90-rj"
+        val url240 = "https://lh3.googleusercontent.com/track=w240-h240-l90-rj"
+        fixture.client.body = "cover:large"
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url800).diskCacheKey(url800).size(1, 1).build()
+        fixture.prime()
+        fixture.loader.memoryCache?.clear()
+
+        fixture.online = false
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url240).diskCacheKey(url240).size(1, 1).build()
+        val result = assertIs<SuccessResult>(fixture.load())
+
+        assertEquals("large", assertIs<TestImage>(result.image).label)
+        assertEquals(DataSource.DISK, result.dataSource)
+        assertEquals(0, fixture.client.requests.size)
+    }
+
+    @Test
+    fun offlineExpiredDiskEntrySkipsBackgroundRevalidation() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            withFixture(ttlMillis = DAY_MS, revalidateScope = scope) { fixture ->
+                fixture.prime()
+                fixture.loader.memoryCache?.clear()
+                fixture.client.nowMillis += DAY_MS + 1
+                fixture.online = false
+                fixture.client.body = "cover:new"
+
+                val result = assertIs<SuccessResult>(fixture.load())
+
+                assertEquals("old", assertIs<TestImage>(result.image).label)
+                assertEquals(DataSource.DISK, result.dataSource)
+                assertEquals(0, fixture.client.requests.size)
+            }
+        } finally {
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        }
+    }
+
+    @Test
+    fun onlineMissOn800pxFetches800pxAndFallsBackOnlyOnNetworkFailure() = withFixture(ttlMillis = DAY_MS) { fixture ->
+        val url240 = "https://lh3.googleusercontent.com/track=w240-h240-l90-rj"
+        val url800 = "https://lh3.googleusercontent.com/track=w800-h800-l90-rj"
+        fixture.client.body = "cover:small"
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url240).diskCacheKey(url240).size(1, 1).build()
+        fixture.prime()
+        fixture.loader.memoryCache?.clear()
+
+        // Network failure falls back to cached 240px.
+        fixture.online = true
+        fixture.client.failure = IOException("boom")
+        fixture.request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url800).diskCacheKey(url800).size(1, 1).build()
+        val fallbackResult = assertIs<SuccessResult>(fixture.load())
+        assertEquals("small", assertIs<TestImage>(fallbackResult.image).label)
+        assertEquals(1, fixture.client.requests.size)
+
+        // When online and healthy, 800px is fetched directly because fallback did not pin RAM.
+        fixture.client.requests.clear()
+        fixture.client.failure = null
+        fixture.client.body = "cover:hd"
+        val freshResult = assertIs<SuccessResult>(fixture.load())
+        assertEquals("hd", assertIs<TestImage>(freshResult.image).label)
+        assertEquals(DataSource.NETWORK, freshResult.dataSource)
+        assertEquals(1, fixture.client.requests.size)
+    }
+
     private fun withFixture(
         ttlMillis: Long = 0L,
         revalidateScope: kotlinx.coroutines.CoroutineScope? = null,
@@ -383,6 +485,8 @@ class NetworkFirstInterceptorTest {
             .maxSizeBytes(1024L * 1024)
             .build()
         val client = TestNetworkClient()
+        var online: Boolean = true
+        var offlinePath: (String) -> okio.Path? = { null }
         lateinit var loader: ImageLoader
             private set
         var request = ImageRequest.Builder(PlatformContext.INSTANCE)
@@ -400,6 +504,8 @@ class NetworkFirstInterceptorTest {
                             ttlMillis = ttlMillis,
                             nowMillis = { client.nowMillis },
                             revalidateScope = revalidateScope,
+                            isOnline = { online },
+                            offlineArtworkPath = { offlinePath(it) },
                         ) { loader },
                     )
                     add(Interceptor { chain ->
