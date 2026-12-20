@@ -461,6 +461,13 @@ internal object AndroidHomeLayoutMetrics {
     val CardThumbSize: Dp = 160.dp
     val SectionSpacing: Dp = 8.dp
     val ScreenHorizontalPadding: Dp = 15.dp
+    val HeaderRowHeight: Dp = 56.dp
+    val HeaderContentGap: Dp = 8.dp
+
+    fun headerContentClearanceHeight(
+        statusBarTop: Dp,
+        extra: Dp = HeaderContentGap,
+    ): Dp = statusBarTop + HeaderRowHeight + extra
 
     fun quickPicksColumnWidth(
         maxWidth: Dp,

@@ -1,0 +1,4 @@
+- Home: eliminado o salto vertical na primeira abertura (cold start) durante o carregamento
+- Substituída a medição tardia via onGloballyPositioned por WindowInsets.statusBars + 56dp determinísticos
+- HomeShimmer, 1º item da lista, PullToRefresh e barra de rolagem já iniciam na posição correta
+- Remove uma recomposição extra no cold start e preserva o Desktop intacto

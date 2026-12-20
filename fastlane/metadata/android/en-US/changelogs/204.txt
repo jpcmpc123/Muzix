@@ -1,0 +1,4 @@
+- Home: eliminated the first-frame vertical jump during initial cold-start loading
+- Replaced delayed onGloballyPositioned header measurement with deterministic WindowInsets.statusBars + 56dp clearance
+- HomeShimmer, first list item, PullToRefresh indicator, and scrollbar now start at the exact final position
+- Avoids an extra cold-start recomposition while keeping Desktop unchanged

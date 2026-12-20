@@ -40,4 +40,13 @@ class AndroidHomeShimmerMetricsTest {
 
         assertEquals(0.dp, AndroidHomeLayoutMetrics.quickPicksItemWidth(10.dp, isPortrait = true))
     }
+
+    @Test
+    fun headerClearanceMatchesDeterministicHeaderAndStatusBarHeight() {
+        assertEquals(56.dp, AndroidHomeLayoutMetrics.HeaderRowHeight)
+        assertEquals(8.dp, AndroidHomeLayoutMetrics.HeaderContentGap)
+        assertEquals(64.dp, AndroidHomeLayoutMetrics.headerContentClearanceHeight(statusBarTop = 0.dp))
+        assertEquals(96.5.dp, AndroidHomeLayoutMetrics.headerContentClearanceHeight(statusBarTop = 32.5.dp))
+        assertEquals(88.5.dp, AndroidHomeLayoutMetrics.headerContentClearanceHeight(statusBarTop = 32.5.dp, extra = 0.dp))
+    }
 }

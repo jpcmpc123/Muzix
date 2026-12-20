@@ -66,7 +66,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -88,8 +87,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -460,10 +457,6 @@ fun HomeScreen(
         mutableStateOf<PromoBannerData?>(null)
     }
 
-    var topAppBarHeightPx by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-
     var moodExpanded by rememberSaveable {
         mutableStateOf(false)
     }
@@ -780,12 +773,8 @@ fun HomeScreen(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(
-                                top =
-                                    with(LocalDensity.current) {
-                                        topAppBarHeightPx.toDp()
-                                    },
-                            ),
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(top = AndroidHomeLayoutMetrics.HeaderRowHeight),
                     containerColor = PullToRefreshDefaults.indicatorContainerColor,
                     color = PullToRefreshDefaults.indicatorColor,
                     maxDistance = PullToRefreshDefaults.PositionalThreshold,
@@ -844,11 +833,7 @@ fun HomeScreen(
                                     if (index == 0) {
                                         // The header's own height plus 8dp, so the first section does not
                                         // sit right under the chips.
-                                        Spacer(
-                                            Modifier.height(
-                                                with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
-                                            ),
-                                        )
+                                        HomeHeaderClearanceSpacer(extra = AndroidHomeLayoutMetrics.HeaderContentGap)
                                     }
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
@@ -988,20 +973,16 @@ fun HomeScreen(
                     VerticalScrollBar(
                         scrollState = scrollState,
                         modifier =
-                            Modifier.padding(
-                                top = with(LocalDensity.current) { topAppBarHeightPx.toDp() },
-                                bottom = DesktopMiniPlayerClearance,
-                            ),
+                            Modifier
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .padding(
+                                    top = AndroidHomeLayoutMetrics.HeaderRowHeight,
+                                    bottom = DesktopMiniPlayerClearance,
+                                ),
                     )
                 } else {
                     Column {
-                        Spacer(
-                            Modifier.height(
-                                with(LocalDensity.current) {
-                                    topAppBarHeightPx.toDp()
-                                } + 8.dp,
-                            ),
-                        )
+                        HomeHeaderClearanceSpacer(extra = AndroidHomeLayoutMetrics.HeaderContentGap)
                         HomeShimmer()
                     }
                 }
@@ -1016,12 +997,7 @@ fun HomeScreen(
             label = "homeBarBgAlpha",
         )
         Box(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .onGloballyPositioned { coordinates ->
-                        topAppBarHeightPx = coordinates.size.height
-                    },
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             // Skip drawing the blurred backdrop while completely transparent at the top of Home
             // so the GPU never runs a full-width Gaussian blur on an invisible bar.
@@ -1071,7 +1047,7 @@ fun HomeScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(AndroidHomeLayoutMetrics.HeaderRowHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
@@ -1136,6 +1112,19 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeHeaderClearanceSpacer(extra: Dp = 0.dp) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Spacer(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars),
+        )
+        Spacer(modifier = Modifier.height(AndroidHomeLayoutMetrics.HeaderRowHeight + extra))
     }
 }
 
