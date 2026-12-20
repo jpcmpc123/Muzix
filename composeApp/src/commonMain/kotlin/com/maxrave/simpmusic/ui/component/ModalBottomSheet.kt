@@ -1393,6 +1393,8 @@ fun NowPlayingBottomSheet(
     youTubeDislike: YouTubeDislikeState? = null,
     /** Called with the videoId of the track this sheet shows. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
+    /** Optional hook invoked right before starting a single-track download (e.g., to link it to its album/playlist). */
+    onDownloadTrack: ((SongEntity) -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1867,6 +1869,9 @@ fun NowPlayingBottomSheet(
                                 },
                             enable = !downloadBlockedAsLive,
                         ) {
+                            if (uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED && song != null) {
+                                onDownloadTrack?.invoke(song)
+                            }
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
                         }
                         ActionButton(

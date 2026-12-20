@@ -1075,13 +1075,7 @@ class SharedViewModel(
                     when (data) {
                         is AlbumEntity -> {
                             val tracks = data.tracks ?: emptyList()
-                            if (tracks.isEmpty() ||
-                                (
-                                    !downloadedCacheKeys.containsAll(
-                                        tracks,
-                                    )
-                                )
-                            ) {
+                            if (tracks.isEmpty() || tracks.none { it in downloadedCacheKeys }) {
                                 albumRepository.updateAlbumDownloadState(
                                     data.browseId,
                                     DownloadState.STATE_NOT_DOWNLOADED,
@@ -1091,13 +1085,7 @@ class SharedViewModel(
 
                         is PlaylistEntity -> {
                             val tracks = data.tracks ?: emptyList()
-                            if (tracks.isEmpty() ||
-                                (
-                                    !downloadedCacheKeys.containsAll(
-                                        tracks,
-                                    )
-                                )
-                            ) {
+                            if (tracks.isEmpty() || tracks.none { it in downloadedCacheKeys }) {
                                 playlistRepository.updatePlaylistDownloadState(
                                     data.id,
                                     DownloadState.STATE_NOT_DOWNLOADED,
@@ -1107,13 +1095,7 @@ class SharedViewModel(
 
                         is LocalPlaylistEntity -> {
                             val tracks = data.tracks ?: emptyList()
-                            if (tracks.isEmpty() ||
-                                (
-                                    !downloadedCacheKeys.containsAll(
-                                        tracks,
-                                    )
-                                )
-                            ) {
+                            if (tracks.isEmpty() || tracks.none { it in downloadedCacheKeys }) {
                                 localPlaylistRepository.updateLocalPlaylistDownloadState(
                                     DownloadState.STATE_NOT_DOWNLOADED,
                                     data.id,
@@ -2514,6 +2496,11 @@ class SharedViewModel(
             }
 
             if (_nowPlayingState.value?.songEntity?.videoId != videoId) return
+
+            if (!com.maxrave.common.NetworkCoordinator.isOnline) {
+                Logger.d("LyricsTranslation", "Skipping remote translation for $videoId while offline")
+                return
+            }
 
             // 1B. Human Brazilian Portuguese editorial translations from Letras.mus.br ONLY
             // (Vagalume removed from auto-cascade due to unmoderated legacy machine translations).

@@ -1625,6 +1625,9 @@ fun PlaylistScreen(
                         },
                         navController = navController,
                         song = track,
+                        onDownloadTrack = { song ->
+                            viewModel.ensureTrackLinkedInPlaylist(song)
+                        },
                     )
                 }
                 if (playlistBottomSheetShow) {

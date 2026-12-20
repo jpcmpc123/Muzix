@@ -3,7 +3,10 @@ package com.maxrave.simpmusic.viewModel
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.common.NetworkCoordinator
+import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.artist.ResultAlbum
 import com.maxrave.domain.data.model.searchResult.songs.Artist
@@ -14,6 +17,8 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.mergeOfflineAlbumTracks
+import com.maxrave.domain.utils.mergePlaylistTrackIds
 import com.maxrave.domain.utils.toAlbumEntity
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toSongEntity
@@ -27,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
@@ -84,6 +90,92 @@ class AlbumViewModel(
         }
     }
 
+    private suspend fun loadMergedOfflineAlbumSongs(
+        browseId: String,
+        albumEntity: AlbumEntity?,
+    ): List<SongEntity> {
+        val entitySongs =
+            albumEntity?.tracks
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { songRepository.getSongsByListVideoId(it).firstOrNull() }
+                .orEmpty()
+        val byBrowseId = songRepository.getSongsByAlbumId(browseId).firstOrNull().orEmpty()
+        val audioPlaylistId = albumEntity?.audioPlaylistId?.takeIf { it.isNotBlank() && it != browseId }
+        val byAudioPlaylistId =
+            audioPlaylistId?.let { songRepository.getSongsByAlbumId(it).firstOrNull() }.orEmpty()
+        return mergeOfflineAlbumTracks(entitySongs, byBrowseId + byAudioPlaylistId)
+    }
+
+    private fun enrichTrackWithAlbum(
+        song: SongEntity,
+        browseId: String,
+        albumTitle: String,
+    ): SongEntity {
+        val needsAlbumId = song.albumId.isNullOrBlank()
+        val needsAlbumName = song.albumName.isNullOrBlank() || song.albumName == "Album"
+        if (!needsAlbumId && !needsAlbumName) return song
+        return song.copy(
+            albumId = if (needsAlbumId) browseId else song.albumId,
+            albumName = if (needsAlbumName && albumTitle.isNotBlank()) albumTitle else song.albumName,
+        )
+    }
+
+    fun ensureTrackLinkedInAlbum(song: SongEntity) {
+        val browseId = uiState.value.browseId
+        if (browseId.isBlank() || song.videoId.isBlank()) return
+        val albumTitle = uiState.value.title
+        val enriched = enrichTrackWithAlbum(song, browseId, albumTitle)
+        viewModelScope.launch(Dispatchers.IO) {
+            songRepository.insertSong(enriched).firstOrNull()
+            val existingAlbum = albumRepository.getAlbum(browseId).firstOrNull()
+            val existingTrackIds = existingAlbum?.tracks.orEmpty()
+            val lookupIds =
+                (existingTrackIds + uiState.value.listTrack.map { it.videoId })
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            val existingSongsById =
+                if (lookupIds.isEmpty()) {
+                    emptyMap()
+                } else {
+                    songRepository.getSongsByListVideoId(lookupIds).firstOrNull().orEmpty().associateBy { it.videoId }
+                }
+            val mergedIds =
+                mergePlaylistTrackIds(
+                    existingTrackIds = existingTrackIds,
+                    existingSongsById = existingSongsById,
+                    incomingSong = enriched,
+                    fallbackTrackIds = uiState.value.listTrack.map { it.videoId },
+                )
+            if (existingAlbum != null) {
+                if (existingAlbum.tracks != mergedIds) {
+                    albumRepository.updateAlbumTracks(browseId, mergedIds)
+                }
+            } else {
+                val state = uiState.value
+                albumRepository
+                    .insertAlbum(
+                        AlbumEntity(
+                            browseId = browseId,
+                            artistId = listOfNotNull(state.artist.id),
+                            artistName = listOf(state.artist.name),
+                            audioPlaylistId = state.audioPlaylistId,
+                            description = state.description.orEmpty(),
+                            duration = state.length,
+                            durationSeconds = 0,
+                            thumbnails = state.thumbnail,
+                            title = state.title,
+                            trackCount = maxOf(state.trackCount, mergedIds.size),
+                            tracks = mergedIds,
+                            type = "Album",
+                            year = state.year,
+                            liked = state.liked,
+                            downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                        ),
+                    ).firstOrNull()
+            }
+        }
+    }
+
     fun updateBrowseId(browseId: String) {
         updateJob?.cancel()
         job?.cancel()
@@ -95,15 +187,77 @@ class AlbumViewModel(
             )
         updateJob =
             viewModelScope.launch {
+                val (localAlbum, mergedOfflineSongs) =
+                    withContext(Dispatchers.IO) {
+                        val album = albumRepository.getAlbum(browseId).firstOrNull()
+                        album to loadMergedOfflineAlbumSongs(browseId, album)
+                    }
+                var hasLocalSnapshot = false
+                if (localAlbum != null) {
+                    hasLocalSnapshot = true
+                    _uiState.update {
+                        it.copy(
+                            browseId = browseId,
+                            audioPlaylistId = localAlbum.audioPlaylistId,
+                            title = localAlbum.title,
+                            thumbnail = localAlbum.thumbnails,
+                            artist =
+                                Artist(
+                                    id = localAlbum.artistId?.firstOrNull(),
+                                    name = localAlbum.artistName?.firstOrNull() ?: "",
+                                ),
+                            year = localAlbum.year ?: now().year.toString(),
+                            downloadState = localAlbum.downloadState,
+                            liked = localAlbum.liked,
+                            trackCount = maxOf(localAlbum.trackCount, mergedOfflineSongs.size),
+                            description = localAlbum.description,
+                            length = localAlbum.duration ?: "",
+                            listTrack = mergedOfflineSongs.toArrayListTrack(),
+                            loadState = LocalPlaylistState.PlaylistLoadState.Success,
+                        )
+                    }
+                    getAlbumFlow(browseId)
+                } else if (mergedOfflineSongs.isNotEmpty() && !NetworkCoordinator.isOnline) {
+                    hasLocalSnapshot = true
+                    val first = mergedOfflineSongs.first()
+                    _uiState.update {
+                        it.copy(
+                            browseId = browseId,
+                            title = first.albumName.orEmpty(),
+                            thumbnail = first.thumbnails,
+                            artist =
+                                Artist(
+                                    id = first.artistId?.firstOrNull(),
+                                    name = first.artistName?.firstOrNull().orEmpty(),
+                                ),
+                            trackCount = mergedOfflineSongs.size,
+                            listTrack = mergedOfflineSongs.toArrayListTrack(),
+                            loadState = LocalPlaylistState.PlaylistLoadState.Success,
+                        )
+                    }
+                    getAlbumFlow(browseId)
+                }
+
+                if (!NetworkCoordinator.isOnline) {
+                    if (!hasLocalSnapshot) {
+                        _uiState.update {
+                            it.copy(
+                                loadState = LocalPlaylistState.PlaylistLoadState.Error,
+                            )
+                        }
+                    }
+                    return@launch
+                }
+
                 albumRepository.getAlbumData(browseId).collectLatest { res ->
                     when (res) {
                         is Resource.Success -> {
                             val data = res.data
                             if (data != null) {
-                                val localAlbum =
+                                val currentLocalAlbum =
                                     withContext(Dispatchers.IO) {
-                                        albumRepository.getAlbum(browseId).lastOrNull()
-                                    }
+                                        albumRepository.getAlbum(browseId).firstOrNull()
+                                    } ?: localAlbum
                                 _uiState.update {
                                     it.copy(
                                         browseId = browseId,
@@ -116,8 +270,8 @@ class AlbumViewModel(
                                                 name = "",
                                             ),
                                         year = data.year ?: now().year.toString(),
-                                        downloadState = localAlbum?.downloadState ?: DownloadState.STATE_NOT_DOWNLOADED,
-                                        liked = localAlbum?.liked == true,
+                                        downloadState = currentLocalAlbum?.downloadState ?: DownloadState.STATE_NOT_DOWNLOADED,
+                                        liked = currentLocalAlbum?.liked == true,
                                         trackCount = data.trackCount,
                                         description = data.description,
                                         length = data.duration ?: "",
@@ -128,39 +282,30 @@ class AlbumViewModel(
                                     )
                                 }
                                 launch(Dispatchers.IO) {
-                                    if (localAlbum != null) {
-                                        albumRepository.updateAlbumInLibrary(now(), browseId)
-                                        val resolvedIds = data.tracks.map { it.videoId }
-                                        if (localAlbum.tracks != resolvedIds) {
-                                            albumRepository.updateAlbumTracks(browseId, resolvedIds)
-                                            data.tracks.forEach { track ->
-                                                songRepository
-                                                    .insertSong(
-                                                        track.toSongEntity().copy(
-                                                            inLibrary = Config.REMOVED_SONG_DATE_TIME,
-                                                        ),
-                                                    ).singleOrNull()
-                                            }
+                                    val enrichedSongs =
+                                        data.tracks.map { track ->
+                                            enrichTrackWithAlbum(
+                                                song = track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME),
+                                                browseId = browseId,
+                                                albumTitle = data.title,
+                                            )
                                         }
+                                    if (currentLocalAlbum != null) {
+                                        albumRepository.updateAlbumInLibrary(now(), browseId)
+                                        val resolvedIds = data.tracks.map { it.videoId }.distinct()
+                                        if (currentLocalAlbum.tracks != resolvedIds) {
+                                            albumRepository.updateAlbumTracks(browseId, resolvedIds)
+                                        }
+                                        songRepository.insertSongs(enrichedSongs)
                                     } else {
                                         albumRepository.insertAlbum(data.toAlbumEntity(browseId)).singleOrNull().let {
                                             log("Insert Album $it")
-                                            data.tracks.forEach { track ->
-                                                songRepository
-                                                    .insertSong(
-                                                        track.toSongEntity().copy(
-                                                            inLibrary = Config.REMOVED_SONG_DATE_TIME,
-                                                        ),
-                                                    ).singleOrNull()
-                                                    ?.let {
-                                                        log("Insert Song $it")
-                                                    }
-                                            }
+                                            songRepository.insertSongs(enrichedSongs)
                                         }
                                     }
                                 }
                                 getAlbumFlow(browseId)
-                            } else {
+                            } else if (!hasLocalSnapshot) {
                                 makeToast(getString(Res.string.error) + ": Null data")
                                 _uiState.update {
                                     it.copy(
@@ -171,35 +316,37 @@ class AlbumViewModel(
                         }
 
                         is Resource.Error -> {
-                            val albumEntity =
+                            if (hasLocalSnapshot) {
+                                log("Background album refresh skipped/failed for $browseId: ${res.message}", LogLevel.DEBUG)
+                                return@collectLatest
+                            }
+                            val fallbackAlbum =
                                 withContext(Dispatchers.IO) {
-                                    albumRepository.getAlbum(browseId).singleOrNull()
+                                    albumRepository.getAlbum(browseId).firstOrNull()
                                 }
-                            if (albumEntity != null) {
-                                val cachedTracks =
-                                    withContext(Dispatchers.IO) {
-                                        songRepository
-                                            .getSongsByListVideoId(albumEntity.tracks ?: emptyList())
-                                            .singleOrNull() ?: emptyList()
-                                    }.toArrayListTrack()
+                            val fallbackSongs =
+                                withContext(Dispatchers.IO) {
+                                    loadMergedOfflineAlbumSongs(browseId, fallbackAlbum)
+                                }
+                            if (fallbackAlbum != null) {
                                 _uiState.update {
                                     it.copy(
                                         browseId = browseId,
-                                        audioPlaylistId = albumEntity.audioPlaylistId,
-                                        title = albumEntity.title,
-                                        thumbnail = albumEntity.thumbnails,
+                                        audioPlaylistId = fallbackAlbum.audioPlaylistId,
+                                        title = fallbackAlbum.title,
+                                        thumbnail = fallbackAlbum.thumbnails,
                                         artist =
                                             Artist(
-                                                id = albumEntity.artistId?.firstOrNull(),
-                                                name = albumEntity.artistName?.firstOrNull() ?: "",
+                                                id = fallbackAlbum.artistId?.firstOrNull(),
+                                                name = fallbackAlbum.artistName?.firstOrNull() ?: "",
                                             ),
-                                        year = albumEntity.year ?: now().year.toString(),
-                                        downloadState = albumEntity.downloadState,
-                                        liked = albumEntity.liked,
-                                        trackCount = albumEntity.trackCount,
-                                        description = albumEntity.description,
-                                        length = albumEntity.duration ?: "",
-                                        listTrack = cachedTracks,
+                                        year = fallbackAlbum.year ?: now().year.toString(),
+                                        downloadState = fallbackAlbum.downloadState,
+                                        liked = fallbackAlbum.liked,
+                                        trackCount = maxOf(fallbackAlbum.trackCount, fallbackSongs.size),
+                                        description = fallbackAlbum.description,
+                                        length = fallbackAlbum.duration ?: "",
+                                        listTrack = fallbackSongs.toArrayListTrack(),
                                         loadState = LocalPlaylistState.PlaylistLoadState.Success,
                                     )
                                 }

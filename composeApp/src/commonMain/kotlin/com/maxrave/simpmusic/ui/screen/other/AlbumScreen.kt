@@ -331,7 +331,7 @@ fun AlbumScreen(
     // run one Room flow each just to learn their download state and live flag.
     val albumTrackIds = remember(uiState.listTrack) { uiState.listTrack.map { it.videoId }.distinct() }
     val localSongs by remember(albumTrackIds) {
-        if (albumTrackIds.isEmpty()) flowOf(emptyList()) else songRepository.getSongsByListVideoId(albumTrackIds)
+        if (albumTrackIds.isEmpty()) flowOf(emptyList()) else songRepository.getSongsByListVideoIdAsFlow(albumTrackIds)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val localSongById = remember(localSongs) { localSongs.associateBy { it.videoId } }
 
@@ -1230,13 +1230,29 @@ fun AlbumScreen(
                     )
                 }
                 if (showBottomSheet) {
+                    val enrichedSong =
+                        chosenSong?.toSongEntity()?.let { raw ->
+                            val needsId = raw.albumId.isNullOrBlank()
+                            val needsName = raw.albumName.isNullOrBlank() || raw.albumName == "Album"
+                            if (needsId || needsName) {
+                                raw.copy(
+                                    albumId = if (needsId) browseId else raw.albumId,
+                                    albumName = if (needsName && uiState.title.isNotBlank()) uiState.title else raw.albumName,
+                                )
+                            } else {
+                                raw
+                            }
+                        }
                     NowPlayingBottomSheet(
                         onDismiss = {
                             showBottomSheet = false
                             chosenSong = null
                         },
                         navController = navController,
-                        song = chosenSong?.toSongEntity(),
+                        song = enrichedSong,
+                        onDownloadTrack = { song ->
+                            viewModel.ensureTrackLinkedInAlbum(song)
+                        },
                     )
                 }
                 if (albumBottomSheetShow) {

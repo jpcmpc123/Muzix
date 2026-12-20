@@ -5,6 +5,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.common.NetworkCoordinator
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
@@ -26,6 +27,8 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.collectLatestResource
 import com.maxrave.domain.utils.isRadioPlaylistId
+import com.maxrave.domain.utils.mergePlaylistTrackIds
+import com.maxrave.domain.utils.mergePlaylistTracksPreservingTail
 import com.maxrave.domain.utils.toListVideoId
 import com.maxrave.domain.utils.toPlaylistEntity
 import com.maxrave.domain.utils.toSongEntity
@@ -39,6 +42,7 @@ import com.maxrave.simpmusic.viewModel.PlaylistUIState.Loading
 import com.maxrave.simpmusic.viewModel.PlaylistUIState.Success
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +53,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
@@ -140,7 +146,24 @@ class PlaylistViewModel(
         const val MAX_BG_CONTINUATION_PAGES = 2
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeLocalSongsForTracks() {
+        localSongsLookupJob?.cancel()
+        localSongsLookupJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                _tracks
+                    .map { list -> list.map { it.videoId }.filter { it.isNotBlank() }.distinct() }
+                    .distinctUntilChanged()
+                    .flatMapLatest { ids ->
+                        if (ids.isEmpty()) flowOf(emptyList()) else songRepository.getSongsByListVideoIdAsFlow(ids)
+                    }.collectLatest { songs ->
+                        _localSongsById.value = songs.associateBy { it.videoId }
+                    }
+            }
+    }
+
     init {
+        observeLocalSongsForTracks()
         viewModelScope.launch {
             launch {
                 combine(
@@ -202,6 +225,61 @@ class PlaylistViewModel(
         }
     }
 
+    fun ensureTrackLinkedInPlaylist(song: SongEntity) {
+        val playlistId = uiState.value.data?.id?.removePrefix("VL") ?: _playlistEntity.value?.id?.removePrefix("VL") ?: return
+        if (playlistId.isBlank() || song.videoId.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            songRepository.insertSong(song).firstOrNull()
+            val existingEntity =
+                playlistRepository.getPlaylist(playlistId).firstOrNull()
+                    ?: playlistRepository.getPlaylist("VL$playlistId").firstOrNull()
+            val targetId = existingEntity?.id ?: playlistId
+            val existingTrackIds = existingEntity?.tracks.orEmpty()
+            val currentLoadedIds = _tracks.value.map { it.videoId }
+            val lookupIds = (existingTrackIds + currentLoadedIds).filter { it.isNotBlank() }.distinct()
+            val existingSongsById =
+                if (lookupIds.isEmpty()) {
+                    emptyMap()
+                } else {
+                    songRepository.getSongsByListVideoId(lookupIds).firstOrNull().orEmpty().associateBy { it.videoId }
+                }
+            val mergedIds =
+                mergePlaylistTrackIds(
+                    existingTrackIds = existingTrackIds,
+                    existingSongsById = existingSongsById,
+                    incomingSong = song,
+                    fallbackTrackIds = currentLoadedIds,
+                )
+            val resolvedCount = maxOf(existingEntity?.trackCount ?: 0, uiState.value.data?.trackCount ?: 0, mergedIds.size)
+            if (existingEntity != null) {
+                playlistRepository.updatePlaylistTracks(
+                    playlistId = targetId,
+                    tracks = mergedIds,
+                    trackCount = resolvedCount,
+                )
+                _playlistEntity.update { current ->
+                    if (current?.id == targetId) current.copy(tracks = mergedIds, trackCount = resolvedCount) else current
+                }
+            } else {
+                val state = uiState.value.data
+                val newEntity =
+                    PlaylistEntity(
+                        id = targetId,
+                        author = state?.author?.name.orEmpty(),
+                        description = state?.description.orEmpty(),
+                        thumbnails = state?.thumbnail.orEmpty(),
+                        title = state?.title.orEmpty(),
+                        trackCount = resolvedCount,
+                        tracks = mergedIds,
+                        year = state?.year,
+                        downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                    )
+                playlistRepository.insertPlaylist(newEntity)
+                _playlistEntity.value = newEntity
+            }
+        }
+    }
+
     private fun resetData() {
         loadDataJob?.cancel()
         loadDataJob = null
@@ -209,8 +287,6 @@ class PlaylistViewModel(
         continuationBgJob = null
         extrasJob?.cancel()
         extrasJob = null
-        localSongsLookupJob?.cancel()
-        localSongsLookupJob = null
         playlistEntityJob?.cancel()
         playlistEntityJob = null
         checkDownloadedPlaylist?.cancel()
@@ -231,28 +307,49 @@ class PlaylistViewModel(
     }
 
     private fun refreshLocalSongsIncremental(tracksToCheck: List<Track>) {
-        if (tracksToCheck.isEmpty()) return
-        val existing = _localSongsById.value
-        val missingIds =
-            tracksToCheck
-                .asSequence()
-                .map { it.videoId }
-                .filter { it.isNotBlank() && it !in existing }
-                .distinct()
-                .toList()
-        if (missingIds.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val fetched = songRepository.getSongsByListVideoId(missingIds).firstOrNull().orEmpty()
-            if (fetched.isEmpty()) return@launch
-            _localSongsById.update { current ->
-                val next = HashMap<String, SongEntity>(current.size + fetched.size)
-                next.putAll(current)
-                for (song in fetched) {
-                    next[song.videoId] = song
-                }
-                next
-            }
+        // Reactive observer in observeLocalSongsForTracks() tracks all _tracks IDs continuously.
+        if (localSongsLookupJob?.isActive != true) {
+            observeLocalSongsForTracks()
         }
+    }
+
+    private suspend fun renderCachedPlaylistSnapshot(
+        id: String,
+        playlistEntity: PlaylistEntity,
+    ) {
+        val cachedSongs =
+            withContext(Dispatchers.IO) {
+                playlistEntity.tracks
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { trackIds ->
+                        songRepository
+                            .getSongsByListVideoId(trackIds)
+                            .firstOrNull()
+                    }.orEmpty()
+            }
+        _playlistEntity.value = playlistEntity
+        _localSongsById.value = cachedSongs.associateBy { it.videoId }
+        _tracks.value = cachedSongs.map { it.toTrack() }
+        _continuation.value = null
+        _tracksListState.value = ListState.PAGINATION_EXHAUST
+        _uiState.value =
+            Success(
+                data =
+                    PlaylistState(
+                        id = playlistEntity.id,
+                        title = playlistEntity.title,
+                        isRadio = false,
+                        author =
+                            Author(
+                                id = "",
+                                name = playlistEntity.author ?: "",
+                            ),
+                        thumbnail = playlistEntity.thumbnails,
+                        description = playlistEntity.description,
+                        trackCount = maxOf(playlistEntity.trackCount, cachedSongs.size),
+                        year = playlistEntity.year ?: now().year.toString(),
+                    ),
+            )
     }
 
     fun getData(id: String) {
@@ -305,7 +402,47 @@ class PlaylistViewModel(
                             }
                         }
                 } else {
-                    // This is an online playlist
+                    // Cache-First: render Room snapshot immediately before checking the network.
+                    val cachedEntity =
+                        withContext(Dispatchers.IO) {
+                            playlistRepository.getPlaylist(id).firstOrNull()
+                        }
+                    if (cachedEntity != null) {
+                        renderCachedPlaylistSnapshot(id, cachedEntity)
+                        launch(Dispatchers.IO) {
+                            playlistRepository.updatePlaylistInLibrary(
+                                playlistId = cachedEntity.id,
+                                inLibrary = now(),
+                            )
+                        }
+                        if (cachedEntity.downloadState != STATE_DOWNLOADED) {
+                            checkDownloadedPlaylist =
+                                launch(Dispatchers.IO) {
+                                    val listSong =
+                                        songRepository
+                                            .getSongsByListVideoId(
+                                                cachedEntity.tracks ?: emptyList(),
+                                            ).firstOrNull()
+                                    Logger.d(tag, "List song: ${listSong?.size ?: 0}")
+                                    if (!listSong.isNullOrEmpty() && listSong.size == cachedEntity.tracks?.size &&
+                                        listSong.all {
+                                            it.downloadState == STATE_DOWNLOADED
+                                        }
+                                    ) {
+                                        updatePlaylistDownloadState(cachedEntity.id, STATE_DOWNLOADED)
+                                    }
+                                }
+                        }
+                    }
+
+                    if (!NetworkCoordinator.isOnline) {
+                        if (cachedEntity == null) {
+                            _uiState.value = Error("Offline")
+                        }
+                        return@launch
+                    }
+
+                    // Silent background revalidation when online (no spinner if cachedEntity already shown).
                     playlistRepository
                         .getPlaylistData(id, getString(Res.string.view_count))
                         .collect { res ->
@@ -315,14 +452,22 @@ class PlaylistViewModel(
                                     log("Playlist endpoint: ${data.first.shuffleEndpoint}")
                                     val initialTracks = data.first.tracks
                                     val nextCont = data.second
-                                    val resolvedCount = maxOf(data.first.trackCount, initialTracks.size)
                                     val existingEntity =
                                         withContext(Dispatchers.IO) {
                                             playlistRepository.getPlaylist(data.first.id).firstOrNull()
-                                        }
+                                        } ?: cachedEntity
+                                    val mergedTrackIds =
+                                        mergePlaylistTracksPreservingTail(
+                                            freshIds = initialTracks.toListVideoId(),
+                                            existingIds = existingEntity?.tracks.orEmpty(),
+                                            hasMoreContinuation = !nextCont.isNullOrEmpty(),
+                                        )
+                                    val resolvedCount = maxOf(data.first.trackCount, initialTracks.size, mergedTrackIds.size)
                                     val entityToInsert =
                                         if (existingEntity == null) data.first.toPlaylistEntity() else null
-                                    _playlistEntity.value = existingEntity ?: entityToInsert
+                                    _playlistEntity.value =
+                                        existingEntity?.copy(tracks = mergedTrackIds, trackCount = resolvedCount)
+                                            ?: entityToInsert
                                     _tracks.value = initialTracks
                                     _continuation.value = nextCont
                                     _tracksListState.value =
@@ -351,6 +496,8 @@ class PlaylistViewModel(
                                         id = data.first.id,
                                         entityToInsert = entityToInsert,
                                         tracksToPersist = initialTracks,
+                                        mergedTrackIds = mergedTrackIds,
+                                        resolvedCount = resolvedCount,
                                     )
                                     if (!nextCont.isNullOrEmpty()) {
                                         preloadRemainingContinuationInBackground(data.first.id, nextCont)
@@ -363,7 +510,11 @@ class PlaylistViewModel(
                                 }
 
                                 else -> {
-                                    getPlaylistEntity(id)
+                                    if (cachedEntity == null) {
+                                        getPlaylistEntity(id)
+                                    } else {
+                                        Logger.d(tag, "Background playlist refresh failed for $id; keeping cached snapshot")
+                                    }
                                 }
                             }
                         }
@@ -375,12 +526,20 @@ class PlaylistViewModel(
         id: String,
         entityToInsert: PlaylistEntity?,
         tracksToPersist: List<Track>,
+        mergedTrackIds: List<String>,
+        resolvedCount: Int,
     ) {
         playlistEntityJob?.cancel()
         playlistEntityJob =
             viewModelScope.launch(Dispatchers.IO) {
                 if (entityToInsert != null) {
                     playlistRepository.insertAndReplacePlaylist(entityToInsert)
+                } else {
+                    playlistRepository.updatePlaylistTracks(
+                        playlistId = id,
+                        tracks = mergedTrackIds,
+                        trackCount = resolvedCount,
+                    )
                 }
                 playlistRepository.updatePlaylistInLibrary(
                     playlistId = id,
@@ -416,6 +575,7 @@ class PlaylistViewModel(
                 var nextCont: String? = initialContinuation
                 var pagesLoaded = 0
                 while (!nextCont.isNullOrEmpty() && pagesLoaded < MAX_BG_CONTINUATION_PAGES && seenTokens.add(nextCont)) {
+                    if (!NetworkCoordinator.isOnline) break
                     _tracksListState.value = ListState.PAGINATING
                     val res =
                         songRepository
@@ -434,11 +594,25 @@ class PlaylistViewModel(
                     nextCont = res.second
                     _continuation.value = nextCont
                     pagesLoaded++
+                    val currentIds = _tracks.value.toListVideoId()
+                    val existingIds = _playlistEntity.value?.tracks.orEmpty()
+                    val mergedIds =
+                        mergePlaylistTracksPreservingTail(
+                            freshIds = currentIds,
+                            existingIds = existingIds,
+                            hasMoreContinuation = !nextCont.isNullOrEmpty(),
+                        )
+                    val resolvedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, mergedIds.size)
                     launch(Dispatchers.IO) {
                         songRepository.insertSongs(
                             moreTracks.map {
                                 it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
                             },
+                        )
+                        playlistRepository.updatePlaylistTracks(
+                            playlistId = playlistId,
+                            tracks = mergedIds,
+                            trackCount = resolvedCount,
                         )
                     }
                     if (!nextCont.isNullOrEmpty() && pagesLoaded < MAX_BG_CONTINUATION_PAGES) {
@@ -472,22 +646,35 @@ class PlaylistViewModel(
                         fromPlaylist = true,
                     ).collectLatest { res ->
                         val addedTracks = res.first ?: emptyList()
+                        val nextCont = res.second
                         if (addedTracks.isNotEmpty()) {
                             _tracks.update { existing -> existing + addedTracks }
                             refreshLocalSongsIncremental(addedTracks)
+                            val mergedIds =
+                                mergePlaylistTracksPreservingTail(
+                                    freshIds = _tracks.value.toListVideoId(),
+                                    existingIds = _playlistEntity.value?.tracks.orEmpty(),
+                                    hasMoreContinuation = !nextCont.isNullOrEmpty(),
+                                )
+                            val resolvedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, mergedIds.size)
                             launch(Dispatchers.IO) {
                                 songRepository.insertSongs(
                                     addedTracks.map {
                                         it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
                                     },
                                 )
+                                playlistRepository.updatePlaylistTracks(
+                                    playlistId = playlistId,
+                                    tracks = mergedIds,
+                                    trackCount = resolvedCount,
+                                )
                             }
                         }
-                        if (res.second.isNullOrEmpty()) {
+                        if (nextCont.isNullOrEmpty()) {
                             _continuation.value = null
                             _tracksListState.value = ListState.PAGINATION_EXHAUST
                         } else {
-                            _continuation.value = res.second
+                            _continuation.value = nextCont
                             _tracksListState.value = ListState.IDLE
                         }
                     }
@@ -652,9 +839,28 @@ class PlaylistViewModel(
 
             PlaylistUIEvent.Shuffle -> {
                 val shuffleEndpoint = data.shuffleEndpoint
-                if (shuffleEndpoint == null) {
-                    makeToast(
-                        getString(Res.string.shuffle_not_available),
+                if (shuffleEndpoint == null || !NetworkCoordinator.isOnline) {
+                    val loadedList = tracks.value
+                    if (loadedList.isEmpty()) {
+                        makeToast(getString(Res.string.playlist_is_empty))
+                        return
+                    }
+                    val shuffledList = loadedList.shuffled()
+                    val firstTrack = shuffledList.first()
+                    setQueueData(
+                        QueueData.Data(
+                            listTracks = shuffledList.toCollection(arrayListOf<Track>()),
+                            firstPlayedTrack = firstTrack,
+                            playlistId = data.id,
+                            playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                            playlistType = PlaylistType.PLAYLIST,
+                            continuation = null,
+                        ),
+                    )
+                    loadMediaItem(
+                        firstTrack,
+                        Config.PLAYLIST_CLICK,
+                        0,
                     )
                     return
                 } else {
@@ -980,6 +1186,21 @@ class PlaylistViewModel(
                 Success(data.copy(trackCount = maxOf(data.trackCount + 1, _tracks.value.size)))
             }
             launchSongPersist(track)
+            val entityId = _playlistEntity.value?.id ?: playlistId
+            val existingIds = _playlistEntity.value?.tracks.orEmpty()
+            val updatedIds =
+                (existingIds + _tracks.value.toListVideoId() + track.videoId)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            val updatedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, updatedIds.size)
+            _playlistEntity.update { it?.copy(tracks = updatedIds, trackCount = updatedCount) }
+            viewModelScope.launch(Dispatchers.IO) {
+                playlistRepository.updatePlaylistTracks(
+                    playlistId = entityId,
+                    tracks = updatedIds,
+                    trackCount = updatedCount,
+                )
+            }
             refreshLocalSongsIncremental(listOf(track))
             makeToast(getString(Res.string.added_to_playlist))
         }
@@ -1033,6 +1254,7 @@ class PlaylistViewModel(
     override fun onCleared() {
         super.onCleared()
         collectDownloadedJob?.cancel()
+        localSongsLookupJob?.cancel()
         playlistEntityJob?.cancel()
         extrasJob?.cancel()
     }
