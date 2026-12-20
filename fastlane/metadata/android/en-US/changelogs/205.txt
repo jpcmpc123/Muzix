@@ -1,0 +1,4 @@
+- Media service: removed self-connecting warmup MediaController, adopted addSession and bind-only startup
+- MainActivity keeps the service bound in onStop() to protect initial uncached buffering when minimized
+- HTTP 403 across all extractors while online now classifies as EXTRACTOR_EXHAUSTED instead of false offline
+- PlayTiming now logs the exact stage and partial tier progress on 10s timeout cancellation

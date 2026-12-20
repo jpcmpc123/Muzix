@@ -114,11 +114,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (shouldUnbind) {
-            runCatching { unbindService(serviceConnection) }
-            shouldUnbind = false
-            mBound = false
-        }
+        // Keep the service bound while the Activity is stopped; unbinding happens in onDestroy().
+        // With bind-only startup, unbinding in onStop() would tear down SimpleMediaService if the
+        // user taps Play on an uncached track and minimizes immediately before MediaNotificationManager
+        // promotes the service to foreground.
     }
 
     override fun onNewIntent(intent: Intent) {

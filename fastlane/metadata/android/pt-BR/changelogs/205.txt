@@ -1,0 +1,4 @@
+- Serviço de mídia: removido warmup MediaController e usado addSession + bind-only (sem restart no cold start)
+- MainActivity mantém bind em onStop() para não interromper buffering ao minimizar
+- HTTP 403 com internet ativa agora vira EXTRACTOR_EXHAUSTED (não falso offline), disparando retry imediato
+- Telemetria PlayTiming agora registra estágio e tier parcial quando há timeout de 10s
