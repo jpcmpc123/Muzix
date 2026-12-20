@@ -302,7 +302,7 @@ internal val NowPlayingContentState.isLocalDeviceTrack: Boolean
 class NowPlayingContentActions(
     val onUIEvent: (UIEvent) -> Unit,
     val onSeekToQueueIndex: (Int) -> Unit,
-    val onArtworkBitmap: (ImageBitmap) -> Unit,
+    val onArtworkBitmap: (bitmap: ImageBitmap, trackId: String?, artworkUrl: String?) -> Unit,
     val onSliderChange: (Float) -> Unit,
     val onSliderChangeFinished: () -> Unit,
     val onToggleControls: () -> Unit,

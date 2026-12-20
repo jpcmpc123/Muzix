@@ -429,7 +429,10 @@ fun NowPlayingContentSpotify(
                             // falls back to a flat dark void during a swipe.
                             // The CURRENT page deliberately skips this layer so the existing
                             // gradient / canvas on the Column stays visible.
-                            if (!isCurrentArtworkPage && pageTrack != null) {
+                            if (!isCurrentArtworkPage &&
+                                pageTrack != null &&
+                                (page != state.artworkPagerState.currentPage || state.artworkPagerState.isScrollInProgress)
+                            ) {
                                 // Palette is fed by Layer 2's adjacent-thumbnail AsyncImage
                                 // (see below) so the gradient color stays consistent with
                                 // the bitmap actually painted for that page.
@@ -606,9 +609,16 @@ fun NowPlayingContentSpotify(
                                                 onState = { imgState ->
                                                     when (imgState) {
                                                         is coil3.compose.AsyncImagePainter.State.Success -> {
-                                                            actions.onArtworkBitmap(
-                                                                imgState.result.image.toImageBitmap(),
-                                                            )
+                                                            val expectedUrl = state.screenData.thumbnailURL
+                                                            if (artworkUrl == expectedUrl ||
+                                                                artworkUrl == expectedUrl?.replace("maxresdefault", "hqdefault")
+                                                            ) {
+                                                                actions.onArtworkBitmap(
+                                                                    imgState.result.image.toImageBitmap(),
+                                                                    state.videoId,
+                                                                    expectedUrl,
+                                                                )
+                                                            }
                                                         }
                                                         is coil3.compose.AsyncImagePainter.State.Error -> {
                                                             val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")

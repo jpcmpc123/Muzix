@@ -78,6 +78,7 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
+import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toListName
 import com.maxrave.domain.utils.toLyrics
@@ -581,21 +582,34 @@ class SharedViewModel(
             }
         }
         viewModelScope.launch {
+            var lastTrackChangeId: String? = null
             mediaPlayerHandler.nowPlayingState
                 .distinctUntilChangedBy {
-                    it.songEntity?.videoId
+                    Triple(it.mediaItem.mediaId, it.songEntity?.videoId, it.track?.videoId)
                 }.collectLatest { state ->
-                    canvasJob?.cancel()
-                    lyricsJob?.cancel()
-                    lyricsJob = null
-                    translationJob?.cancel()
-                    translationJob = null
-                    pendingNativeTranslatedLyrics = null
-                    _lyricsTranslationUiState.value = LyricsTranslationUiState()
-                    canvasRequestedFor = null
-                    lyricsRequestedFor = null
-                    pendingLyricsRetryVideoId = null
-                    resetLyricsVoteState()
+                    val now = state.mediaItem
+                    val currentMediaId = now.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                    val currentTrackId =
+                        state.songEntity?.videoId
+                            ?: state.track?.videoId
+                            ?: currentMediaId.takeIf { it.isNotBlank() }
+                    val isTrackChanged = currentTrackId != lastTrackChangeId
+                    val isLocalDeviceTrack = isLocalDeviceAudioId(now.mediaId)
+
+                    if (isTrackChanged) {
+                        canvasJob?.cancel()
+                        lyricsJob?.cancel()
+                        lyricsJob = null
+                        translationJob?.cancel()
+                        translationJob = null
+                        pendingNativeTranslatedLyrics = null
+                        _lyricsTranslationUiState.value = LyricsTranslationUiState()
+                        canvasRequestedFor = null
+                        lyricsRequestedFor = null
+                        pendingLyricsRetryVideoId = null
+                        resetLyricsVoteState()
+                        _canvas.value = null
+                    }
                     _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of
@@ -615,7 +629,7 @@ class SharedViewModel(
                     // the container is parsed, because those rows have no durationSeconds stored.
                     // Asking the player before giving up covers exactly that case: on a normal
                     // track change it usually already knows.
-                    val metadataDurationMs = (state.songEntity?.durationSeconds ?: 0).toLong() * 1000L
+                    val metadataDurationMs = ((state.songEntity?.durationSeconds ?: state.track?.durationSeconds) ?: 0).toLong() * 1000L
                     val seededTotal =
                         metadataDurationMs.takeIf { it > 0L }
                             ?: mediaPlayerHandler.getPlayerDuration().takeIf { it > 0L }
@@ -634,64 +648,55 @@ class SharedViewModel(
                             mediaItemArtworkUri = state.mediaItem.metadata.artworkUri,
                             songThumbnails = state.songEntity?.thumbnails,
                         )
-                    val now = state.mediaItem
-                    val isLocalDeviceTrack = isLocalDeviceAudioId(now.mediaId)
-                    _canvas.value = null
-                    if (isLocalDeviceTrack) {
-                        likeStatusJob?.cancel()
-                        songInfoJob?.cancel()
-                        getFormatFlowJob?.cancel()
-                        _likeStatus.value = YouTubeLikeStatus.INDIFFERENT
-                        _liked.value = false
-                        _dbFormat.value = null
-                    } else {
-                        resolvedThumbnail?.let { thumbUrl ->
-                            val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
-                            if (store != null && store.findFilePath(thumbUrl) == null) {
-                                viewModelScope.launch(Dispatchers.IO) {
-                                    runCatching { store.ensureCached(thumbUrl) }
+                    if (isTrackChanged) {
+                        lastTrackChangeId = currentTrackId
+                        if (isLocalDeviceTrack) {
+                            likeStatusJob?.cancel()
+                            songInfoJob?.cancel()
+                            getFormatFlowJob?.cancel()
+                            _likeStatus.value = YouTubeLikeStatus.INDIFFERENT
+                            _liked.value = false
+                            _dbFormat.value = null
+                        } else {
+                            resolvedThumbnail?.let { thumbUrl ->
+                                val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
+                                if (store != null && store.findFilePath(thumbUrl) == null) {
+                                    viewModelScope.launch(Dispatchers.IO) {
+                                        runCatching { store.ensureCached(thumbUrl) }
+                                    }
                                 }
                             }
-                        }
-                        getLikeStatus(now.mediaId)
-                        getSongInfo(now.mediaId)
-                        getFormat(now.mediaId)
-                        state.songEntity?.let { song ->
-                            _liked.value = song.liked == true
-                        }
-                    }
-                    _nowPlayingScreenData.update { prev ->
-                        val track = state.songEntity
-                        val queueData = mediaPlayerHandler.queueData.value?.data
-                        if (track != null) {
-                            NowPlayingScreenData(
-                                nowPlayingTitle = track.title,
-                                artistName = track.artistName?.joinToString(", ") ?: "",
-                                isVideo = now.isVideo(),
-                                thumbnailURL = resolvedThumbnail,
-                                canvasData = null,
-                                lyricsData = null,
-                                songInfoData = null,
-                                playlistName = queueData?.playlistName ?: "",
-                                isRadioQueue = queueData?.playlistId?.isEndlessQueueId() == true,
-                                isExplicit = track.isExplicit,
-                            )
-                        } else {
-                            prev.copy(
-                                thumbnailURL = resolvedThumbnail ?: prev.thumbnailURL,
-                                isVideo = now.isVideo(),
-                                canvasData = null,
-                                lyricsData = null,
-                                songInfoData = null,
-                            )
+                            getLikeStatus(now.mediaId)
+                            getSongInfo(now.mediaId)
+                            getFormat(now.mediaId)
                         }
                     }
                     if (!isLocalDeviceTrack) {
                         state.songEntity?.let { song ->
-                            val currentMediaId = state.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                            _liked.value = song.liked == true
+                        }
+                    }
+                    val queueData = mediaPlayerHandler.queueData.value?.data
+                    _nowPlayingScreenData.update { prev ->
+                        reduceNowPlayingScreenData(
+                            prev = prev,
+                            trackId = currentTrackId,
+                            songEntity = state.songEntity,
+                            queueTrack = state.track,
+                            mediaTitle = state.mediaItem.metadata.title,
+                            mediaArtist = state.mediaItem.metadata.artist,
+                            resolvedThumbnail = resolvedThumbnail,
+                            isVideo = now.isVideo(),
+                            playlistName = queueData?.playlistName ?: "",
+                            isRadioQueue = queueData?.playlistId?.isEndlessQueueId() == true,
+                        )
+                    }
+                    if (!isLocalDeviceTrack) {
+                        state.songEntity?.let { song ->
                             val knownDurationSec = (seededTotal / 1000L).toInt().coerceAtLeast(0)
                             if (song.videoId == currentMediaId &&
-                                !LiveStreamRegistry.isLive(song.videoId)
+                                !LiveStreamRegistry.isLive(song.videoId) &&
+                                lyricsRequestedFor != song.videoId
                             ) {
                                 lyricsRequestedFor = song.videoId
                                 startLyricsResolution(
@@ -3096,9 +3101,18 @@ class SharedViewModel(
         }
     }
 
-    fun setBitmap(bitmap: ImageBitmap?) {
-        _nowPlayingScreenData.update {
-            it.copy(bitmap = bitmap)
+    fun setBitmap(
+        bitmap: ImageBitmap?,
+        expectedTrackId: String? = null,
+        expectedThumbnailUrl: String? = null,
+    ) {
+        _nowPlayingScreenData.update { current ->
+            applyArtworkBitmapIfMatching(
+                current = current,
+                bitmap = bitmap,
+                expectedTrackId = expectedTrackId,
+                expectedThumbnailUrl = expectedThumbnailUrl,
+            )
         }
     }
 
@@ -3278,6 +3292,7 @@ enum class LyricsProvider {
 }
 
 data class NowPlayingScreenData(
+    val trackId: String? = null,
     val playlistName: String,
     /** The queue plays from a radio or mix id, so the top bar says Radio/Mix instead of Now Playing. */
     val isRadioQueue: Boolean = false,
@@ -3360,6 +3375,81 @@ internal fun resolveNowPlayingThumbnailUrl(
 ): String? =
     mediaItemArtworkUri?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
         ?: songThumbnails?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+
+internal fun reduceNowPlayingScreenData(
+    prev: NowPlayingScreenData,
+    trackId: String?,
+    songEntity: SongEntity?,
+    queueTrack: Track?,
+    mediaTitle: String?,
+    mediaArtist: String?,
+    resolvedThumbnail: String?,
+    isVideo: Boolean,
+    playlistName: String,
+    isRadioQueue: Boolean,
+): NowPlayingScreenData {
+    val isSameTrack = prev.trackId != null && trackId != null && prev.trackId == trackId
+    return if (songEntity != null) {
+        val keepBitmap = isSameTrack && prev.thumbnailURL == resolvedThumbnail
+        NowPlayingScreenData(
+            trackId = trackId,
+            nowPlayingTitle = songEntity.title,
+            artistName = songEntity.artistName?.joinToString(", ") ?: "",
+            isVideo = isVideo,
+            thumbnailURL = resolvedThumbnail,
+            canvasData = null,
+            lyricsData = null,
+            songInfoData = null,
+            playlistName = playlistName,
+            isRadioQueue = isRadioQueue,
+            isExplicit = songEntity.isExplicit,
+            bitmap = if (keepBitmap) prev.bitmap else null,
+        )
+    } else {
+        val nextThumb =
+            resolvedThumbnail
+                ?: queueTrack?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+                ?: if (isSameTrack) prev.thumbnailURL else null
+        val nextTitle =
+            queueTrack?.title?.takeIf { it.isNotBlank() }
+                ?: mediaTitle?.takeIf { it.isNotBlank() }
+                ?: if (isSameTrack) prev.nowPlayingTitle else ""
+        val nextArtist =
+            queueTrack?.artists?.toListName()?.takeIf { it.isNotEmpty() }?.connectArtists()
+                ?: mediaArtist?.takeIf { it.isNotBlank() }
+                ?: if (isSameTrack) prev.artistName else ""
+        val keepBitmap = isSameTrack && prev.thumbnailURL == nextThumb
+        NowPlayingScreenData(
+            trackId = trackId,
+            nowPlayingTitle = nextTitle,
+            artistName = nextArtist,
+            isVideo = isVideo,
+            isExplicit = queueTrack?.isExplicit ?: if (isSameTrack) prev.isExplicit else false,
+            thumbnailURL = nextThumb,
+            canvasData = null,
+            lyricsData = null,
+            songInfoData = null,
+            playlistName = playlistName,
+            isRadioQueue = isRadioQueue,
+            bitmap = if (keepBitmap) prev.bitmap else null,
+        )
+    }
+}
+
+internal fun applyArtworkBitmapIfMatching(
+    current: NowPlayingScreenData,
+    bitmap: ImageBitmap?,
+    expectedTrackId: String?,
+    expectedThumbnailUrl: String?,
+): NowPlayingScreenData {
+    if (expectedTrackId != null && current.trackId != null && current.trackId != expectedTrackId) {
+        return current
+    }
+    if (expectedThumbnailUrl != null && current.thumbnailURL != expectedThumbnailUrl) {
+        return current
+    }
+    return current.copy(bitmap = bitmap)
+}
 
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
 

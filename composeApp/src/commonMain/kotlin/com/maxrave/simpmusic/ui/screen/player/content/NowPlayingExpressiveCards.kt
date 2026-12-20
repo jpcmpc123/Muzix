@@ -330,9 +330,16 @@ internal fun ExpressiveArtworkCardPage(
                         onState = { imgState ->
                             when (imgState) {
                                 is coil3.compose.AsyncImagePainter.State.Success -> {
-                                    actions.onArtworkBitmap(
-                                        imgState.result.image.toImageBitmap(),
-                                    )
+                                    val expectedUrl = state.screenData.thumbnailURL
+                                    if (isCurrentArtworkPage &&
+                                        (artworkUrl == expectedUrl || artworkUrl == expectedUrl?.replace("maxresdefault", "hqdefault"))
+                                    ) {
+                                        actions.onArtworkBitmap(
+                                            imgState.result.image.toImageBitmap(),
+                                            state.videoId,
+                                            expectedUrl,
+                                        )
+                                    }
                                 }
                                 is coil3.compose.AsyncImagePainter.State.Error -> {
                                     val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")

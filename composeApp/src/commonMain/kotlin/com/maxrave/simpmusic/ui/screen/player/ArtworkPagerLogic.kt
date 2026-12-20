@@ -79,3 +79,22 @@ internal fun computeSeekAction(
         -1 -> ArtworkSeekAction.Previous
         else -> ArtworkSeekAction.Skip(newPage)
     }
+
+/**
+ * Decides whether a player-driven pager move should animate.
+ *
+ * Only real adjacent track changes inside the same queue animate; queue replacements, initial
+ * opens, same-track index shifts, and far jumps snap immediately so no unrelated cover flashes.
+ */
+internal fun shouldAnimatePagerSync(
+    currentPage: Int,
+    targetPage: Int,
+    previousVideoId: String?,
+    currentVideoId: String?,
+    queueChanged: Boolean,
+): Boolean =
+    kotlin.math.abs(targetPage - currentPage) == 1 &&
+        !queueChanged &&
+        !previousVideoId.isNullOrEmpty() &&
+        !currentVideoId.isNullOrEmpty() &&
+        previousVideoId != currentVideoId

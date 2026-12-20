@@ -410,7 +410,9 @@ private fun AppleMusicMainView(
 
     // What the page's mesh is read from: the cover, or the animated artwork's still once it is up —
     // the page should continue whatever is actually on screen above it.
-    var coverBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var coverBitmap by remember(state.videoId, state.screenData.thumbnailURL) {
+        mutableStateOf(state.screenData.bitmap)
+    }
     var clipStill by remember(animatedArtwork?.url) { mutableStateOf<ImageBitmap?>(null) }
     var clipFrameHeight by remember(animatedArtwork?.url) { mutableStateOf(0.dp) }
 
@@ -817,7 +819,7 @@ internal fun BoxScope.AppleMusicArtworkBackdrop(
     // this exact url while the execute() call did not, so this uses the path already proven to
     // work rather than a second one that has to be kept working.
     var backdropUrl by remember(state.screenData.thumbnailURL) { mutableStateOf(state.screenData.thumbnailURL) }
-    var sourceArtwork by remember(state.screenData.thumbnailURL) { mutableStateOf<ImageBitmap?>(null) }
+    var sourceArtwork by remember(state.videoId, state.screenData.thumbnailURL) { mutableStateOf(state.screenData.bitmap) }
     var blurredBackdrop by remember { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(sourceArtwork) {
@@ -848,6 +850,8 @@ internal fun BoxScope.AppleMusicArtworkBackdrop(
         }
 
     if (!backdropUrl.isNullOrBlank()) {
+        val expectedTrackId = state.videoId
+        val expectedUrl = state.screenData.thumbnailURL
         val blurBackdropRequest =
             com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                 rawUrl = backdropUrl,
@@ -862,9 +866,11 @@ internal fun BoxScope.AppleMusicArtworkBackdrop(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onSuccess = {
-                val bmp = it.result.image.toImageBitmap()
-                actions.onArtworkBitmap(bmp)
-                sourceArtwork = bmp
+                if (backdropUrl == expectedUrl || backdropUrl == expectedUrl?.replace("maxresdefault", "hqdefault")) {
+                    val bmp = it.result.image.toImageBitmap()
+                    actions.onArtworkBitmap(bmp, expectedTrackId, expectedUrl)
+                    sourceArtwork = bmp
+                }
             },
             onError = {
                 val fallback = backdropUrl?.replace("maxresdefault", "hqdefault")
@@ -1009,9 +1015,14 @@ private fun AppleMusicArtworkPage(
                     onState = { imgState ->
                         when (imgState) {
                             is coil3.compose.AsyncImagePainter.State.Success -> {
-                                val bitmap = imgState.result.image.toImageBitmap()
-                                actions.onArtworkBitmap(bitmap)
-                                onCoverBitmap(bitmap)
+                                val expectedUrl = state.screenData.thumbnailURL
+                                if (isCurrentPage &&
+                                    (artworkUrl == expectedUrl || artworkUrl == expectedUrl?.replace("maxresdefault", "hqdefault"))
+                                ) {
+                                    val bitmap = imgState.result.image.toImageBitmap()
+                                    actions.onArtworkBitmap(bitmap, state.videoId, expectedUrl)
+                                    onCoverBitmap(bitmap)
+                                }
                             }
                             is coil3.compose.AsyncImagePainter.State.Error -> {
                                 val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")

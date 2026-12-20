@@ -450,9 +450,6 @@ fun NowPlayingScreenContent(
     val artworkQueue by remember {
         derivedStateOf { queueDataState?.data?.listTracks ?: emptyList() }
     }
-    // ⚠️ Use track.videoId (already prefix-stripped at MediaServiceHandlerImpl.kt:386).
-    // Do NOT use mediaItem.mediaId — it carries the "Video" prefix for video items.
-    val nowPlayingVideoId: String? = nowPlayingState?.track?.videoId
     // The comments sheet reads the id off the media item instead: track is null whenever the item
     // was not in the queue list at the moment it started, and comments exist for every track.
     val commentsVideoId: String? =
@@ -460,6 +457,10 @@ fun NowPlayingScreenContent(
             ?.mediaItem
             ?.let { if (it.isVideo()) it.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) else it.mediaId }
             ?.takeIf { it.isNotEmpty() }
+    // ⚠️ Use track.videoId (already prefix-stripped at MediaServiceHandlerImpl.kt:386), falling back
+    // to commentsVideoId if track is transiently null during queue rebuilds.
+    // Do NOT use raw mediaItem.mediaId — it carries the "Video" prefix for video items.
+    val nowPlayingVideoId: String? = nowPlayingState?.track?.videoId ?: commentsVideoId
     // currentOrderIndex() is a plain getter over the player, NOT Compose state, so it is read
     // inside this remember block — whose keys (the queue, and the track now playing) are exactly
     // the two things that can move the player's position. nowPlayingState is published FROM the
@@ -547,8 +548,17 @@ fun NowPlayingScreenContent(
     // repeatedly, so the size changed again and again and cut the animation short each time,
     // leaving the pager parked between two pages. The size is still read below — just as a value,
     // not as a trigger; ③ handles the case where the queue shrinks under the current page.
-    LaunchedEffect(currentOrderIndex) {
+    // Keyed on the track and queue-emptiness ALONE (never queue.size — radio appends must not
+    // cancel an in-flight slide). Animates only genuine adjacent track changes in the same queue.
+    var lastSyncedVideoId by remember { mutableStateOf(nowPlayingVideoId) }
+    var lastSyncedFirstTrackId by remember { mutableStateOf(artworkQueue.firstOrNull()?.videoId) }
+    LaunchedEffect(currentOrderIndex, artworkQueue.isNotEmpty()) {
         val target = currentOrderIndex
+        val currentFirstTrackId = artworkQueue.firstOrNull()?.videoId
+        val queueChanged =
+            lastSyncedFirstTrackId != null &&
+                currentFirstTrackId != null &&
+                lastSyncedFirstTrackId != currentFirstTrackId
         if (!isUserDraggingActive &&
             artworkQueue.isNotEmpty() &&
             target in 0 until artworkQueue.size &&
@@ -556,11 +566,14 @@ fun NowPlayingScreenContent(
         ) {
             isAnimatingFromPlayer = true
             try {
-                // Animate only a neighbouring page — that is a track change, and the slide IS the
-                // feedback. A jump of many pages is not: trimming a radio queue's history drops the
-                // current track's index by dozens without changing the track, and animating that
-                // flings the pager through dozens of covers to land on the same song.
-                if (abs(target - artworkPagerState.currentPage) <= 1) {
+                if (shouldAnimatePagerSync(
+                        currentPage = artworkPagerState.currentPage,
+                        targetPage = target,
+                        previousVideoId = lastSyncedVideoId,
+                        currentVideoId = nowPlayingVideoId,
+                        queueChanged = queueChanged,
+                    )
+                ) {
                     artworkPagerState.animateScrollToPage(target)
                 } else {
                     artworkPagerState.scrollToPage(target)
@@ -568,6 +581,10 @@ fun NowPlayingScreenContent(
             } finally {
                 isAnimatingFromPlayer = false
             }
+        }
+        if (artworkQueue.isNotEmpty()) {
+            lastSyncedVideoId = nowPlayingVideoId
+            lastSyncedFirstTrackId = currentFirstTrackId
         }
     }
 
@@ -701,6 +718,15 @@ fun NowPlayingScreenContent(
     val isPureBlack = com.maxrave.simpmusic.ui.theme.LocalPureBlack.current
     val paletteKey = commentsVideoId ?: screenDataState.thumbnailURL
     val latestPaletteKey by rememberUpdatedState(paletteKey)
+    val effectiveBitmap =
+        remember(screenDataState.trackId, screenDataState.thumbnailURL, screenDataState.bitmap, platformContext) {
+            screenDataState.bitmap
+                ?: com.maxrave.simpmusic.utils.findExistingArtworkBitmap(platformContext, screenDataState.thumbnailURL)
+        }
+    val effectiveScreenData =
+        remember(screenDataState, effectiveBitmap) {
+            if (screenDataState.bitmap === effectiveBitmap) screenDataState else screenDataState.copy(bitmap = effectiveBitmap)
+        }
 
     val startColor =
         remember {
@@ -742,29 +768,33 @@ fun NowPlayingScreenContent(
     // stays null, startColor stays black, and the M3E style falls back to the app seed (the
     // "canvas songs are always cyan" bug). Canvas songs hit this deterministically because the
     // canvas fetch always lands after the artwork bitmap.
+    var resolvedPalette by remember {
+        mutableStateOf<Pair<String?, com.kmpalette.palette.graphics.Palette?>?>(null)
+    }
     LaunchedEffect(Unit) {
-        snapshotFlow { screenDataState.bitmap }
-            .filterNotNull()
+        snapshotFlow { paletteKey to effectiveBitmap }
             .distinctUntilChanged()
-            .collectLatest {
-                paletteState.generate(it)
+            .collectLatest { (key, bmp) ->
+                if (bmp != null) {
+                    paletteState.generate(bmp)
+                    resolvedPalette = key to paletteState.palette
+                }
             }
     }
 
     LaunchedEffect(isPureBlack) {
-        snapshotFlow { paletteState.palette }
+        snapshotFlow { resolvedPalette to latestPaletteKey }
             .distinctUntilChanged()
-            .collectLatest { palette ->
-                // Before kmpalette resolves on reopen for the same track, palette is null; keep the
-                // cached startColor instead of flashing back to black/seed.
-                if (palette == null && latestPaletteKey != null && sessionUiState.lastPaletteKey == latestPaletteKey) {
+            .collectLatest { (entry, activeKey) ->
+                val palette = entry?.takeIf { it.first == activeKey }?.second
+                if (palette == null) {
                     endColor.snapTo(if (isPureBlack) Color.Black else PlayerBackdropColor)
                     return@collectLatest
                 }
                 val safePaletteColor = palette.getColorFromPalette().toReadableLyricsBackdrop(maxLuminance = 0.16f)
                 spotShadowColor = safePaletteColor
-                if (palette != null && latestPaletteKey != null) {
-                    sessionUiState.lastPaletteKey = latestPaletteKey
+                if (activeKey != null) {
+                    sessionUiState.lastPaletteKey = activeKey
                     sessionUiState.lastStartColor = safePaletteColor
                     sessionUiState.lastSpotShadowColor = safePaletteColor
                 }
@@ -935,7 +965,7 @@ fun NowPlayingScreenContent(
     }
     val state =
         NowPlayingContentState(
-            screenData = screenDataState,
+            screenData = effectiveScreenData,
             controllerState = controllerState,
             timelineState = slowTimeline,
             timelineFlow = sharedViewModel.timeline,
@@ -985,7 +1015,13 @@ fun NowPlayingScreenContent(
             onSeekToQueueIndex = { index ->
                 mediaPlayerHandler.playMediaItemInMediaSource(index)
             },
-            onArtworkBitmap = { sharedViewModel.setBitmap(it) },
+            onArtworkBitmap = { bitmap, trackId, artworkUrl ->
+                sharedViewModel.setBitmap(
+                    bitmap = bitmap,
+                    expectedTrackId = trackId,
+                    expectedThumbnailUrl = artworkUrl,
+                )
+            },
             onSliderChange = { newValue ->
                 isSliding.value = true
                 latestSliderValue.value = newValue
