@@ -53,5 +53,4 @@ sentry.properties
 # Local AI assistant / session state
 /.claude/
 /CLAUDE.md
-/PROGRESS.md
 /skills-lock.json
