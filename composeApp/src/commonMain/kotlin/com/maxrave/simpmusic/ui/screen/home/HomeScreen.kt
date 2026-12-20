@@ -142,6 +142,7 @@ import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.AndroidHomeLayoutMetrics
 import com.maxrave.simpmusic.ui.component.BlogPromoDialog
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.Chip
@@ -1422,7 +1423,7 @@ private fun AccountAvatar(
 
 // Portrait fills the width with one column (the next one peeking in). On a landscape window that one
 // column stretched across the whole screen, so every row there is capped instead.
-private val LandscapeGridItemMaxWidth = 400.dp
+private val LandscapeGridItemMaxWidth = AndroidHomeLayoutMetrics.QuickPicksLandscapeMaxWidth
 
 // A card shelf of songs ("Your daily discover" / "Suas descobertas diárias"). Native Daily
 // Discover shelves keep the hero carousel even if YouTube mixes 16:9 clips or sends a More endpoint;
@@ -1508,7 +1509,7 @@ fun QuickPicks(
             .padding(vertical = if (compact) 0.dp else 8.dp),
     ) {
         val widthDp = maxWidth
-        val itemWidthDp = if (isPortrait) widthDp else minOf(widthDp, LandscapeGridItemMaxWidth + 30.dp)
+        val itemWidthDp = AndroidHomeLayoutMetrics.quickPicksColumnWidth(widthDp, isPortrait)
         Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1539,7 +1540,7 @@ fun QuickPicks(
                 // Four 64dp rows; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
                 modifier =
                     Modifier
-                        .height(if (compact) 224.dp else 256.dp)
+                        .height(if (compact) AndroidHomeLayoutMetrics.QuickPicksGridHeight else 256.dp)
                         .mouseDragScroll(lazyListState, snapperFlingBehavior),
                 state = lazyListState,
                 flingBehavior = snapperFlingBehavior,

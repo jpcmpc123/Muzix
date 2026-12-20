@@ -1,0 +1,5 @@
+- Android: HomeShimmer alinhado ao layout real da Home (sem saltos ao carregar)
+- Quick picks com altura exata de 224dp (4x56dp), miniaturas 44dp e peek da 2ª coluna
+- Prateleiras horizontais sem espremer cards (160x160dp, cantos 4dp, padding lateral 8dp)
+- Cabeçalhos com altura real das fontes e correção de clip antes de background
+- Desktop preservado exatamente como antes

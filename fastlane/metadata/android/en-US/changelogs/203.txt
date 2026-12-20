@@ -1,0 +1,5 @@
+- Android: aligned HomeShimmer with the loaded Home layout (eliminates loading jump)
+- Quick picks now matches 224dp height (4x56dp), 44dp thumbs, and 2nd-column peek
+- Horizontal shelves no longer squeeze cards (160x160dp square art, 4dp corners, 8dp padding)
+- Section headers match real font line heights and apply clip before background
+- Desktop HomeShimmer remains completely unchanged

@@ -443,10 +443,45 @@ private fun Content.hoverPlay(viewModel: BaseViewModel): (() -> Unit)? {
     return { viewModel.playFromEndpoint(endpoint, title) }
 }
 
+internal object AndroidHomeLayoutMetrics {
+    val QuickPicksLandscapeMaxWidth: Dp = 400.dp
+    val QuickPicksLandscapeExtraWidth: Dp = 30.dp
+    val QuickPicksPeekWidth: Dp = 24.dp
+    const val QuickPicksRowCount: Int = 4
+    val QuickPicksRowHeight: Dp = 56.dp
+    val QuickPicksGridHeight: Dp = QuickPicksRowHeight * QuickPicksRowCount
+    val QuickPicksThumbSize: Dp = 44.dp
+    val QuickPicksHorizontalStartPadding: Dp = 8.dp
+    val QuickPicksHorizontalEndPadding: Dp = 6.dp
+    val QuickPicksVerticalPadding: Dp = 6.dp
+    val QuickPicksTextStartPadding: Dp = 12.dp
+    val CardSidePadding: Dp = 8.dp
+    val CardTopPadding: Dp = 10.dp
+    val CardBottomPadding: Dp = 6.dp
+    val CardThumbSize: Dp = 160.dp
+    val SectionSpacing: Dp = 8.dp
+    val ScreenHorizontalPadding: Dp = 15.dp
+
+    fun quickPicksColumnWidth(
+        maxWidth: Dp,
+        isPortrait: Boolean,
+    ): Dp =
+        if (isPortrait) {
+            maxWidth
+        } else {
+            minOf(maxWidth, QuickPicksLandscapeMaxWidth + QuickPicksLandscapeExtraWidth)
+        }
+
+    fun quickPicksItemWidth(
+        maxWidth: Dp,
+        isPortrait: Boolean,
+    ): Dp = (quickPicksColumnWidth(maxWidth, isPortrait) - QuickPicksPeekWidth).coerceAtLeast(0.dp)
+}
+
 // Android packs the Home-family cards tighter than Desktop: 8dp sides, so two artworks sit 16dp apart
 // instead of 20. Desktop keeps the values it was tuned with.
 private val compactCards = getPlatform() == Platform.Android
-private val cardSidePadding = if (compactCards) 8.dp else 10.dp
+internal val cardSidePadding = if (compactCards) AndroidHomeLayoutMetrics.CardSidePadding else 10.dp
 
 private var cachedFloorDensity: Float = -1f
 private var cachedFloorFontScale: Float = -1f
@@ -459,7 +494,7 @@ private var cachedFloorValue: Dp = 66.dp
  * Desktop keeps its fixed 70dp, measured where Skia counts Poppins' line gap; on Android that left ~10dp spare.
  */
 @Composable
-private fun cardTextBlockFloor(): Dp {
+internal fun cardTextBlockFloor(): Dp {
     val density = LocalDensity.current
     // The remember calls have to run on every call: the cache check used to return before them,
     // so a call that hit the cache ran zero remembers and the next one ran two, changing the
@@ -939,7 +974,7 @@ fun QuickPicksItem(
         modifier =
             Modifier
                 .wrapContentHeight()
-                .width(widthDp - 24.dp)
+                .width(widthDp - AndroidHomeLayoutMetrics.QuickPicksPeekWidth)
                 .focusable(true)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
@@ -953,10 +988,10 @@ fun QuickPicksItem(
                     .fillMaxWidth()
                     // 44dp artwork plus this padding is the grid's cell: 64dp, or 56dp on Android.
                     .padding(
-                        start = 8.dp,
-                        end = 6.dp,
-                        top = if (compactCards) 6.dp else 10.dp,
-                        bottom = if (compactCards) 6.dp else 10.dp,
+                        start = AndroidHomeLayoutMetrics.QuickPicksHorizontalStartPadding,
+                        end = AndroidHomeLayoutMetrics.QuickPicksHorizontalEndPadding,
+                        top = if (compactCards) AndroidHomeLayoutMetrics.QuickPicksVerticalPadding else 10.dp,
+                        bottom = if (compactCards) AndroidHomeLayoutMetrics.QuickPicksVerticalPadding else 10.dp,
                     ),
         ) {
             val imageRequest =
@@ -973,7 +1008,7 @@ fun QuickPicksItem(
                 modifier =
                     Modifier
                         .align(Alignment.CenterVertically)
-                        .size(44.dp)
+                        .size(AndroidHomeLayoutMetrics.QuickPicksThumbSize)
                         .clip(
                             ArtworkShape,
                         ),
@@ -982,7 +1017,7 @@ fun QuickPicksItem(
                 Modifier
                     .weight(1f)
                     .padding(
-                        start = 12.dp,
+                        start = AndroidHomeLayoutMetrics.QuickPicksTextStartPadding,
                     ).align(Alignment.CenterVertically),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
