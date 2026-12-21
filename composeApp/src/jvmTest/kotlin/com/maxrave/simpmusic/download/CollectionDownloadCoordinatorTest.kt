@@ -288,6 +288,79 @@ class CollectionDownloadCoordinatorTest {
             collector.cancel()
         }
 
+    @Test
+    fun reconcileOnStartupAndIfIdlePromoteStuckLMWhenOnlyUnavailableTracksMissing() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "LM"
+            val playableIds = listOf("ok1", "ok2")
+            val unavailableIds = listOf("u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8")
+            val allIds = playableIds + unavailableIds
+
+            playableIds.forEach { env.songs[it] = song(it, DownloadState.STATE_DOWNLOADED) }
+            unavailableIds.forEach { env.songs[it] = song(it, DownloadState.STATE_NOT_DOWNLOADED).copy(isUnavailable = true) }
+            env.playlists[lmId] =
+                PlaylistEntity(
+                    id = lmId,
+                    title = "Liked Music",
+                    tracks = allIds,
+                    downloadState = DownloadState.STATE_DOWNLOADING,
+                )
+
+            env.coordinator.reconcileOnStartup().join()
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+
+            // Reset to stuck DOWNLOADING and verify reconcileCollectionIfIdle promotes it immediately too
+            env.playlists[lmId] = env.playlists[lmId]!!.copy(downloadState = DownloadState.STATE_DOWNLOADING)
+            var callbackState: Int? = null
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, "VLLM"),
+                    knownTrackIds = listOf("ok1"), // simulate partial first page
+                    currentDownloadState = DownloadState.STATE_DOWNLOADING,
+                    onStateResolved = { callbackState = it },
+                ).join()
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+            assertEquals(DownloadState.STATE_DOWNLOADED, callbackState)
+        }
+
+    @Test
+    fun reconcileCollectionIfIdleUsesFullRoomListForPaginatedPlaylistAndPreservesInvariant() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "PL_PAGINATED"
+            env.songs["t1"] = song("t1", DownloadState.STATE_DOWNLOADED)
+            env.songs["t2"] = song("t2", DownloadState.STATE_NOT_DOWNLOADED)
+            env.songs["t3"] = song("t3", DownloadState.STATE_NOT_DOWNLOADED)
+            env.songs["unavail"] = song("unavail", DownloadState.STATE_NOT_DOWNLOADED).copy(isUnavailable = true)
+            env.playlists[lmId] =
+                PlaylistEntity(
+                    id = lmId,
+                    title = "Paginated",
+                    tracks = listOf("t1", "t2", "t3", "unavail"),
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                )
+
+            // Calling with only page 1 (t1 downloaded) must NOT promote the playlist
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, lmId),
+                    knownTrackIds = listOf("t1"),
+                    currentDownloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                ).join()
+            assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.playlists[lmId]?.downloadState)
+
+            // If stuck in DOWNLOADING with t2/t3 still missing, clear back to NOT_DOWNLOADED
+            env.playlists[lmId] = env.playlists[lmId]!!.copy(downloadState = DownloadState.STATE_DOWNLOADING)
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, lmId),
+                    knownTrackIds = listOf("t1"),
+                    currentDownloadState = DownloadState.STATE_DOWNLOADING,
+                ).join()
+            assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.playlists[lmId]?.downloadState)
+        }
+
     private class TestEnv {
         val songs = linkedMapOf<String, SongEntity>()
         val playlists = linkedMapOf<String, PlaylistEntity>()

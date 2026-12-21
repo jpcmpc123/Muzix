@@ -403,25 +403,21 @@ class AlbumViewModel(
             }
         collectDownloadStateJob =
             viewModelScope.launch {
-                downloadUtils.downloadTask.collectLatest { downloadTask ->
+                downloadUtils.downloadTask.collectLatest {
+                    val browseId = uiState.value.browseId
                     val tracks = uiState.value.listTrack
-                    if (tracks.isEmpty()) return@collectLatest
-                    if (CollectionKey(CollectionKind.ALBUM, uiState.value.browseId) in collectionDownloadCoordinator.activeCollections.value) {
+                    if (browseId.isBlank() || tracks.isEmpty()) return@collectLatest
+                    val key = CollectionKey(CollectionKind.ALBUM, browseId)
+                    if (key in collectionDownloadCoordinator.activeCollections.value) {
                         return@collectLatest
                     }
-                    var count = 0
-                    tracks.forEach { track ->
-                        if (downloadTask[track.videoId] == DownloadState.STATE_DOWNLOADED) {
-                            count++
-                        }
-                    }
-                    if (count == tracks.size && uiState.value.downloadState != DownloadState.STATE_DOWNLOADED) {
-                        albumRepository.updateAlbumDownloadState(uiState.value.browseId, DownloadState.STATE_DOWNLOADED)
-                        _uiState.update {
-                            it.copy(
-                                downloadState = DownloadState.STATE_DOWNLOADED,
-                            )
-                        }
+                    val currentState = uiState.value.downloadState
+                    if (currentState != DownloadState.STATE_DOWNLOADED) {
+                        collectionDownloadCoordinator.reconcileCollectionIfIdle(
+                            key = key,
+                            knownTrackIds = tracks.map { it.videoId },
+                            currentDownloadState = currentState,
+                        )
                     }
                 }
             }

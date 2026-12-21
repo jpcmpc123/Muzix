@@ -1358,12 +1358,12 @@
     <string name="device_audio_restore">Restaurar</string>
     <string name="device_audio_restore_all">Restaurar tudo</string>
     <string name="device_audio_hide_track">Ocultar do Muzix</string>
-    <string name="device_audio_hide_folder">Ocultar pasta \"%1$s\"</string>
+    <string name="device_audio_hide_folder">Ocultar pasta "%1$s"</string>
     <string name="device_audio_share_file">Compartilhar arquivo</string>
     <string name="device_audio_technical_details">Detalhes e caminho</string>
     <string name="device_audio_delete_from_device">Apagar do aparelho</string>
     <string name="device_audio_delete_confirm_title">Apagar arquivo de áudio?</string>
-    <string name="device_audio_delete_confirm_body">Isso apaga permanentemente \"%1$s\" do armazenamento do aparelho.</string>
+    <string name="device_audio_delete_confirm_body">Isso apaga permanentemente "%1$s" do armazenamento do aparelho.</string>
     <string name="device_audio_detail_file_name">Arquivo</string>
     <string name="device_audio_detail_path">Pasta / Caminho</string>
     <string name="device_audio_detail_format">Formato / Codec</string>
@@ -1402,8 +1402,8 @@
     <string name="library_sort_title_az">Ordem alfabética (A–Z)</string>
     <string name="library_sort_title_za">Ordem alfabética (Z–A)</string>
     <string name="delete_playlist_confirm_title">Apagar playlist?</string>
-    <string name="delete_playlist_confirm_youtube_body">\"%1$s\" será apagada permanentemente da sua conta do YouTube Music e do Muzix.</string>
-    <string name="delete_playlist_confirm_local_body">\"%1$s\" será apagada deste dispositivo.</string>
+    <string name="delete_playlist_confirm_youtube_body">"%1$s" será apagada permanentemente da sua conta do YouTube Music e do Muzix.</string>
+    <string name="delete_playlist_confirm_local_body">"%1$s" será apagada deste dispositivo.</string>
     <string name="playlist_deleted_toast">Playlist apagada</string>
     <string name="playlist_delete_failed_toast">Não foi possível apagar a playlist</string>
     <string name="downloaded_songs">Baixadas</string>
@@ -1423,9 +1423,9 @@
     <string name="no_downloads_yet">Nenhum álbum, playlist ou música baixada ainda</string>
     <string name="offline_no_connection">Sem conexão com a internet</string>
     <string name="cancel_download_confirm_title">Cancelar download?</string>
-    <string name="cancel_download_confirm_body">Parar o download de \"%1$s\"?</string>
+    <string name="cancel_download_confirm_body">Parar o download de "%1$s"?</string>
     <string name="remove_collection_download_confirm_title">Remover download?</string>
-    <string name="remove_collection_download_confirm_body">Remover as músicas baixadas de \"%1$s\" deste dispositivo?</string>
+    <string name="remove_collection_download_confirm_body">Remover as músicas baixadas de "%1$s" deste dispositivo?</string>
     <string name="download_collection_partial_toast">%1$d músicas baixadas (%2$d indisponíveis ignoradas)</string>
-    <string name="download_collection_failed_toast">Não foi possível baixar \"%1$s\"</string>
+    <string name="download_collection_failed_toast">Não foi possível baixar "%1$s"</string>
 </resources>

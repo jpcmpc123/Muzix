@@ -417,21 +417,16 @@ class PlaylistViewModel(
                         }
                         if (cachedEntity.downloadState != STATE_DOWNLOADED) {
                             checkDownloadedPlaylist =
-                                launch(Dispatchers.IO) {
-                                    val listSong =
-                                        songRepository
-                                            .getSongsByListVideoId(
-                                                cachedEntity.tracks ?: emptyList(),
-                                            ).firstOrNull()
-                                    Logger.d(tag, "List song: ${listSong?.size ?: 0}")
-                                    if (!listSong.isNullOrEmpty() && listSong.size == cachedEntity.tracks?.size &&
-                                        listSong.all {
-                                            it.downloadState == STATE_DOWNLOADED
+                                collectionDownloadCoordinator.reconcileCollectionIfIdle(
+                                    key = CollectionKey(CollectionKind.PLAYLIST, cachedEntity.id),
+                                    knownTrackIds = cachedEntity.tracks.orEmpty(),
+                                    currentDownloadState = cachedEntity.downloadState,
+                                    onStateResolved = { resolvedState ->
+                                        _playlistEntity.update { current ->
+                                            if (current?.id == cachedEntity.id) current.copy(downloadState = resolvedState) else current
                                         }
-                                    ) {
-                                        updatePlaylistDownloadState(cachedEntity.id, STATE_DOWNLOADED)
-                                    }
-                                }
+                                    },
+                                )
                         }
                     }
 
@@ -735,21 +730,16 @@ class PlaylistViewModel(
                     }
                     if (playlistEntity.downloadState != STATE_DOWNLOADED) {
                         checkDownloadedPlaylist =
-                            launch(Dispatchers.IO) {
-                                val listSong =
-                                    songRepository
-                                        .getSongsByListVideoId(
-                                            playlistEntity.tracks ?: emptyList(),
-                                        ).firstOrNull()
-                                Logger.d(tag, "List song: ${listSong?.size ?: 0}")
-                                if (!listSong.isNullOrEmpty() && listSong.size == playlistEntity.tracks?.size &&
-                                    listSong.all {
-                                        it.downloadState == STATE_DOWNLOADED
+                            collectionDownloadCoordinator.reconcileCollectionIfIdle(
+                                key = CollectionKey(CollectionKind.PLAYLIST, playlistEntity.id),
+                                knownTrackIds = playlistEntity.tracks.orEmpty(),
+                                currentDownloadState = playlistEntity.downloadState,
+                                onStateResolved = { resolvedState ->
+                                    _playlistEntity.update { current ->
+                                        if (current?.id == playlistEntity.id) current.copy(downloadState = resolvedState) else current
                                     }
-                                ) {
-                                    updatePlaylistDownloadState(playlistEntity.id, STATE_DOWNLOADED)
-                                }
-                            }
+                                },
+                            )
                     }
                 } else {
                     _uiState.value = Error("Empty response")
@@ -1043,9 +1033,10 @@ class PlaylistViewModel(
             val id = playlistEntity.value?.id ?: return@launch
             val title = uiState.value.data?.title ?: playlistEntity.value?.title.orEmpty()
             makeToast(getString(Res.string.downloading))
-            updatePlaylistDownloadState(id, STATE_DOWNLOADING)
             getFullTracks { fullTracks ->
-                collectionDownloadCoordinator.downloadPlaylist(id, title, fullTracks)
+                if (fullTracks.isNotEmpty()) {
+                    collectionDownloadCoordinator.downloadPlaylist(id, title, fullTracks)
+                }
             }
         }
     }

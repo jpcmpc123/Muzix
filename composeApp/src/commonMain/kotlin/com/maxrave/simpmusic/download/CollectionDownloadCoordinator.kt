@@ -478,45 +478,121 @@ class CollectionDownloadCoordinator(
             }
         }
 
+    /**
+     * Reconciles a collection that is NOT currently tracked in [activeCollections] and has no
+     * active entries in [DownloadHandler.downloads]. Always merges the full `tracks` list stored
+     * in Room so paginated playlists (such as `LM` with >100 tracks) are never evaluated solely
+     * against their first loaded page.
+     *
+     * Preserves the Library → Downloads invariant: if [currentDownloadState] is
+     * `STATE_NOT_DOWNLOADED` and not all playable tracks are downloaded, state is left unchanged.
+     */
+    fun reconcileCollectionIfIdle(
+        key: CollectionKey,
+        knownTrackIds: List<String> = emptyList(),
+        currentDownloadState: Int = DownloadState.STATE_NOT_DOWNLOADED,
+        onStateResolved: ((Int) -> Unit)? = null,
+    ): Job =
+        scope.launch {
+            if (key in _activeCollections.value) return@launch
+            val (targetKey, roomTrackIds) = resolveCollectionWithKey(key)
+            if (targetKey in _activeCollections.value) return@launch
+            val cleanIds = (roomTrackIds + knownTrackIds).filter { it.isNotBlank() }.distinct()
+            if (cleanIds.isEmpty()) {
+                if (currentDownloadState == DownloadState.STATE_DOWNLOADING) {
+                    setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
+                    onStateResolved?.invoke(DownloadState.STATE_NOT_DOWNLOADED)
+                }
+                return@launch
+            }
+            val downloadsSnapshot = downloadHandler.downloads.value
+            if (cleanIds.any { isDownloadEntryActive(downloadsSnapshot[it]) }) {
+                return@launch
+            }
+            val allPlayableDownloaded = areAllPlayableTracksDownloaded(cleanIds)
+            if (allPlayableDownloaded) {
+                if (currentDownloadState != DownloadState.STATE_DOWNLOADED) {
+                    setCollectionDownloadState(targetKey, DownloadState.STATE_DOWNLOADED)
+                    onStateResolved?.invoke(DownloadState.STATE_DOWNLOADED)
+                }
+            } else if (currentDownloadState == DownloadState.STATE_DOWNLOADING) {
+                setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
+                onStateResolved?.invoke(DownloadState.STATE_NOT_DOWNLOADED)
+            }
+        }
+
+    private suspend fun areAllPlayableTracksDownloaded(cleanIds: List<String>): Boolean {
+        val songsById =
+            songRepository
+                .getSongsByListVideoId(cleanIds)
+                .firstOrNull()
+                .orEmpty()
+                .associateBy { it.videoId }
+        val playableIds =
+            cleanIds.filterNot { id ->
+                val song = songsById[id]
+                song?.isUnavailable == true || song?.isLive == true
+            }
+        return playableIds.isNotEmpty() &&
+            playableIds.all { id ->
+                songsById[id]?.downloadState == DownloadState.STATE_DOWNLOADED ||
+                    downloadHandler.isFullyDownloaded(id)
+            }
+    }
+
     private suspend fun reconcileCollection(
         key: CollectionKey,
         title: String,
         trackIds: List<String>,
         downloadsSnapshot: Map<String, Pair<DownloadHandler.Download?, DownloadHandler.Download?>>,
     ) {
-        val cleanIds = trackIds.filter { it.isNotBlank() }.distinct()
+        val (targetKey, roomTrackIds) = resolveCollectionWithKey(key)
+        val cleanIds = (roomTrackIds + trackIds).filter { it.isNotBlank() }.distinct()
         if (cleanIds.isEmpty()) {
-            setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+            setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
             return
         }
         val anyActive = cleanIds.any { isDownloadEntryActive(downloadsSnapshot[it]) }
         if (anyActive) {
-            val active = ActiveCollectionDownload(key = key, title = title, trackIds = cleanIds)
-            _activeCollections.update { it + (key to active) }
+            val active = ActiveCollectionDownload(key = targetKey, title = title, trackIds = cleanIds)
+            _activeCollections.update { it + (targetKey to active) }
             val readyFlow = MutableStateFlow(true)
-            watcherJobs[key]?.cancel()
-            watcherJobs[key] = launchWatcher(active, emptySet(), readyFlow)
+            watcherJobs[targetKey]?.cancel()
+            watcherJobs[targetKey] = launchWatcher(active, emptySet(), readyFlow)
             return
         }
-        val songs = songRepository.getSongsByListVideoId(cleanIds).firstOrNull().orEmpty()
-        val allDownloaded =
-            songs.size >= cleanIds.size &&
-                songs.all { it.downloadState == DownloadState.STATE_DOWNLOADED || downloadHandler.isFullyDownloaded(it.videoId) }
+        val allDownloaded = areAllPlayableTracksDownloaded(cleanIds)
         setCollectionDownloadState(
-            key,
+            targetKey,
             if (allDownloaded) DownloadState.STATE_DOWNLOADED else DownloadState.STATE_NOT_DOWNLOADED,
         )
     }
 
-    private suspend fun resolveCollectionTrackIds(key: CollectionKey): List<String> =
+    private suspend fun resolveCollectionWithKey(key: CollectionKey): Pair<CollectionKey, List<String>> =
         when (key.kind) {
-            CollectionKind.PLAYLIST -> playlistRepository.getPlaylist(key.id).firstOrNull()?.tracks.orEmpty()
-            CollectionKind.ALBUM -> albumRepository.getAlbum(key.id).firstOrNull()?.tracks.orEmpty()
+            CollectionKind.PLAYLIST -> {
+                val bareId = key.id.removePrefix("VL")
+                val resolved =
+                    playlistRepository.getPlaylist(key.id).firstOrNull()
+                        ?: playlistRepository.getPlaylist(bareId).firstOrNull()
+                        ?: playlistRepository.getPlaylist("VL$bareId").firstOrNull()
+                if (resolved != null) {
+                    CollectionKey(CollectionKind.PLAYLIST, resolved.id) to resolved.tracks.orEmpty()
+                } else {
+                    key to emptyList()
+                }
+            }
+            CollectionKind.ALBUM -> key to albumRepository.getAlbum(key.id).firstOrNull()?.tracks.orEmpty()
             CollectionKind.LOCAL_PLAYLIST ->
-                key.id.toLongOrNull()?.let { id ->
-                    localPlaylistRepository.getLocalPlaylist(id).firstOrNull()?.data?.tracks
-                }.orEmpty()
+                key to
+                    key.id
+                        .toLongOrNull()
+                        ?.let { id ->
+                            localPlaylistRepository.getLocalPlaylist(id).firstOrNull()?.data?.tracks
+                        }.orEmpty()
         }
+
+    private suspend fun resolveCollectionTrackIds(key: CollectionKey): List<String> = resolveCollectionWithKey(key).second
 
     private suspend fun collectTracksProtectedByOtherDownloadedCollections(
         excludingKey: CollectionKey,

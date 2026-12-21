@@ -1,0 +1,3 @@
+- Destrava playlists/álbuns presos em DOWNLOADING (como LM) descontando faixas indisponíveis e lives na reconciliação (com lista completa do Room)
+- Corrige diálogos "Cancelar/Remover download?" exibindo o nome real da coleção e removendo \" literais em todos os strings.xml
+- Curto-circuito imediato para faixas age-restricted (WEB_REMIX + extratores, marcando isUnavailable com retry) e aborto rápido de pipepipe.dev/local após UNPLAYABLE do BravePipe

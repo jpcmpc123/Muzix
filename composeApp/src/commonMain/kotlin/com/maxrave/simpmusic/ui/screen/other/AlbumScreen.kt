@@ -1275,7 +1275,7 @@ fun AlbumScreen(
                         titleContentColor = rememberSurfaceDarkColors().content,
                         textContentColor = rememberSurfaceDarkColors().content,
                         title = { Text(text = stringResource(Res.string.cancel_download_confirm_title)) },
-                        text = { Text(text = stringResource(Res.string.cancel_download_confirm_body)) },
+                        text = { Text(text = stringResource(Res.string.cancel_download_confirm_body, uiState.title)) },
                         onDismissRequest = { showCancelDownloadDialog = false },
                         confirmButton = {
                             TextButton(onClick = {
@@ -1298,7 +1298,7 @@ fun AlbumScreen(
                         titleContentColor = rememberSurfaceDarkColors().content,
                         textContentColor = rememberSurfaceDarkColors().content,
                         title = { Text(text = stringResource(Res.string.remove_collection_download_confirm_title)) },
-                        text = { Text(text = stringResource(Res.string.remove_collection_download_confirm_body)) },
+                        text = { Text(text = stringResource(Res.string.remove_collection_download_confirm_body, uiState.title)) },
                         onDismissRequest = { showRemoveDownloadDialog = false },
                         confirmButton = {
                             TextButton(onClick = {

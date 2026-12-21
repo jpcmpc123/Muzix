@@ -37,6 +37,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.collectLatestResource
 import com.maxrave.domain.utils.collectResource
+import com.maxrave.domain.utils.isLive
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
@@ -211,28 +212,32 @@ class LocalPlaylistViewModel(
                                                 }
                                                 delay(500)
                                                 val fullTracks = localPlaylistRepository.getFullPlaylistTracks(id = uiState.value.id)
+                                                val playableTracks =
+                                                    fullTracks.filterNot {
+                                                        it.isUnavailable || it.isLive
+                                                    }
                                                 val notDownloadedList =
-                                                    fullTracks
+                                                    playableTracks
                                                         .filter {
                                                             it.downloadState != STATE_DOWNLOADED &&
                                                                 !collectionDownloadCoordinator.isTrackFailedInSession(it.videoId)
                                                         }.map { it.videoId }
-                                                val downloadedCount = fullTracks.count { it.downloadState == STATE_DOWNLOADED }
-                                                if (fullTracks.isEmpty()) {
+                                                val downloadedCount = playableTracks.count { it.downloadState == STATE_DOWNLOADED }
+                                                if (fullTracks.isEmpty() || playableTracks.isEmpty()) {
                                                     updatePlaylistDownloadState(uiState.value.id, STATE_NOT_DOWNLOADED)
                                                 } else if (notDownloadedList.isEmpty() && downloadedCount > 0 &&
                                                     downloadState != STATE_DOWNLOADED
                                                 ) {
                                                     updatePlaylistDownloadState(uiState.value.id, STATE_DOWNLOADED)
                                                 } else if (
-                                                    fullTracks.any { it.downloadState == STATE_DOWNLOADING } &&
+                                                    playableTracks.any { it.downloadState == STATE_DOWNLOADING } &&
                                                     notDownloadedList.isNotEmpty() &&
                                                     downloadState != STATE_DOWNLOADING
                                                 ) {
                                                     updatePlaylistDownloadState(uiState.value.id, STATE_DOWNLOADING)
                                                 } else if (notDownloadedList.isNotEmpty()) {
                                                     val tracksToDownload =
-                                                        fullTracks
+                                                        playableTracks
                                                             .filter { it.videoId in notDownloadedList }
                                                             .map { it.toTrack() }
                                                     _uiState.update { it.copy(downloadState = STATE_DOWNLOADING) }

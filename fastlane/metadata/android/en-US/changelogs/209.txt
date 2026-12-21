@@ -1,0 +1,3 @@
+- Unsticks playlists/albums in DOWNLOADING (including LM) by excluding unavailable and live tracks during reconciliation using the full Room track list
+- Fixes Cancel/Remove download dialogs to display the real collection title and removes literal \" escapes across strings.xml
+- Short-circuits age-restricted tracks immediately (marking isUnavailable with retry) and aborts pipepipe.dev/local fallbacks right after a definitive BravePipe refusal
