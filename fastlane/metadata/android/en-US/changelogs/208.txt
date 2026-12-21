@@ -1,0 +1,4 @@
+- Promotes compatible playerCache tracks to downloadCache offline with deferred eviction during playback
+- Unified ExtractorTierPolicy, R8-safe typed unavailability checks, JS decoder timeouts, and immediate extraction cancel
+- Reduced parallel downloads to 2 with 250 ms pacing on network stream resolves
+- Unavailable tracks (Room v29) show dimmed artwork/icon, toast on tap, Retry in ⋮ menu, safe queue auto-skip, and clean collection completion

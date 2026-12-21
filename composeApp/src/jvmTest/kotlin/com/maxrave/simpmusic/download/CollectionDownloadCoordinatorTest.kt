@@ -235,6 +235,59 @@ class CollectionDownloadCoordinatorTest {
             assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.songs["only_local"]?.downloadState)
         }
 
+    @Test
+    fun unavailableTracksFromParserOrRoomAreSkippedAndCollectionCompletes() =
+        runBlocking {
+            val env = TestEnv()
+            val pId = "PL_UNAVAIL"
+            env.playlists[pId] =
+                PlaylistEntity(
+                    id = pId,
+                    title = "Playlist Com Indisponiveis",
+                    tracks = listOf("ok1", "unavail_parser", "unavail_db", "ok2"),
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                )
+            // Already flagged unavailable in Room
+            env.songs["unavail_db"] = song("unavail_db", DownloadState.STATE_NOT_DOWNLOADED).copy(isUnavailable = true)
+
+            val notices = mutableListOf<CollectionDownloadNotice>()
+            val collector =
+                launch(Dispatchers.Unconfined) {
+                    env.coordinator.completionEvents.collect { notices += it }
+                }
+
+            val tracks =
+                listOf(
+                    track("ok1", "Ok 1"),
+                    track("unavail_parser", "Parser Unavailable").copy(isUnavailable = true),
+                    track("unavail_db", "DB Unavailable"),
+                    track("ok2", "Ok 2"),
+                )
+            env.coordinator.downloadPlaylist(pId, "Playlist Com Indisponiveis", tracks).join()
+
+            // Unavailable tracks must never be passed to downloadHandler
+            assertFalse("unavail_parser" in env.handler.enqueuedIds)
+            assertFalse("unavail_db" in env.handler.enqueuedIds)
+            assertEquals(setOf("ok1", "ok2"), env.handler.enqueuedIds.toSet())
+
+            env.handler.setStates(
+                "ok1" to DownloadHandler.STATE_COMPLETED,
+                "ok2" to DownloadHandler.STATE_COMPLETED,
+            )
+
+            env.awaitCondition {
+                env.playlists[pId]?.downloadState == DownloadState.STATE_DOWNLOADED && notices.isNotEmpty()
+            }
+
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[pId]?.downloadState)
+            val notice = notices.single()
+            assertTrue(notice.succeeded)
+            assertEquals(2, notice.downloadedCount)
+            assertEquals(2, notice.failedCount)
+
+            collector.cancel()
+        }
+
     private class TestEnv {
         val songs = linkedMapOf<String, SongEntity>()
         val playlists = linkedMapOf<String, PlaylistEntity>()
@@ -370,12 +423,14 @@ class CollectionDownloadCoordinatorTest {
         override val permanentFailures: StateFlow<Map<String, String>> = _permanentFailures.asStateFlow()
 
         val removedIds = mutableListOf<String>()
+        val enqueuedIds = mutableListOf<String>()
 
         override suspend fun downloadTrack(
             videoId: String,
             title: String,
             thumbnail: String,
         ) {
+            enqueuedIds += videoId
             setStates(videoId to DownloadHandler.STATE_DOWNLOADING)
         }
 

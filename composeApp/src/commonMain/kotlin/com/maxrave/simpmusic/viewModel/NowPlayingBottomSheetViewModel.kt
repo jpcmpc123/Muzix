@@ -26,6 +26,7 @@ import com.maxrave.domain.mediaservice.handler.SleepTimerState
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
+import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.collectLatestResource
 import com.maxrave.domain.utils.collectResource
@@ -65,6 +66,7 @@ class NowPlayingBottomSheetViewModel(
     private val songRepository: SongRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
+    private val streamRepository: StreamRepository by inject()
     private val _uiState: MutableStateFlow<NowPlayingBottomSheetUIState> =
         MutableStateFlow(
             NowPlayingBottomSheetUIState(
@@ -194,6 +196,7 @@ class NowPlayingBottomSheetViewModel(
                                     Album(name = name, id = "")
                                 },
                             isLive = false,
+                            isUnavailable = false,
                         ),
                 )
             }
@@ -215,6 +218,9 @@ class NowPlayingBottomSheetViewModel(
                         // insertSong's repair path, so the Download row below is locked too.
                         if (songOrNowPlaying.isLive && !song.isLive) {
                             songRepository.insertSong(songOrNowPlaying).singleOrNull()
+                        }
+                        if (songOrNowPlaying.isUnavailable && !song.isUnavailable) {
+                            songRepository.updateUnavailable(song.videoId, true)
                         }
                         getSongEntityFlow(videoId = song.videoId)
                     } else {
@@ -248,6 +254,7 @@ class NowPlayingBottomSheetViewModel(
                                         liked = song.liked,
                                         downloadState = song.downloadState,
                                         isLive = song.isLive,
+                                        isUnavailable = song.isUnavailable,
                                         album =
                                             song.albumName?.takeIf { it.isNotEmpty() }?.let { name ->
                                                 Album(name = name, id = song.albumId ?: "")
@@ -465,6 +472,28 @@ class NowPlayingBottomSheetViewModel(
                             }
                         }
                 }
+                is NowPlayingBottomSheetUIEvent.RetryUnavailable -> {
+                    if (isLocalDeviceTrack) return@launch
+                    streamRepository.clearUnavailableStatus(songUIState.videoId)
+                    val song = songRepository.getSongById(songUIState.videoId).lastOrNull()?.copy(isUnavailable = false)
+                    if (song != null) {
+                        val track = song.toTrack().copy(isUnavailable = false)
+                        setQueueData(
+                            QueueData.Data(
+                                listTracks = listOf(track),
+                                firstPlayedTrack = track,
+                                playlistId = null,
+                                playlistName = track.title,
+                                playlistType = PlaylistType.PLAYLIST,
+                            ),
+                        )
+                        loadMediaItem(
+                            track,
+                            Config.SONG_CLICK,
+                            0,
+                        )
+                    }
+                }
             }
         }
     }
@@ -487,10 +516,13 @@ data class NowPlayingBottomSheetUIState(
         val downloadState: Int = DownloadState.STATE_NOT_DOWNLOADED,
         val album: Album? = null,
         val isLive: Boolean = false,
+        val isUnavailable: Boolean = false,
     )
 }
 
 sealed class NowPlayingBottomSheetUIEvent {
+    data object RetryUnavailable : NowPlayingBottomSheetUIEvent()
+
     data class DeleteFromPlaylist(
         val videoId: String,
         val playlistId: Long,

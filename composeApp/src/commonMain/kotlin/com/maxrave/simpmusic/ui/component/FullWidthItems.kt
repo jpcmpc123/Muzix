@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -83,6 +84,7 @@ import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.DragHandle
+import com.maxrave.simpmusic.ui.icon.ErrorOutline
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.icon.QueueMusic
@@ -94,6 +96,8 @@ import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import multiplatform.network.cmptoast.ToastGravity
+import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -105,6 +109,7 @@ import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.radio
+import simpmusic.composeapp.generated.resources.song_unavailable
 import simpmusic.composeapp.generated.resources.you
 import kotlin.math.roundToInt
 
@@ -158,7 +163,12 @@ fun SongFullWidthItems(
     // The list's own model says what its source said; the stored row adds what playback learned
     // since, which is the only way a queue row is marked — the queue response shows no LIVE chip.
     val isLive = track?.isLive == true || songEntity?.isLive == true || storedSong?.isLive == true
-    val canSwipeToQueue = !isPlaying && onAddToQueue != null && !selectionMode
+    val isUnavailable =
+        track?.isUnavailable == true ||
+            songEntity?.isUnavailable == true ||
+            storedSong?.isUnavailable == true
+    val unavailableToastText = stringResource(Res.string.song_unavailable)
+    val canSwipeToQueue = !isPlaying && !isUnavailable && onAddToQueue != null && !selectionMode
     val offsetX = remember { Animatable(initialValue = 0f) }
 
     Box(
@@ -205,6 +215,8 @@ fun SongFullWidthItems(
                         onClick = {
                             if (selectionMode) {
                                 onSelectToggle?.invoke(itemVideoId)
+                            } else if (isUnavailable) {
+                                showToast(unavailableToastText, ToastGravity.Bottom)
                             } else {
                                 onClickListener?.invoke(itemVideoId)
                             }
@@ -218,7 +230,7 @@ fun SongFullWidthItems(
                     )
                     .then(
                         if (canSwipeToQueue) {
-                            Modifier.pointerInput(selectionMode, isPlaying, onAddToQueue != null) {
+                            Modifier.pointerInput(selectionMode, isPlaying, isUnavailable, onAddToQueue != null) {
                                 detectHorizontalDragGestures(
                                     onHorizontalDrag = { change, dragAmount ->
                                         if (offsetX.value + dragAmount > 0) {
@@ -317,6 +329,30 @@ fun SongFullWidthItems(
                                     .fillMaxSize()
                                     .clip(ArtworkShape),
                         )
+                        if (isUnavailable) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(ArtworkShape)
+                                        .background(Color.Black.copy(alpha = 0.62f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.ErrorOutline,
+                                    contentDescription = unavailableToastText,
+                                    tint = Color.White.copy(alpha = 0.9f),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    } else if (isUnavailable) {
+                        Icon(
+                            imageVector = SimpIcons.ErrorOutline,
+                            contentDescription = unavailableToastText,
+                            tint = contentColor.copy(alpha = 0.55f),
+                            modifier = Modifier.size(20.dp).align(Alignment.Center),
+                        )
                     } else {
                         Text(
                             text = (index + 1).toString(),
@@ -335,6 +371,8 @@ fun SongFullWidthItems(
                                 ?: songEntity?.artistName?.connectArtists()
                         ) ?: ""
                     }
+                val titleColor = if (isUnavailable) contentColor.copy(alpha = 0.42f) else contentColor
+                val artistColor = if (isUnavailable) subtitleColor.copy(alpha = 0.38f) else subtitleColor
                 Column(
                     Modifier
                         .weight(1f)
@@ -347,7 +385,7 @@ fun SongFullWidthItems(
                         style = typo().titleSmall.copy(lineHeight = 18.sp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        color = contentColor,
+                        color = titleColor,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -358,7 +396,7 @@ fun SongFullWidthItems(
                         if (isDownloaded) {
                             Icon(
                                 imageVector = SimpIcons.DownloadForOffline,
-                                tint = contentColor,
+                                tint = titleColor,
                                 contentDescription = "",
                                 modifier = Modifier.size(16.dp).padding(2.dp),
                             )
@@ -366,7 +404,7 @@ fun SongFullWidthItems(
                         }
                         if (isExplicit) {
                             ExplicitBadge(
-                                modifier = Modifier.size(20.dp).padding(1.dp),
+                                modifier = Modifier.size(20.dp).padding(1.dp).alpha(if (isUnavailable) 0.42f else 1f),
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                         }
@@ -377,7 +415,7 @@ fun SongFullWidthItems(
                             style = typo().bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = subtitleColor,
+                            color = artistColor,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -386,7 +424,9 @@ fun SongFullWidthItems(
                     }
                 }
                 if (rightView != null) {
-                    rightView()
+                    Box(modifier = Modifier.alpha(if (isUnavailable) 0.42f else 1f)) {
+                        rightView()
+                    }
                 }
                 // Hidden while selecting: the per-item menu moves up to the selection app bar,
                 // so one tap cannot mean both "act on this song" and "pick this song".

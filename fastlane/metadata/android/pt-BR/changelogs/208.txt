@@ -1,0 +1,4 @@
+- Reaproveita playerCache nos downloads sem rede quando a qualidade bate (e adia despejo durante reprodução)
+- Extratores com política unificada, detecção tipada de indisponibilidade, timeouts no decoder JS e cancelamento imediato
+- Concorrência de downloads reduzida para 2 com espaçamento de 250 ms na resolução de rede
+- Faixas indisponíveis (Room v29) com ícone/escurecimento, toast ao tocar, retry no menu ⋮, auto-skip na fila e conclusão limpa de coleções

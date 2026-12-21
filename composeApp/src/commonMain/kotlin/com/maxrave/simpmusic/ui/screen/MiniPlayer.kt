@@ -128,6 +128,7 @@ import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberGlassLuminance
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.ErrorOutline
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.OpenInFull
 import com.maxrave.simpmusic.ui.icon.PictureInPictureAlt
@@ -153,6 +154,7 @@ import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.live_badge
+import simpmusic.composeapp.generated.resources.song_unavailable
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -455,6 +457,23 @@ fun MiniPlayer(
                                             .size(if (isFlat) 26.dp else 40.dp)
                                             .clip(if (isFlat) CircleShape else ArtworkShape),
                                 )
+                                if (songEntity?.isUnavailable == true) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(if (isFlat) 26.dp else 40.dp)
+                                                .clip(if (isFlat) CircleShape else ArtworkShape)
+                                                .background(Color.Black.copy(alpha = 0.62f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.ErrorOutline,
+                                            contentDescription = stringResource(Res.string.song_unavailable),
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(if (isFlat) 16.dp else 20.dp),
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             AnimatedContent(
@@ -494,6 +513,9 @@ fun MiniPlayer(
                                 if (target != null) {
                                     val isCurrentTarget = target.videoId == songEntity?.videoId
                                     val artistText = target.artistName?.connectArtists().orEmpty()
+                                    val targetTitleColor = if (target.isUnavailable) textColor.copy(alpha = 0.45f) else textColor
+                                    val baseArtistColor = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor
+                                    val targetArtistColor = if (target.isUnavailable) baseArtistColor.copy(alpha = 0.45f) else baseArtistColor
                                     Column(
                                         Modifier
                                             .wrapContentHeight()
@@ -502,7 +524,7 @@ fun MiniPlayer(
                                         SmoothMarqueeText(
                                             text = target.title,
                                             style = if (isFlat) typo().titleSmall else typo().labelSmall,
-                                            color = textColor,
+                                            color = targetTitleColor,
                                             state = titleMarqueeState,
                                             trackKey = "${target.videoId}:${target.title}",
                                             isActive = shouldRunMarquee && isCurrentTarget,
@@ -526,7 +548,7 @@ fun MiniPlayer(
                                             SmoothMarqueeText(
                                                 text = artistText,
                                                 style = if (isFlat) typo().bodySmall.copy(fontSize = 10.sp) else typo().bodySmall,
-                                                color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
+                                                color = targetArtistColor,
                                                 state = artistMarqueeState,
                                                 trackKey = "${target.videoId}:$artistText",
                                                 isActive = shouldRunMarquee && isCurrentTarget,
@@ -793,6 +815,22 @@ fun MiniPlayer(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
+                            if (songEntity?.isUnavailable == true && !isArtworkHovered) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(Color.Black.copy(alpha = 0.62f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.ErrorOutline,
+                                        contentDescription = stringResource(Res.string.song_unavailable),
+                                        tint = Color.White.copy(alpha = 0.9f),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
                             // The Apple Music lyrics view's open-in-full button, reachable from the capsule.
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = isArtworkHovered,
@@ -828,12 +866,13 @@ fun MiniPlayer(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             val desktopTitle = songEntity?.title.orEmpty()
+                            val desktopUnavailable = songEntity?.isUnavailable == true
                             SmoothMarqueeText(
                                 text = desktopTitle,
                                 // labelSmall is 14sp — oversized against a 40dp artwork; keep its
                                 // weight, drop the size a notch.
                                 style = typo().labelSmall.copy(fontSize = 12.sp),
-                                color = textColor,
+                                color = if (desktopUnavailable) textColor.copy(alpha = 0.45f) else textColor,
                                 state = titleMarqueeState,
                                 trackKey = "${songEntity?.videoId.orEmpty()}:$desktopTitle",
                                 isActive = shouldRunMarquee,
@@ -856,7 +895,7 @@ fun MiniPlayer(
                                 Text(
                                     text = (songEntity?.artistName?.connectArtists() ?: ""),
                                     style = typo().bodySmall,
-                                    color = textColor.copy(alpha = 0.7f),
+                                    color = if (desktopUnavailable) textColor.copy(alpha = 0.4f) else textColor.copy(alpha = 0.7f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     // fill = false so the artist name gives the label room instead

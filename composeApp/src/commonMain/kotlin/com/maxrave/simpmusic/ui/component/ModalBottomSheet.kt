@@ -248,6 +248,9 @@ import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.extract_source
 import simpmusic.composeapp.generated.resources.itag
 import simpmusic.composeapp.generated.resources.key
+import simpmusic.composeapp.generated.resources.retry
+import simpmusic.composeapp.generated.resources.song_unavailable
+import com.maxrave.simpmusic.ui.icon.Refresh
 import simpmusic.composeapp.generated.resources.like
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.liked
@@ -1809,6 +1812,15 @@ fun NowPlayingBottomSheet(
                     }
                     val isLocalDeviceTrack = com.maxrave.common.isLocalDeviceAudioId(uiState.songUIState.videoId)
                     if (!isLocalDeviceTrack) {
+                        if (uiState.songUIState.isUnavailable) {
+                            ActionButton(
+                                icon = SimpIcons.Refresh,
+                                text = Res.string.retry,
+                            ) {
+                                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.RetryUnavailable)
+                                onDismiss()
+                            }
+                        }
                         CheckBoxActionButton(
                             defaultChecked = uiState.songUIState.liked,
                             isHeartIcon = true,
@@ -1835,6 +1847,9 @@ fun NowPlayingBottomSheet(
                         val downloadBlockedAsLive =
                             uiState.songUIState.isLive &&
                                 uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
+                        val downloadBlockedAsUnavailable =
+                            uiState.songUIState.isUnavailable &&
+                                uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
                         ActionButton(
                             icon =
                                 when (uiState.songUIState.downloadState) {
@@ -1856,18 +1871,19 @@ fun NowPlayingBottomSheet(
                             // shows the state, and a label that only repeated it hid the one place a
                             // single download could be removed (#2176).
                             text =
-                                if (downloadBlockedAsLive) {
-                                    Res.string.download_disabled_live
-                                } else {
-                                    when (uiState.songUIState.downloadState) {
-                                        DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
-                                        DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
-                                        DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
-                                        DownloadState.STATE_PREPARING -> Res.string.cancel_download
-                                        else -> Res.string.download
-                                    }
+                                when {
+                                    downloadBlockedAsLive -> Res.string.download_disabled_live
+                                    downloadBlockedAsUnavailable -> Res.string.song_unavailable
+                                    else ->
+                                        when (uiState.songUIState.downloadState) {
+                                            DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
+                                            DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
+                                            DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
+                                            DownloadState.STATE_PREPARING -> Res.string.cancel_download
+                                            else -> Res.string.download
+                                        }
                                 },
-                            enable = !downloadBlockedAsLive,
+                            enable = !downloadBlockedAsLive && !downloadBlockedAsUnavailable,
                         ) {
                             if (uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED && song != null) {
                                 onDownloadTrack?.invoke(song)

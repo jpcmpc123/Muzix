@@ -59,6 +59,7 @@
     <string name="error">Erro</string>
     <string name="follow">Seguir</string>
     <string name="retry">Tentar novamente</string>
+    <string name="song_unavailable">Música indisponível</string>
     <string name="removed_download">Download removido</string>
     <string name="share_url">Compartilhar URL</string>
     <string name="available_online">Disponível online</string>

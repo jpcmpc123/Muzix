@@ -1,31 +1,30 @@
 # PROGRESS — Muzix
 
 ## Objetivo atual e branch/versão
-- Estabilização de modo offline, reprodução e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main` @ `c7201f0`, tag **`v1.0.107`** (`versionCode = 207`), release publicada (10/10 assets).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` @ `8f56748`.
+- Estabilização de modo offline, downloads, extratores, reprodução e UX do Muzix (Android Full/FOSS + Windows Desktop).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.108`** (`versionCode = 208`), release em andamento via GitHub Actions.
+- `jpcmpc123/core`: branch `fix/playback-three-layers` @ `a78efec`.
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.105`:** `HeadTrustPolicy` + backoff `VISIONOS`; `OfflineArtworkStore` (Android) + fallback offline no `NetworkFirstInterceptor`; `AndroidHomeShimmer` + `HomeHeaderClearanceSpacer`; fix da corrida no warmup do `SimpleMediaService` e telemetria `PlayTiming ... cancelled`.
 - **`v1.0.106`:** eliminado flash (~1 s) de capa/fundo antigo ao abrir o player (`MediaServiceHandlerImpl.kt`, `SharedViewModel.kt`, `NowPlayingScreen.kt`, `ArtworkPagerLogic.kt`).
-- **`v1.0.107` — Offline-first & Shuffle local:** Cache-First com revalidação silenciosa e short-circuit offline (`PlaylistViewModel.kt`, `AlbumViewModel.kt`, `PlaylistRepositoryImpl.kt`, `AlbumRepositoryImpl.kt`).
-- **`v1.0.107` — Downloads avulsos & dedup `OMV↔ATV`:** persistência de `tracks`, vínculo seguro em download avulso, `albumId` preenchido em conflitos e leitura reativa (`OfflineCollectionMergeHelper.kt`, `DatabaseDao.kt`, `LocalDataSource.kt`, `PlaylistRepository.kt`, `SongRepository.kt`, `AlbumScreen.kt`, `PlaylistScreen.kt`, `ModalBottomSheet.kt`).
-- **`v1.0.107` — Fim da tempestade de rede em background:** `updateFormat` removido do `downloadCache` e protegido no `playerCache`; cooldown de 5 min por `videoId` e guardas `!NetworkCoordinator.isOnline` / `OfflineError` (`Media3ServiceModule.kt`, `StreamRepositoryImpl.kt`, `LyricsResolver.kt`, `LyricsCanvasRepositoryImpl.kt`, `LetrasTranslationFetcher.kt`, `SongRepositoryImpl.kt`, `SharedViewModel.kt`).
-- **`v1.0.107` — Timeouts e retry DNS:** `prettyPrint=false` duplicado removido em `nextCtoken`, timeouts `6s/10s` (`nextCtoken`) e `6s/12s` (`browse`), short-circuit offline em `Library` e fim do `attempt 2/2` em DNS (`Ytmusic.kt`, `PlaylistRepositoryImpl.kt`, `ArtistRepositoryImpl.kt`).
-- **Release & testes:** `gradle/libs.versions.toml`, `changelogs/1.0.107/pt-BR.md`, `OfflineCollectionMergeHelperTest.kt`, `LyricsResolverTest.kt`, `LetrasOfflineAbortTest.kt`, `OfflineNetworkGuardsTest.kt`, `OfflineCollectionBehaviorTest.kt`.
+- **`v1.0.107`:** Cache-First em playlists/álbuns, shuffle local offline, persistência de `tracks` / dedup `OMV↔ATV`, cooldown `UpdateFormat` e short-circuits offline/DNS (662/662 testes após `v1.0.108`, CI Android & Windows 10/10 assets publicados).
+- **`v1.0.108` — Reaproveitamento do `playerCache` & despejo adiado:** promoção direta `playerCache → downloadCache` quando `itag` (ou `highQualityTwinOf`) bate com qualidade de download (ou `downloadQuality == quality` sem `NewFormatEntity`); tolerância `max(16 KB, 1%)` em `shouldEvictForEncodeChange`; despejo adiado até troca de `NetworkCoordinator.activeMediaId` ou `STATE_COMPLETED`; guarda de URI vazia em `DownloadHttpErrorDataSource.open`.
+- **`v1.0.108` — Extratores, cancelamento & concorrência:** `ExtractorTierPolicy` unificando `HeadTrustPolicy` (reiniciando streak mesmo em 403 pós-`HEAD`) e sondagem espaçada (`>= 60 s`); padrões de login + exceções tipadas R8-safe; `ExtractRefusal` classificando `web=OK` + recusa como `REFUSED_BY_YOUTUBE` e pulando `alt=true`; cancelamento imediato em `extractFallbackStreams`; `HttpTimeout` (`5s/6s/8s`) + `withTimeoutOrNull(4s)` no `FaradayJsDecoder`; `maxParallelDownloads = 2` (Android/Desktop) + espaçamento de `250 ms` apenas em resolução de rede.
+- **`v1.0.108` — Room v29 (`isUnavailable`), UI, Retry & Auto-Skip:** `SongEntity.isUnavailable` (`DEFAULT 0`, `AutoMigration 28 → 29`, `schemas/.../29.json`) e `Track.isUnavailable`; `SimpIcons.ErrorOutline` + scrim escuro e texto esmaecido em `SongFullWidthItems` e `MiniPlayer` (mobile/desktop); toque direto exibe toast `"Música indisponível"` sem tentar tocar/buscar letras/poluir fila; menu `⋮` mantém ação **"Tentar novamente"** (`RetryUnavailable`); `CollectionDownloadCoordinator` ignora indisponíveis concluindo em `STATE_DOWNLOADED`; `MediaServiceHandlerImpl`/`JvmMediaPlayerHandlerImpl` fazem auto-skip limitado (pausando se todas restantes estiverem indisponíveis); logs esperados rebaixados para `Logger.w`.
+- **Release & testes (`v1.0.108`):** `gradle/libs.versions.toml`, `changelogs/1.0.108/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/208.txt`, `ExtractorTierPolicyTest.kt`, `StreamResolutionClassificationTest.kt`, `StreamRepositoryEncodeEvictionTest.kt`, `DownloadPlayerCacheReuseTest.kt`, `RoomMigration28To29Test.kt`, `PlaylistParserUnavailableTest.kt`, `CollectionDownloadCoordinatorTest.kt`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
-- **Regra Biblioteca → Downloads:** exibir apenas coleções 100% baixadas (`downloadState = 3`) ou baixadas explicitamente (`checkIsRestoring` limpa só se `tracks.none { it in downloadedCacheKeys }`). Download de 1 faixa avulsa nunca promove a coleção para Downloads.
+- **Armadilha do `isAvailable` legado:** `SongEntity.isAvailable` e `Track.isAvailable` são hardcoded `false` em parsers antigos — nunca bloquear UI/playback/downloads em `!isAvailable`; usar exclusivamente `isUnavailable`.
+- **Regra Biblioteca → Downloads:** exibir apenas coleções 100% baixadas (`downloadState = 3`) ou baixadas explicitamente; faixas indisponíveis puladas em `CollectionDownloadCoordinator` permitem conclusão limpa em `STATE_DOWNLOADED`.
 - **`UpdateFormat`:** proibido disparar para faixas já presentes integralmente no `downloadCache`; no `playerCache` exigir `isOnline && !isRecentTransportFailure` + cooldown de 5 min por `videoId`.
-- **Cache-First & dedup:** preservar cauda cacheada (`mergePlaylistTracksPreservingTail`) quando houver continuação e deduplicar `OMV↔ATV` priorizando a faixa baixada (`STATE_DOWNLOADED` > `MUSIC_VIDEO_TYPE_ATV`).
-- **Gradle local (`/tmp/mb`):** módulos são flat (`:composeApp`, `:domain`, `:data`, `:media3`, etc.); em `:data:jvmTest` usar filtro `--tests "com.maxrave.data.mapping.*" --tests "com.maxrave.data.repository.*"`.
+- **Gradle local (`/tmp/mb`):** copiar `core` para `/tmp/mb-core` com `core-optimizations.patch` aplicado e `androidApp` como cópia real (evita erro de symlink no `MergeResources`); manter `/home/antigravity/jpcmpc123/core` sem o patch.
 
 ## Bugs ou pendências em aberto
-- Nenhum bloqueador aberto no código após `v1.0.107` (734/734 testes locais verdes; builds Full, FOSS e Desktop OK; CI Android `50647131472` e Windows `50647131506` verdes).
-- Pendente apenas validação em campo no aparelho Android com `v1.0.107` em 3G fraco / modo avião.
+- Aguardando conclusão dos workflows **Muzix Android Release** e **Muzix Windows Release** para a tag `v1.0.108`.
+- Verificações locais verdes: **662/662 testes unitários** (0 falhas), `core-optimizations.patch` → `PATCH_OK`, compilações Android Full, Android FOSS e Desktop OK.
 
 ## Próximo passo exato
-1. Instalar `Muzix-full-*-release.apk` (ou `foss`) da `v1.0.107` no Android.
-2. Validar em 3G fraco/offline: abertura instantânea de playlists/álbuns baixados, aparição de faixas baixadas avulsas dentro do álbum/playlist offline e ausência de erros DNS/timeout em background.
-3. Se surgir algum ajuste residual no novo `muzix-log-*.txt`, diagnosticar e planejar a `v1.0.108` (`versionCode = 208`).
+1. Acompanhar os workflows Android e Windows da `v1.0.108` e confirmar os assets publicados no GitHub Release `v1.0.108`.
+2. Validar em aparelho Android real: promoção instantânea `playerCache → downloadCache`, comportamento visual/toast/retry em faixas indisponíveis e conclusão de playlists com faixas indisponíveis.

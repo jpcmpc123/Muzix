@@ -142,17 +142,17 @@ class CollectionDownloadCoordinator(
                     tracks
                         .filter { it.videoId.isNotBlank() }
                         .distinctBy { it.videoId }
-                val downloadableTracks = uniqueTracks.filterNot { it.isLive }
-                val skippedLiveCount = uniqueTracks.size - downloadableTracks.size
+                val eligibleTracks = uniqueTracks.filterNot { it.isLive || it.isUnavailable }
+                val upfrontSkippedCount = uniqueTracks.size - eligibleTracks.size
 
-                if (downloadableTracks.isEmpty()) {
+                if (eligibleTracks.isEmpty()) {
                     setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
                     _completionEvents.tryEmit(
                         CollectionDownloadNotice(
                             key = key,
                             title = title,
                             downloadedCount = 0,
-                            failedCount = skippedLiveCount,
+                            failedCount = upfrontSkippedCount,
                             succeeded = false,
                         ),
                     )
@@ -161,18 +161,37 @@ class CollectionDownloadCoordinator(
 
                 // 1. Persist song rows before enqueueing so DownloadUtils state updates never miss rows.
                 songRepository.insertSongs(
-                    downloadableTracks.map {
+                    eligibleTracks.map {
                         it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
                     },
                 )
 
-                val trackIds = downloadableTracks.map { it.videoId }
+                val candidateIds = eligibleTracks.map { it.videoId }
                 val existingSongs =
                     songRepository
-                        .getSongsByListVideoId(trackIds)
+                        .getSongsByListVideoId(candidateIds)
                         .firstOrNull()
                         .orEmpty()
                         .associateBy { it.videoId }
+
+                val downloadableTracks = eligibleTracks.filterNot { existingSongs[it.videoId]?.isUnavailable == true }
+                val skippedCount = upfrontSkippedCount + (eligibleTracks.size - downloadableTracks.size)
+
+                if (downloadableTracks.isEmpty()) {
+                    setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+                    _completionEvents.tryEmit(
+                        CollectionDownloadNotice(
+                            key = key,
+                            title = title,
+                            downloadedCount = 0,
+                            failedCount = skippedCount,
+                            succeeded = false,
+                        ),
+                    )
+                    return@launch
+                }
+
+                val trackIds = downloadableTracks.map { it.videoId }
 
                 val alreadyDownloadedIds = HashSet<String>()
                 val toQueue = ArrayList<Track>()
@@ -197,7 +216,7 @@ class CollectionDownloadCoordinator(
                             key = key,
                             title = title,
                             downloadedCount = alreadyDownloadedIds.size,
-                            failedCount = skippedLiveCount,
+                            failedCount = skippedCount,
                             succeeded = true,
                         ),
                     )
@@ -211,7 +230,7 @@ class CollectionDownloadCoordinator(
                         key = key,
                         title = title,
                         trackIds = trackIds,
-                        skippedLiveCount = skippedLiveCount,
+                        skippedLiveCount = skippedCount,
                     )
                 _activeCollections.update { it + (key to active) }
                 _collectionProgress.update { it + (key to (alreadyDownloadedIds.size to trackIds.size)) }

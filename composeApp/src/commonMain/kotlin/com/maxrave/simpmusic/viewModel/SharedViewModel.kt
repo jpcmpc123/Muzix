@@ -1945,6 +1945,12 @@ class SharedViewModel(
         // A live broadcast has nothing to sync lyrics to — the "duration" mpv reports for it is only
         // its seek window — so no provider is asked. Every caller comes through here.
         if (LiveStreamRegistry.isLive(song.videoId)) return
+        if (song.isUnavailable) {
+            lyricsJob?.cancel()
+            translationJob?.cancel()
+            _nowPlayingScreenData.update { it.copy(lyricsData = null, isLyricsLoading = false, lyricsNotFound = false) }
+            return
+        }
         if (isLocalDeviceAudioId(song.videoId)) {
             lyricsJob?.cancel()
             translationJob?.cancel()
