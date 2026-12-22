@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,6 +139,13 @@ class CollectionDownloadCoordinator(
 
         val job =
             scope.launch {
+                val targetKey = resolveCollectionWithKey(key).first
+                if (targetKey != key) {
+                    activeJobs.remove(key)
+                    activeJobs[targetKey]?.cancel()
+                    watcherJobs[targetKey]?.cancel()
+                    currentCoroutineContext()[Job]?.let { activeJobs[targetKey] = it }
+                }
                 val uniqueTracks =
                     tracks
                         .filter { it.videoId.isNotBlank() }
@@ -146,10 +154,10 @@ class CollectionDownloadCoordinator(
                 val upfrontSkippedCount = uniqueTracks.size - eligibleTracks.size
 
                 if (eligibleTracks.isEmpty()) {
-                    setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+                    setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
                     _completionEvents.tryEmit(
                         CollectionDownloadNotice(
-                            key = key,
+                            key = targetKey,
                             title = title,
                             downloadedCount = 0,
                             failedCount = upfrontSkippedCount,
@@ -166,7 +174,7 @@ class CollectionDownloadCoordinator(
                     },
                 )
 
-                val candidateIds = eligibleTracks.map { it.videoId }
+                val candidateIds = eligibleTracks.map { it.videoId }.distinct()
                 val existingSongs =
                     songRepository
                         .getSongsByListVideoId(candidateIds)
@@ -178,10 +186,10 @@ class CollectionDownloadCoordinator(
                 val skippedCount = upfrontSkippedCount + (eligibleTracks.size - downloadableTracks.size)
 
                 if (downloadableTracks.isEmpty()) {
-                    setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+                    setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
                     _completionEvents.tryEmit(
                         CollectionDownloadNotice(
-                            key = key,
+                            key = targetKey,
                             title = title,
                             downloadedCount = 0,
                             failedCount = skippedCount,
@@ -191,7 +199,7 @@ class CollectionDownloadCoordinator(
                     return@launch
                 }
 
-                val trackIds = downloadableTracks.map { it.videoId }
+                val trackIds = downloadableTracks.map { it.videoId }.distinct()
 
                 val alreadyDownloadedIds = HashSet<String>()
                 val toQueue = ArrayList<Track>()
@@ -209,11 +217,11 @@ class CollectionDownloadCoordinator(
                 }
 
                 if (toQueue.isEmpty()) {
-                    setCollectionDownloadState(key, DownloadState.STATE_DOWNLOADED)
-                    _collectionProgress.update { it - key }
+                    setCollectionDownloadState(targetKey, DownloadState.STATE_DOWNLOADED)
+                    _collectionProgress.update { it - targetKey }
                     _completionEvents.tryEmit(
                         CollectionDownloadNotice(
-                            key = key,
+                            key = targetKey,
                             title = title,
                             downloadedCount = alreadyDownloadedIds.size,
                             failedCount = skippedCount,
@@ -223,17 +231,17 @@ class CollectionDownloadCoordinator(
                     return@launch
                 }
 
-                setCollectionDownloadState(key, DownloadState.STATE_DOWNLOADING)
+                setCollectionDownloadState(targetKey, DownloadState.STATE_DOWNLOADING)
 
                 val active =
                     ActiveCollectionDownload(
-                        key = key,
+                        key = targetKey,
                         title = title,
                         trackIds = trackIds,
                         skippedLiveCount = skippedCount,
                     )
-                _activeCollections.update { it + (key to active) }
-                _collectionProgress.update { it + (key to (alreadyDownloadedIds.size to trackIds.size)) }
+                _activeCollections.update { it + (targetKey to active) }
+                _collectionProgress.update { it + (targetKey to (alreadyDownloadedIds.size to trackIds.size)) }
 
                 val enqueueDone = MutableStateFlow(false)
                 val enqueueJobs = ArrayList<Job>(toQueue.size)
@@ -245,7 +253,7 @@ class CollectionDownloadCoordinator(
                         initialCompletedIds = alreadyDownloadedIds,
                         enqueueReady = enqueueDone,
                     )
-                watcherJobs[key] = watcherJob
+                watcherJobs[targetKey] = watcherJob
 
                 for (track in toQueue) {
                     downloadHandler.clearPermanentFailure(track.videoId)
@@ -364,18 +372,21 @@ class CollectionDownloadCoordinator(
 
     fun cancelCollectionDownload(key: CollectionKey): Job =
         scope.launch {
+            val targetKey = resolveCollectionWithKey(key).first
             activeJobs.remove(key)?.cancel()
+            activeJobs.remove(targetKey)?.cancel()
             watcherJobs.remove(key)?.cancel()
-            val removedActive = _activeCollections.value[key]
-            _activeCollections.update { it - key }
-            _collectionProgress.update { it - key }
+            watcherJobs.remove(targetKey)?.cancel()
+            val removedActive = _activeCollections.value[targetKey] ?: _activeCollections.value[key]
+            _activeCollections.update { it - key - targetKey }
+            _collectionProgress.update { it - key - targetKey }
 
             val otherActiveTrackIds =
                 _activeCollections.value.values
                     .flatMap { it.trackIds }
                     .toHashSet()
 
-            val trackIds = removedActive?.trackIds ?: resolveCollectionTrackIds(key)
+            val trackIds = (removedActive?.trackIds ?: resolveCollectionTrackIds(targetKey)).distinct()
             val downloadsSnapshot = downloadHandler.downloads.value
             for (videoId in trackIds) {
                 if (videoId in otherActiveTrackIds) continue
@@ -384,7 +395,7 @@ class CollectionDownloadCoordinator(
                     downloadHandler.removeDownload(videoId)
                 }
             }
-            setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+            setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
         }
 
     fun removeCollectionDownload(
@@ -392,20 +403,23 @@ class CollectionDownloadCoordinator(
         knownTrackIds: List<String> = emptyList(),
     ): Job =
         scope.launch {
+            val targetKey = resolveCollectionWithKey(key).first
             activeJobs.remove(key)?.cancel()
+            activeJobs.remove(targetKey)?.cancel()
             watcherJobs.remove(key)?.cancel()
-            _activeCollections.update { it - key }
-            _collectionProgress.update { it - key }
+            watcherJobs.remove(targetKey)?.cancel()
+            _activeCollections.update { it - key - targetKey }
+            _collectionProgress.update { it - key - targetKey }
 
-            setCollectionDownloadState(key, DownloadState.STATE_NOT_DOWNLOADED)
+            setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
 
             val trackIds =
                 knownTrackIds
-                    .ifEmpty { resolveCollectionTrackIds(key) }
+                    .ifEmpty { resolveCollectionTrackIds(targetKey) }
                     .distinct()
             if (trackIds.isEmpty()) return@launch
 
-            val protectedTrackIds = collectTracksProtectedByOtherDownloadedCollections(excludingKey = key)
+            val protectedTrackIds = collectTracksProtectedByOtherDownloadedCollections(excludingKey = targetKey)
             for (videoId in trackIds) {
                 if (videoId !in protectedTrackIds) {
                     downloadHandler.removeDownload(videoId)
@@ -577,18 +591,18 @@ class CollectionDownloadCoordinator(
                         ?: playlistRepository.getPlaylist(bareId).firstOrNull()
                         ?: playlistRepository.getPlaylist("VL$bareId").firstOrNull()
                 if (resolved != null) {
-                    CollectionKey(CollectionKind.PLAYLIST, resolved.id) to resolved.tracks.orEmpty()
+                    CollectionKey(CollectionKind.PLAYLIST, resolved.id) to resolved.tracks.orEmpty().distinct()
                 } else {
                     key to emptyList()
                 }
             }
-            CollectionKind.ALBUM -> key to albumRepository.getAlbum(key.id).firstOrNull()?.tracks.orEmpty()
+            CollectionKind.ALBUM -> key to albumRepository.getAlbum(key.id).firstOrNull()?.tracks.orEmpty().distinct()
             CollectionKind.LOCAL_PLAYLIST ->
                 key to
                     key.id
                         .toLongOrNull()
                         ?.let { id ->
-                            localPlaylistRepository.getLocalPlaylist(id).firstOrNull()?.data?.tracks
+                            localPlaylistRepository.getLocalPlaylist(id).firstOrNull()?.data?.tracks?.distinct()
                         }.orEmpty()
         }
 

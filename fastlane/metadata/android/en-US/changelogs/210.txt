@@ -1,0 +1,3 @@
+- Fixes Made-for-Kids (COPPA) tracks marked unavailable: generic extractor refusals when web=OK now keep alt=true fallbacks enabled and never set isUnavailable = true
+- Runs a one-shot isUnavailable = 0 reset on first v1.0.110 launch to recover tracks wrongly flagged in 1.0.109
+- Prevents concurrent duplicate LM pagination (1120 -> ~560 tracks), deduplicates by videoId, and closes stuck STATE_DOWNLOADING collections cleanly

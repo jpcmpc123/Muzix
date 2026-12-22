@@ -1,0 +1,3 @@
+- Corrige músicas "para crianças" (COPPA) marcadas como indisponíveis: recusa genérica dos extratores com web=OK agora tenta alt=true e nunca grava isUnavailable = true
+- Limpeza única (one-shot) de isUnavailable = 0 no primeiro início da v1.0.110 para destravar faixas afetadas na 1.0.109
+- Impede paginação paralela/duplicada em LM (1120 -> ~560 faixas), deduplica por videoId e garante fechamento de STATE_DOWNLOADING para STATE_DOWNLOADED

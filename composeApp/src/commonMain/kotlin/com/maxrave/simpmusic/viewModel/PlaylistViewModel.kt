@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
@@ -139,8 +141,25 @@ class PlaylistViewModel(
     private var checkDownloadedPlaylist: Job? = null
     private var loadDataJob: Job? = null
     private var continuationBgJob: Job? = null
+    private var continuationJob: Job? = null
+    private var fullTracksJob: Job? = null
     private var extrasJob: Job? = null
     private var localSongsLookupJob: Job? = null
+
+    private val paginationMutex = Mutex()
+    private val seenContinuationTokens = HashSet<String>()
+    private val pendingFullTracksCallbacks = mutableListOf<(List<Track>) -> Unit>()
+    private var activePlaylistId: String? = null
+
+    private fun List<Track>.distinctByVideoId(): List<Track> = filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
+
+    private fun samePlaylistId(
+        a: String?,
+        b: String?,
+    ): Boolean {
+        if (a.isNullOrBlank() || b.isNullOrBlank()) return false
+        return a.removePrefix("VL") == b.removePrefix("VL")
+    }
 
     private companion object {
         const val MAX_BG_CONTINUATION_PAGES = 2
@@ -170,7 +189,9 @@ class PlaylistViewModel(
                     _playlistEntity.map { it?.id }.distinctUntilChanged(),
                     collectionDownloadCoordinator.activeCollections,
                 ) { id, active ->
-                    id?.let { CollectionKey(CollectionKind.PLAYLIST, it) in active } == true
+                    id?.let { playlistId ->
+                        active.keys.any { it.kind == CollectionKind.PLAYLIST && samePlaylistId(it.id, playlistId) }
+                    } == true
                 }.distinctUntilChanged()
                     .collectLatest { isActive ->
                         val id = _playlistEntity.value?.id ?: return@collectLatest
@@ -188,7 +209,7 @@ class PlaylistViewModel(
                 collectionDownloadCoordinator.completionEvents.collect { notice ->
                     if (notice.key.kind != CollectionKind.PLAYLIST) return@collect
                     val currentId = _playlistEntity.value?.id ?: return@collect
-                    if (notice.key.id != currentId) return@collect
+                    if (!samePlaylistId(notice.key.id, currentId)) return@collect
                     val targetState =
                         if (notice.succeeded) STATE_DOWNLOADED else DownloadState.STATE_NOT_DOWNLOADED
                     _playlistEntity.update { it?.copy(downloadState = targetState) }
@@ -285,6 +306,13 @@ class PlaylistViewModel(
         loadDataJob = null
         continuationBgJob?.cancel()
         continuationBgJob = null
+        continuationJob?.cancel()
+        continuationJob = null
+        fullTracksJob?.cancel()
+        fullTracksJob = null
+        pendingFullTracksCallbacks.clear()
+        seenContinuationTokens.clear()
+        activePlaylistId = null
         extrasJob?.cancel()
         extrasJob = null
         playlistEntityJob?.cancel()
@@ -320,16 +348,19 @@ class PlaylistViewModel(
         val cachedSongs =
             withContext(Dispatchers.IO) {
                 playlistEntity.tracks
+                    ?.filter { it.isNotBlank() }
+                    ?.distinct()
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { trackIds ->
                         songRepository
                             .getSongsByListVideoId(trackIds)
                             .firstOrNull()
                     }.orEmpty()
+                    .distinctBy { it.videoId }
             }
         _playlistEntity.value = playlistEntity
         _localSongsById.value = cachedSongs.associateBy { it.videoId }
-        _tracks.value = cachedSongs.map { it.toTrack() }
+        _tracks.value = cachedSongs.map { it.toTrack() }.distinctByVideoId()
         _continuation.value = null
         _tracksListState.value = ListState.PAGINATION_EXHAUST
         _uiState.value =
@@ -354,6 +385,7 @@ class PlaylistViewModel(
 
     fun getData(id: String) {
         resetData()
+        activePlaylistId = id
         loadDataJob =
             viewModelScope.launch {
                 // Check radio
@@ -368,12 +400,13 @@ class PlaylistViewModel(
                             val data = res.data
                             when (res) {
                                 is Resource.Success if (data != null) -> {
-                                    Logger.d(tag, "Radio data: ${data.first.tracks.size} tracks")
-                                    _tracks.value = data.first.tracks
+                                    val uniqueTracks = data.first.tracks.distinctByVideoId()
+                                    Logger.d(tag, "Radio data: ${uniqueTracks.size} tracks")
+                                    _tracks.value = uniqueTracks
                                     _continuation.value = data.second
                                     _tracksListState.value =
                                         if (data.second.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
-                                    refreshLocalSongsIncremental(data.first.tracks)
+                                    refreshLocalSongsIncremental(uniqueTracks)
                                     _uiState.value =
                                         Success(
                                             data =
@@ -423,7 +456,7 @@ class PlaylistViewModel(
                                     currentDownloadState = cachedEntity.downloadState,
                                     onStateResolved = { resolvedState ->
                                         _playlistEntity.update { current ->
-                                            if (current?.id == cachedEntity.id) current.copy(downloadState = resolvedState) else current
+                                            if (samePlaylistId(current?.id, cachedEntity.id)) current?.copy(downloadState = resolvedState) else current
                                         }
                                     },
                                 )
@@ -445,7 +478,7 @@ class PlaylistViewModel(
                             when (res) {
                                 is Resource.Success if (data != null) -> {
                                     log("Playlist endpoint: ${data.first.shuffleEndpoint}")
-                                    val initialTracks = data.first.tracks
+                                    val initialTracks = data.first.tracks.distinctByVideoId()
                                     val nextCont = data.second
                                     val existingEntity =
                                         withContext(Dispatchers.IO) {
@@ -459,7 +492,7 @@ class PlaylistViewModel(
                                         )
                                     val resolvedCount = maxOf(data.first.trackCount, initialTracks.size, mergedTrackIds.size)
                                     val entityToInsert =
-                                        if (existingEntity == null) data.first.toPlaylistEntity() else null
+                                        if (existingEntity == null) data.first.toPlaylistEntity().copy(tracks = mergedTrackIds, trackCount = resolvedCount) else null
                                     _playlistEntity.value =
                                         existingEntity?.copy(tracks = mergedTrackIds, trackCount = resolvedCount)
                                             ?: entityToInsert
@@ -566,95 +599,53 @@ class PlaylistViewModel(
             viewModelScope.launch {
                 // Yield initial mobile bandwidth so header hero artwork and extras complete cleanly first.
                 delay(600L)
-                val seenTokens = HashSet<String>()
-                var nextCont: String? = initialContinuation
                 var pagesLoaded = 0
-                while (!nextCont.isNullOrEmpty() && pagesLoaded < MAX_BG_CONTINUATION_PAGES && seenTokens.add(nextCont)) {
-                    if (!NetworkCoordinator.isOnline) break
-                    _tracksListState.value = ListState.PAGINATING
-                    val res =
-                        songRepository
-                            .getContinueTrack(
-                                playlistId,
-                                nextCont,
-                                fromPlaylist = true,
-                            ).firstOrNull() ?: break
-                    val moreTracks = res.first
-                    if (moreTracks.isNullOrEmpty()) {
-                        nextCont = null
-                        break
-                    }
-                    _tracks.update { existing -> existing + moreTracks }
-                    refreshLocalSongsIncremental(moreTracks)
-                    nextCont = res.second
-                    _continuation.value = nextCont
-                    pagesLoaded++
-                    val currentIds = _tracks.value.toListVideoId()
-                    val existingIds = _playlistEntity.value?.tracks.orEmpty()
-                    val mergedIds =
-                        mergePlaylistTracksPreservingTail(
-                            freshIds = currentIds,
-                            existingIds = existingIds,
-                            hasMoreContinuation = !nextCont.isNullOrEmpty(),
-                        )
-                    val resolvedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, mergedIds.size)
-                    launch(Dispatchers.IO) {
-                        songRepository.insertSongs(
-                            moreTracks.map {
-                                it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
-                            },
-                        )
-                        playlistRepository.updatePlaylistTracks(
-                            playlistId = playlistId,
-                            tracks = mergedIds,
-                            trackCount = resolvedCount,
-                        )
-                    }
-                    if (!nextCont.isNullOrEmpty() && pagesLoaded < MAX_BG_CONTINUATION_PAGES) {
-                        delay(250L)
-                    }
-                }
-                if (nextCont.isNullOrEmpty()) {
-                    _continuation.value = null
-                    _tracksListState.value = ListState.PAGINATION_EXHAUST
-                } else {
-                    _continuation.value = nextCont
-                    _tracksListState.value = ListState.IDLE
-                }
-            }
-    }
-
-    fun getContinuationTrack(
-        playlistId: String,
-        continuation: String?,
-    ) {
-        viewModelScope.launch {
-            if (continuation.isNullOrEmpty()) {
-                _tracksListState.value = ListState.PAGINATION_EXHAUST
-                return@launch
-            } else {
-                _tracksListState.value = ListState.PAGINATING
-                songRepository
-                    .getContinueTrack(
-                        playlistId,
-                        continuation,
-                        fromPlaylist = true,
-                    ).collectLatest { res ->
-                        val addedTracks = res.first ?: emptyList()
-                        val nextCont = res.second
-                        if (addedTracks.isNotEmpty()) {
-                            _tracks.update { existing -> existing + addedTracks }
-                            refreshLocalSongsIncremental(addedTracks)
+                while (pagesLoaded < MAX_BG_CONTINUATION_PAGES) {
+                    if (!NetworkCoordinator.isOnline || !samePlaylistId(activePlaylistId, playlistId)) break
+                    var exhausted = false
+                    val loadedPage =
+                        paginationMutex.withLock {
+                            val token = _continuation.value ?: if (pagesLoaded == 0) initialContinuation else null
+                            if (token.isNullOrEmpty() || !seenContinuationTokens.add(token)) {
+                                if (token.isNullOrEmpty()) {
+                                    _continuation.value = null
+                                    _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                }
+                                exhausted = true
+                                return@withLock false
+                            }
+                            _tracksListState.value = ListState.PAGINATING
+                            val res =
+                                songRepository
+                                    .getContinueTrack(
+                                        playlistId,
+                                        token,
+                                        fromPlaylist = true,
+                                    ).firstOrNull()
+                            val moreTracks = res?.first.orEmpty().distinctByVideoId()
+                            val nextCont = res?.second
+                            if (res == null || moreTracks.isEmpty()) {
+                                _continuation.value = null
+                                _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                exhausted = true
+                                return@withLock false
+                            }
+                            _tracks.update { existing -> (existing + moreTracks).distinctByVideoId() }
+                            refreshLocalSongsIncremental(moreTracks)
+                            _continuation.value = nextCont
+                            pagesLoaded++
+                            val currentIds = _tracks.value.toListVideoId().distinct()
+                            val existingIds = _playlistEntity.value?.tracks.orEmpty()
                             val mergedIds =
                                 mergePlaylistTracksPreservingTail(
-                                    freshIds = _tracks.value.toListVideoId(),
-                                    existingIds = _playlistEntity.value?.tracks.orEmpty(),
+                                    freshIds = currentIds,
+                                    existingIds = existingIds,
                                     hasMoreContinuation = !nextCont.isNullOrEmpty(),
                                 )
                             val resolvedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, mergedIds.size)
                             launch(Dispatchers.IO) {
                                 songRepository.insertSongs(
-                                    addedTracks.map {
+                                    moreTracks.map {
                                         it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
                                     },
                                 )
@@ -664,17 +655,94 @@ class PlaylistViewModel(
                                     trackCount = resolvedCount,
                                 )
                             }
+                            if (nextCont.isNullOrEmpty()) {
+                                _continuation.value = null
+                                _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                exhausted = true
+                            } else {
+                                _tracksListState.value = ListState.IDLE
+                            }
+                            true
                         }
-                        if (nextCont.isNullOrEmpty()) {
-                            _continuation.value = null
+                    if (!loadedPage || exhausted) break
+                    if (pagesLoaded < MAX_BG_CONTINUATION_PAGES && !_continuation.value.isNullOrEmpty()) {
+                        delay(250L)
+                    }
+                }
+            }
+    }
+
+    fun getContinuationTrack(
+        playlistId: String,
+        continuation: String?,
+    ) {
+        if (continuation.isNullOrEmpty()) {
+            _tracksListState.value = ListState.PAGINATION_EXHAUST
+            return
+        }
+        if (!samePlaylistId(activePlaylistId, playlistId) ||
+            fullTracksJob?.isActive == true ||
+            continuationJob?.isActive == true
+        ) {
+            return
+        }
+        continuationBgJob?.cancel()
+        continuationBgJob = null
+        continuationJob =
+            viewModelScope.launch {
+                paginationMutex.withLock {
+                    if (!samePlaylistId(activePlaylistId, playlistId)) return@withLock
+                    val token = _continuation.value ?: continuation
+                    if (token.isNullOrEmpty() || !seenContinuationTokens.add(token)) {
+                        if (token.isNullOrEmpty()) {
                             _tracksListState.value = ListState.PAGINATION_EXHAUST
                         } else {
-                            _continuation.value = nextCont
                             _tracksListState.value = ListState.IDLE
                         }
+                        return@withLock
                     }
+                    _tracksListState.value = ListState.PAGINATING
+                    val res =
+                        songRepository
+                            .getContinueTrack(
+                                playlistId,
+                                token,
+                                fromPlaylist = true,
+                            ).firstOrNull()
+                    val addedTracks = res?.first.orEmpty().distinctByVideoId()
+                    val nextCont = res?.second
+                    if (addedTracks.isNotEmpty()) {
+                        _tracks.update { existing -> (existing + addedTracks).distinctByVideoId() }
+                        refreshLocalSongsIncremental(addedTracks)
+                        val mergedIds =
+                            mergePlaylistTracksPreservingTail(
+                                freshIds = _tracks.value.toListVideoId().distinct(),
+                                existingIds = _playlistEntity.value?.tracks.orEmpty(),
+                                hasMoreContinuation = !nextCont.isNullOrEmpty(),
+                            )
+                        val resolvedCount = maxOf(_playlistEntity.value?.trackCount ?: 0, mergedIds.size)
+                        launch(Dispatchers.IO) {
+                            songRepository.insertSongs(
+                                addedTracks.map {
+                                    it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
+                                },
+                            )
+                            playlistRepository.updatePlaylistTracks(
+                                playlistId = playlistId,
+                                tracks = mergedIds,
+                                trackCount = resolvedCount,
+                            )
+                        }
+                    }
+                    if (res == null || nextCont.isNullOrEmpty() || (addedTracks.isEmpty() && nextCont == token)) {
+                        _continuation.value = null
+                        _tracksListState.value = ListState.PAGINATION_EXHAUST
+                    } else {
+                        _continuation.value = nextCont
+                        _tracksListState.value = ListState.IDLE
+                    }
+                }
             }
-        }
     }
 
     private fun getPlaylistEntity(
@@ -692,16 +760,19 @@ class PlaylistViewModel(
                     val cachedSongsMap: Map<String, SongEntity>
                     val cachedSongs =
                         withContext(Dispatchers.IO) {
-                            playlistEntity.tracks?.let { trackIds ->
-                                songRepository
-                                    .getSongsByListVideoId(trackIds)
-                                    .singleOrNull()
-                            } ?: emptyList()
+                            playlistEntity.tracks
+                                ?.filter { it.isNotBlank() }
+                                ?.distinct()
+                                ?.let { trackIds ->
+                                    songRepository
+                                        .getSongsByListVideoId(trackIds)
+                                        .singleOrNull()
+                                }?.distinctBy { it.videoId } ?: emptyList()
                         }
                     cachedSongsMap = cachedSongs.associateBy { it.videoId }
                     _playlistEntity.value = playlistEntity
                     _localSongsById.value = cachedSongsMap
-                    _tracks.value = cachedSongs.map { it.toTrack() }
+                    _tracks.value = cachedSongs.map { it.toTrack() }.distinctByVideoId()
                     _continuation.value = null
                     _tracksListState.value = ListState.PAGINATION_EXHAUST
                     _uiState.value =
@@ -732,11 +803,11 @@ class PlaylistViewModel(
                         checkDownloadedPlaylist =
                             collectionDownloadCoordinator.reconcileCollectionIfIdle(
                                 key = CollectionKey(CollectionKind.PLAYLIST, playlistEntity.id),
-                                knownTrackIds = playlistEntity.tracks.orEmpty(),
+                                knownTrackIds = playlistEntity.tracks.orEmpty().distinct(),
                                 currentDownloadState = playlistEntity.downloadState,
                                 onStateResolved = { resolvedState ->
                                     _playlistEntity.update { current ->
-                                        if (current?.id == playlistEntity.id) current.copy(downloadState = resolvedState) else current
+                                        if (samePlaylistId(current?.id, playlistEntity.id)) current?.copy(downloadState = resolvedState) else current
                                     }
                                 },
                             )
@@ -772,7 +843,7 @@ class PlaylistViewModel(
         when (event) {
             is PlaylistUIEvent.ItemClick -> {
                 val videoId = event.videoId
-                val loadedList = tracks.value
+                val loadedList = tracks.value.distinctByVideoId()
                 val index = loadedList.indexOfFirst { it.videoId == videoId }
                 if (index < 0) return
                 val clickedSong = loadedList[index]
@@ -798,7 +869,7 @@ class PlaylistViewModel(
             }
 
             PlaylistUIEvent.PlayAll -> {
-                val loadedList = tracks.value
+                val loadedList = tracks.value.distinctByVideoId()
                 if (loadedList.isEmpty()) {
                     makeToast(
                         getString(Res.string.playlist_is_empty),
@@ -830,7 +901,7 @@ class PlaylistViewModel(
             PlaylistUIEvent.Shuffle -> {
                 val shuffleEndpoint = data.shuffleEndpoint
                 if (shuffleEndpoint == null || !NetworkCoordinator.isOnline) {
-                    val loadedList = tracks.value
+                    val loadedList = tracks.value.distinctByVideoId()
                     if (loadedList.isEmpty()) {
                         makeToast(getString(Res.string.playlist_is_empty))
                         return
@@ -941,68 +1012,78 @@ class PlaylistViewModel(
     }
 
     fun getFullTracks(callback: (List<Track>) -> Unit) {
-        continuationBgJob?.cancel()
-        viewModelScope.launch {
-            if (tracksListState.value == ListState.PAGINATION_EXHAUST) {
-                val currentTracks = tracks.value
-                _playlistEntity.value
-                    ?.copy(
-                        tracks = currentTracks.toListVideoId(),
-                        trackCount = currentTracks.size,
-                    )?.let {
-                        playlistRepository.insertAndReplacePlaylist(it)
-                    }
-                callback(currentTracks)
-                return@launch
-            }
-            val id = uiState.value.data?.id ?: return@launch
-            val seenTokens = HashSet<String>()
-            while (tracksListState.value != ListState.PAGINATION_EXHAUST) {
-                val cont = continuation.value
-                if (cont.isNullOrEmpty() || !seenTokens.add(cont)) {
-                    _continuation.value = null
-                    _tracksListState.value = ListState.PAGINATION_EXHAUST
-                    break
-                }
-                _tracksListState.value = ListState.PAGINATING
-                val res =
-                    songRepository
-                        .getContinueTrack(
-                            id,
-                            cont,
-                            fromPlaylist = true,
-                        ).firstOrNull()
-                val addedTracks = res?.first.orEmpty()
-                if (addedTracks.isNotEmpty()) {
-                    _tracks.update { existing -> existing + addedTracks }
-                    refreshLocalSongsIncremental(addedTracks)
-                    launch(Dispatchers.IO) {
-                        songRepository.insertSongs(
-                            addedTracks.map {
-                                it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
-                            },
-                        )
-                    }
-                }
-                val nextCont = res?.second
-                if (res == null || nextCont.isNullOrEmpty()) {
-                    _continuation.value = null
-                    _tracksListState.value = ListState.PAGINATION_EXHAUST
-                    break
-                } else {
-                    _continuation.value = nextCont
-                }
-            }
-            val finalTracks = tracks.value
-            _playlistEntity.value
-                ?.copy(
-                    tracks = finalTracks.toListVideoId(),
-                    trackCount = finalTracks.size,
-                )?.let {
-                    playlistRepository.insertAndReplacePlaylist(it)
-                }
-            callback(finalTracks)
+        val id = uiState.value.data?.id ?: return
+        pendingFullTracksCallbacks.add(callback)
+        if (fullTracksJob?.isActive == true) {
+            return
         }
+        continuationBgJob?.cancel()
+        continuationBgJob = null
+        continuationJob?.cancel()
+        continuationJob = null
+        fullTracksJob =
+            viewModelScope.launch {
+                val finalTracks =
+                    paginationMutex.withLock {
+                        if (!samePlaylistId(activePlaylistId, id)) {
+                            return@withLock emptyList()
+                        }
+                        if (tracksListState.value != ListState.PAGINATION_EXHAUST) {
+                            while (tracksListState.value != ListState.PAGINATION_EXHAUST) {
+                                if (!samePlaylistId(activePlaylistId, id)) break
+                                val cont = continuation.value
+                                if (cont.isNullOrEmpty() || !seenContinuationTokens.add(cont)) {
+                                    _continuation.value = null
+                                    _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                    break
+                                }
+                                _tracksListState.value = ListState.PAGINATING
+                                val res =
+                                    songRepository
+                                        .getContinueTrack(
+                                            id,
+                                            cont,
+                                            fromPlaylist = true,
+                                        ).firstOrNull()
+                                val addedTracks = res?.first.orEmpty().distinctByVideoId()
+                                if (addedTracks.isNotEmpty()) {
+                                    _tracks.update { existing -> (existing + addedTracks).distinctByVideoId() }
+                                    refreshLocalSongsIncremental(addedTracks)
+                                    launch(Dispatchers.IO) {
+                                        songRepository.insertSongs(
+                                            addedTracks.map {
+                                                it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)
+                                            },
+                                        )
+                                    }
+                                }
+                                val nextCont = res?.second
+                                if (res == null || nextCont.isNullOrEmpty() || (addedTracks.isEmpty() && nextCont == cont)) {
+                                    _continuation.value = null
+                                    _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                    break
+                                } else {
+                                    _continuation.value = nextCont
+                                }
+                            }
+                        }
+                        val dedupedTracks = tracks.value.distinctByVideoId()
+                        _tracks.value = dedupedTracks
+                        val dedupedIds = dedupedTracks.toListVideoId().distinct()
+                        _playlistEntity.value
+                            ?.copy(
+                                tracks = dedupedIds,
+                                trackCount = dedupedIds.size,
+                            )?.let {
+                                _playlistEntity.value = it
+                                playlistRepository.insertAndReplacePlaylist(it)
+                            }
+                        dedupedTracks
+                    }
+                val callbacks = pendingFullTracksCallbacks.toList()
+                pendingFullTracksCallbacks.clear()
+                callbacks.forEach { it(finalTracks) }
+            }
     }
 
     fun saveToLocal(tracks: List<Track>) {
@@ -1035,7 +1116,7 @@ class PlaylistViewModel(
             makeToast(getString(Res.string.downloading))
             getFullTracks { fullTracks ->
                 if (fullTracks.isNotEmpty()) {
-                    collectionDownloadCoordinator.downloadPlaylist(id, title, fullTracks)
+                    collectionDownloadCoordinator.downloadPlaylist(id, title, fullTracks.distinctByVideoId())
                 }
             }
         }
@@ -1049,7 +1130,7 @@ class PlaylistViewModel(
 
     fun removePlaylistDownload() {
         val id = playlistEntity.value?.id ?: return
-        val trackIds = tracks.value.map { it.videoId }.ifEmpty { playlistEntity.value?.tracks.orEmpty() }
+        val trackIds = tracks.value.map { it.videoId }.ifEmpty { playlistEntity.value?.tracks.orEmpty() }.distinct()
         collectionDownloadCoordinator.removeCollectionDownload(CollectionKey(CollectionKind.PLAYLIST, id), trackIds)
         _playlistEntity.update { it?.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED) }
         viewModelScope.launch {
@@ -1244,6 +1325,10 @@ class PlaylistViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        continuationBgJob?.cancel()
+        continuationJob?.cancel()
+        fullTracksJob?.cancel()
+        pendingFullTracksCallbacks.clear()
         collectDownloadedJob?.cancel()
         localSongsLookupJob?.cancel()
         playlistEntityJob?.cancel()

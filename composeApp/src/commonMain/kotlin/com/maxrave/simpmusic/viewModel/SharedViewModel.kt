@@ -841,8 +841,21 @@ class SharedViewModel(
             playlistNameJob.join()
             liveStreamJob.join()
         }
-        // Reconcile downloading songs & collections with DownloadHandler without clobbering active transfers
-        getKoin().getOrNull<com.maxrave.simpmusic.download.CollectionDownloadCoordinator>()?.reconcileOnStartup()
+        viewModelScope.launch(Dispatchers.IO) {
+            // One-shot reset for v1.0.110 to unlock COPPA/Made-for-Kids tracks wrongly flagged in v1.0.109.
+            runCatching {
+                val resetKey = "unavailable_reset_v110_done"
+                if (dataStoreManager.getString(resetKey).first() != TRUE) {
+                    songRepository.resetAllUnavailable()
+                    dataStoreManager.putString(resetKey, TRUE)
+                    Logger.i("SharedViewModel", "Executed one-shot isUnavailable reset for v1.0.110")
+                }
+            }.onFailure { e ->
+                Logger.w("SharedViewModel", "One-shot isUnavailable reset failed: ${e.message}")
+            }
+            // Reconcile downloading songs & collections with DownloadHandler without clobbering active transfers
+            getKoin().getOrNull<com.maxrave.simpmusic.download.CollectionDownloadCoordinator>()?.reconcileOnStartup()
+        }
     }
 
     fun setIntent(intent: GenericIntent?) {

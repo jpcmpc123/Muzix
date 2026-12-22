@@ -361,6 +361,39 @@ class CollectionDownloadCoordinatorTest {
             assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.playlists[lmId]?.downloadState)
         }
 
+    @Test
+    fun reconcileDeduplicatesDuplicatedLMTracksAndDownloadCanonicalizesVLLM() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "LM"
+            val uniqueIds = (1..5).map { "trk$it" }
+            uniqueIds.forEach { env.songs[it] = song(it, DownloadState.STATE_DOWNLOADED) }
+            env.songs["u1"] = song("u1", DownloadState.STATE_NOT_DOWNLOADED).copy(isUnavailable = true)
+
+            // Simulate doubled LM track list (e.g. 1120 rows instead of ~560)
+            env.playlists[lmId] =
+                PlaylistEntity(
+                    id = lmId,
+                    title = "Liked Music",
+                    tracks = uniqueIds + "u1" + uniqueIds + "u1",
+                    downloadState = DownloadState.STATE_DOWNLOADING,
+                )
+
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, "VLLM"),
+                    knownTrackIds = uniqueIds + uniqueIds,
+                    currentDownloadState = DownloadState.STATE_DOWNLOADING,
+                ).join()
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+
+            // Download with VLLM must update canonical LM entity
+            env.playlists[lmId] = env.playlists[lmId]!!.copy(downloadState = DownloadState.STATE_NOT_DOWNLOADED)
+            val duplicatedTracks = (uniqueIds + uniqueIds).map { track(it, it) }
+            env.coordinator.downloadPlaylist("VLLM", "Liked Music", duplicatedTracks).join()
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+        }
+
     private class TestEnv {
         val songs = linkedMapOf<String, SongEntity>()
         val playlists = linkedMapOf<String, PlaylistEntity>()
