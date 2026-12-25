@@ -140,6 +140,9 @@ class CollectionDownloadCoordinator(
         val job =
             scope.launch {
                 val targetKey = resolveCollectionWithKey(key).first
+                if (targetKey in _activeCollections.value) {
+                    return@launch
+                }
                 if (targetKey != key) {
                     activeJobs.remove(key)
                     activeJobs[targetKey]?.cancel()
@@ -523,19 +526,24 @@ class CollectionDownloadCoordinator(
             if (cleanIds.any { isDownloadEntryActive(downloadsSnapshot[it]) }) {
                 return@launch
             }
-            val allPlayableDownloaded = areAllPlayableTracksDownloaded(cleanIds)
-            if (allPlayableDownloaded) {
-                if (currentDownloadState != DownloadState.STATE_DOWNLOADED) {
-                    setCollectionDownloadState(targetKey, DownloadState.STATE_DOWNLOADED)
-                    onStateResolved?.invoke(DownloadState.STATE_DOWNLOADED)
-                }
-            } else if (currentDownloadState == DownloadState.STATE_DOWNLOADING) {
-                setCollectionDownloadState(targetKey, DownloadState.STATE_NOT_DOWNLOADED)
-                onStateResolved?.invoke(DownloadState.STATE_NOT_DOWNLOADED)
+            val targetState =
+                resolveIdleCollectionState(
+                    cleanIds = cleanIds,
+                    currentDownloadState = currentDownloadState,
+                )
+            if (targetState != currentDownloadState) {
+                setCollectionDownloadState(targetKey, targetState)
+                onStateResolved?.invoke(targetState)
+            } else if (targetState == DownloadState.STATE_DOWNLOADED && currentDownloadState != DownloadState.STATE_DOWNLOADED) {
+                setCollectionDownloadState(targetKey, DownloadState.STATE_DOWNLOADED)
+                onStateResolved?.invoke(DownloadState.STATE_DOWNLOADED)
             }
         }
 
-    private suspend fun areAllPlayableTracksDownloaded(cleanIds: List<String>): Boolean {
+    private suspend fun resolveIdleCollectionState(
+        cleanIds: List<String>,
+        currentDownloadState: Int,
+    ): Int {
         val songsById =
             songRepository
                 .getSongsByListVideoId(cleanIds)
@@ -547,12 +555,43 @@ class CollectionDownloadCoordinator(
                 val song = songsById[id]
                 song?.isUnavailable == true || song?.isLive == true
             }
-        return playableIds.isNotEmpty() &&
-            playableIds.all { id ->
+        if (playableIds.isEmpty()) {
+            return DownloadState.STATE_NOT_DOWNLOADED
+        }
+        val sessionFailures = downloadHandler.permanentFailures.value
+        var downloadedCount = 0
+        var sessionFailedCount = 0
+        for (id in playableIds) {
+            val isDownloaded =
                 songsById[id]?.downloadState == DownloadState.STATE_DOWNLOADED ||
                     downloadHandler.isFullyDownloaded(id)
+            if (isDownloaded) {
+                downloadedCount++
+            } else if (id in sessionFailures) {
+                sessionFailedCount++
             }
+        }
+        if (downloadedCount == playableIds.size) {
+            return DownloadState.STATE_DOWNLOADED
+        }
+        // Anti-loop: if a collection was actively downloading and every remaining non-downloaded
+        // track already exhausted retries in this session (e.g. a private Upload without isUnavailable),
+        // settle on STATE_DOWNLOADED (partial) instead of oscillating back to STATE_NOT_DOWNLOADED.
+        if (currentDownloadState == DownloadState.STATE_DOWNLOADING &&
+            downloadedCount > 0 &&
+            downloadedCount + sessionFailedCount >= playableIds.size
+        ) {
+            return DownloadState.STATE_DOWNLOADED
+        }
+        return if (currentDownloadState == DownloadState.STATE_DOWNLOADING) {
+            DownloadState.STATE_NOT_DOWNLOADED
+        } else {
+            currentDownloadState
+        }
     }
+
+    private suspend fun areAllPlayableTracksDownloaded(cleanIds: List<String>): Boolean =
+        resolveIdleCollectionState(cleanIds, DownloadState.STATE_NOT_DOWNLOADED) == DownloadState.STATE_DOWNLOADED
 
     private suspend fun reconcileCollection(
         key: CollectionKey,
@@ -575,11 +614,12 @@ class CollectionDownloadCoordinator(
             watcherJobs[targetKey] = launchWatcher(active, emptySet(), readyFlow)
             return
         }
-        val allDownloaded = areAllPlayableTracksDownloaded(cleanIds)
-        setCollectionDownloadState(
-            targetKey,
-            if (allDownloaded) DownloadState.STATE_DOWNLOADED else DownloadState.STATE_NOT_DOWNLOADED,
-        )
+        val targetState =
+            resolveIdleCollectionState(
+                cleanIds = cleanIds,
+                currentDownloadState = DownloadState.STATE_DOWNLOADING,
+            )
+        setCollectionDownloadState(targetKey, targetState)
     }
 
     private suspend fun resolveCollectionWithKey(key: CollectionKey): Pair<CollectionKey, List<String>> =
@@ -641,7 +681,17 @@ class CollectionDownloadCoordinator(
         state: Int,
     ) {
         when (key.kind) {
-            CollectionKind.PLAYLIST -> playlistRepository.updatePlaylistDownloadState(key.id, state)
+            CollectionKind.PLAYLIST -> {
+                playlistRepository.updatePlaylistDownloadState(key.id, state)
+                val bareId = key.id.removePrefix("VL")
+                val vlId = "VL$bareId"
+                if (key.id != bareId && playlistRepository.getPlaylist(bareId).firstOrNull() != null) {
+                    playlistRepository.updatePlaylistDownloadState(bareId, state)
+                }
+                if (key.id != vlId && playlistRepository.getPlaylist(vlId).firstOrNull() != null) {
+                    playlistRepository.updatePlaylistDownloadState(vlId, state)
+                }
+            }
             CollectionKind.ALBUM -> albumRepository.updateAlbumDownloadState(key.id, state)
             CollectionKind.LOCAL_PLAYLIST ->
                 key.id.toLongOrNull()?.let { id ->

@@ -2,29 +2,30 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.111`** (`versionCode = 211`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` (atualizado na `v1.0.111`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.112`** (`versionCode = 212`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (atualizado na `v1.0.112`).
 
 ## O que foi concluído e arquivos modificados
-- **`v1.0.101`–`v1.0.110`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), reconciliação `LM` (`reconcileCollectionIfIdle`), deduplicação da paginação `LM` (`560 tracks`), reset one-shot `isUnavailable = 0` na `v1.0.110` e regra `web == OK`.
-- **`v1.0.111` — P1 COPPA / "para crianças":** probe real com `FaradayJsDecoder` (`sts=20802`) confirmou que `WEB_EMBEDDED_PLAYER` retorna `Error 152-18` (com `embedUrl = youtube.com`) e `HTTP 403` sem PO token mesmo após `encryptedHostFlags` + `n=` decode; atualizado `TVHTML5` (`7`) para Samsung Tizen `5.20260707` (`HTTP 206` real decifrado localmente em ~9 ms), adicionado `IOS_PRODUCER` (`92`, `HTTP 206` real via `GET Range: bytes=0-0`), adicionado `WEB_CREATOR` (`62`) autenticado, trocado `probeStreamUrl` de `HEAD` para `GET Range: bytes=0-0` (Android + JVM), ocultado `visitorData` da conta em chamadas anônimas, `embedUrl = "https://www.reddit.com/"`, `DIRECT_FALLBACK_BUDGET_MS = 16_000L` e decifração `n=` para URLs diretas em `SignatureCipher`.
-- **`v1.0.111` — P2 Privado/`age-restricted` com `web == OK`:** adicionado `"inappropriate for some users"` e `isAuthenticatedPermanentLoginRefusal` em `DirectAudioFastPath.kt`; `YouTube.kt` só marca `REFUSED_BY_YOUTUBE` / `isUnavailable = true` quando `withLogin && hasLoginCookie` confirmar recusa permanente (nunca em cookie expirado ou `BOT_CHECK`).
-- **`v1.0.111` — P3 Loop offline & `onDestroy()`:** `OfflineStreamException` com fail-fast `C.TIME_UNSET` em `LiveStreamAwareLoadErrorHandlingPolicy`; guardas offline em `CrossfadeExoPlayerAdapter`, `MediaServiceHandlerImpl`, `MpvPlayerAdapter`, `Media3ServiceModule` e `WaveformReader`; `onServiceDestroyed()` em `SimpleMediaService.onDestroy()` cancela loaders/preloaders/resolves sem limpar a fila.
-- **`v1.0.111` — P4 Coalescência & P5 Sugestões/Comentários:** `InFlightStreamCoalescer` com `refCount` em `StreamRepositoryImpl.getStream()`, duplo-check de `getNewFormat()` dentro de `networkResolveMutex` em `DownloadUtils.kt`, `searchSuggestionsSectionRenderer` opcional em `GetSearchSuggestionsResponse` (varrendo todas as seções) e `Logger.w` para erros offline/`UnknownHostException` em comentários.
-- **Release & testes (`v1.0.111`):** `gradle/libs.versions.toml`, `changelogs/1.0.111/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/211.txt`, `DirectFallbackClientsTest`, `SignatureCipherTest`, `DirectAudioFastPathTest`, `StreamResolutionClassificationTest`, `GetSearchSuggestionsResponseTest`, `LiveStreamAwareLoadErrorHandlingPolicyTest`, `StreamRepositoryCoalescingTest`, `SongRepositoryCommentsTest`.
+- **`v1.0.101`–`v1.0.111`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER` (`yYPA7Ve3_kg` OK em `3034 ms`), `TVHTML5` Samsung `5.20260707`, `OfflineStreamException` / `onServiceDestroyed()`, coalescência em `StreamRepositoryImpl`/`DownloadUtils`, `GetSearchSuggestionsResponse` opcional.
+- **`v1.0.112` — P1 Host/Origin/`SAPISIDHASH` & Envios (`WEB_REMIX`):** `resolvePlayerEndpointConfig` em `Ytmusic.kt` roteia `WEB`/`WEB_CREATOR`/`WEB_EMBEDDED`/`TVHTML5`/`TVHTML5_SIMPLY`/`MWEB` para `https://www.youtube.com/youtubei/v1/player` com `Origin`/`X-Origin: https://www.youtube.com` (corrigindo `HTTP 400 Origin doesn't match Host for XD3` no `WEB_CREATOR` e perda de login no `TVHTML5`), mantendo clientes móveis em `youtubei.googleapis.com` sem `Origin`; `buildSapisidAuthorizationHeader` gera `SAPISIDHASH`/`SAPISID1PHASH`/`SAPISID3PHASH` com a origem exata do host; `FaradayJsDecoder` expõe `cachedSignatureTimestamp()` (evitando `sts` sintético no `WEB_REMIX`) com 1 retry autenticado de `WEB_REMIX` quando `web == OK` leva `HTTP 403` e `sts` real difere; `probeStreamUrl` envia `User-Agent` web (sem cookies para `googlevideo.com`); log diagnóstico conciso (`nDecoded`, `sts`, `itag`).
+- **`v1.0.112` — P2 Opção A (`web == OK`):** nenhuma recusa de extrator ou cliente alternativo (`"This video is private"`, `age-restricted`) marca `REFUSED_BY_YOUTUBE` / `isUnavailable = true` quando `WEB_REMIX` responde `OK`.
+- **`v1.0.112` — P3 Ordem COPPA vs Uploads:** `buildDirectFallbackClients` prioriza `IOS_PRODUCER` antes de `TVHTML5` em `visionos:unplayable` e pula anônimos indo direto para `TVHTML5 (true) → WEB_CREATOR (true)` quando `VISIONOS` responde `login_required` ou em bot-check.
+- **`v1.0.112` — P4 Anti-loop `LM`:** `DownloadUtils` registra falha terminal de sessão em `permanentFailures` (sem `isUnavailable`) e remove entrada zumbi `STATE_FAILED` do `DownloadManager`; `CollectionDownloadCoordinator` fecha coleções `STATE_DOWNLOADING` quando o restante já falhou na sessão (preservando a invariante de `STATE_NOT_DOWNLOADED`), evita reinício redundante e sincroniza `LM` ↔ `VLLM`; `PlaylistViewModel` usa `getPlaylistNormalized` e ignora cliques duplicados em `downloadFullPlaylist()`.
+- **Release & testes (`v1.0.112`):** `gradle/libs.versions.toml`, `changelogs/1.0.112/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/212.txt`, `YtmusicPlayerEndpointTest`, `DirectFallbackClientsTest`, `StreamResolutionClassificationTest`, `CollectionDownloadCoordinatorTest`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
-- **Regra `web == OK`:** recusa genérica de extratores anônimos nunca pode bloquear `alt=true` nem gravar `isUnavailable = true` quando `WEB_REMIX` retorna `OK`; apenas `isAuthenticatedPermanentLoginRefusal` com `withLogin && hasLoginCookie` confirma privado/idade.
-- **Probe `GET Range: bytes=0-0`:** `googlevideo.com` rejeita `HEAD` com `HTTP 403` em streams válidos do `IOS_PRODUCER`; manter `GET` com `Range: bytes=0-0`.
-- **Regra Biblioteca → Downloads:** manter deduplicação por `videoId`, match `VL`/`VLLM` ↔ `LM` e nunca promover `STATE_NOT_DOWNLOADED` com apenas 1 faixa avulsa baixada.
+- **Host/Origin web & TV:** `TVHTML5`, `WEB_CREATOR`, `WEB`, `WEB_EMBEDDED`, `TVHTML5_SIMPLY` e `MWEB` devem sempre usar `https://www.youtube.com/youtubei/v1/player` com `Origin`/`X-Origin` e `SAPISIDHASH`/`1P`/`3P` da mesma origem; nunca enviar cookies para `googlevideo.com`.
+- **Regra `web == OK` (Opção A):** nunca marcar `isUnavailable = true` quando `WEB_REMIX` retornar `OK` (protege Uploads pessoais como `CsRO0Yqe7Ic`).
+- **Probe `GET Range: bytes=0-0`:** manter `GET` com `Range: bytes=0-0` e `User-Agent` web (`googlevideo.com` rejeita `HEAD` com `HTTP 403` em `IOS_PRODUCER`).
+- **Regra Biblioteca → Downloads:** manter deduplicação por `videoId`, sincronização `VL`/`VLLM` ↔ `LM`, anti-loop de `STATE_FAILED` e nunca promover `STATE_NOT_DOWNLOADED` com apenas 1 faixa avulsa baixada.
 - **`Compose Multiplatform Resources`:** usar `"` simples (nunca `\"`) em `composeResources/values*/strings.xml`.
 - **Gradle local (`/tmp/mb`):** manter `/tmp/mb-core` com `core-optimizations.patch` aplicado e `/home/antigravity/jpcmpc123/core` limpo.
 
 ## Bugs ou pendências em aberto
-- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.111`.
+- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.112`.
 - Falha pré-existente não relacionada em `:data:jvmTest`: `BrowserCookieTest.selectsHeaderCookiesByHostPathAndExpiry` (ordem de cookies).
 
 ## Próximo passo exato
-1. Validar publicação dos assets da `v1.0.111` no GitHub Releases.
-2. Confirmar no aparelho Android: músicas infantis (incluindo `PpBMAmZHo2I` logado via `TVHTML5` Samsung 5.x / `IOS_PRODUCER` / `WEB_CREATOR`), privados/idade marcando `isUnavailable` sem loop, ausência de loop offline após fechar o serviço e redução de resoluções duplicadas.
+1. Validar publicação dos assets da `v1.0.112` no GitHub Releases.
+2. Confirmar no aparelho Android: reprodução/download de Upload pessoal (`CsRO0Yqe7Ic`), `WEB_CREATOR`/`TVHTML5` autenticados sem `HTTP 400`, `IOS_PRODUCER` primeiro em COPPA e `LM` fechando limpa sem loop.

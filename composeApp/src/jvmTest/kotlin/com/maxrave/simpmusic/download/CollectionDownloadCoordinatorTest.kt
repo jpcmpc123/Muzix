@@ -394,6 +394,64 @@ class CollectionDownloadCoordinatorTest {
             assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
         }
 
+    @Test
+    fun reconcileSettlesDownloadingCollectionWhenRemainingUploadFailedInSessionWithoutMarkingUnavailable() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "LM"
+            val vllmId = "VLLM"
+            val downloadedIds = listOf("d1", "d2", "d3", "d4")
+            downloadedIds.forEach { env.songs[it] = song(it, DownloadState.STATE_DOWNLOADED) }
+            // Private Upload: NOT unavailable, just failed after retries in this session
+            env.songs["CsRO0Yqe7Ic"] = song("CsRO0Yqe7Ic", DownloadState.STATE_NOT_DOWNLOADED)
+            env.handler.failPermanently("CsRO0Yqe7Ic", "download failed")
+
+            val allIds = downloadedIds + "CsRO0Yqe7Ic"
+            env.playlists[lmId] =
+                PlaylistEntity(id = lmId, title = "Liked Music", tracks = allIds, downloadState = DownloadState.STATE_DOWNLOADING)
+            env.playlists[vllmId] =
+                PlaylistEntity(id = vllmId, title = "Liked Music", tracks = allIds, downloadState = DownloadState.STATE_DOWNLOADING)
+
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, lmId),
+                    knownTrackIds = allIds,
+                    currentDownloadState = DownloadState.STATE_DOWNLOADING,
+                ).join()
+
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[vllmId]?.downloadState)
+            assertEquals(false, env.songs["CsRO0Yqe7Ic"]?.isUnavailable)
+        }
+
+    @Test
+    fun reconcilePreservesNotDownloadedInvariantWithSingleDownloadedTrackAndSessionFailure() =
+        runBlocking {
+            val env = TestEnv()
+            val plId = "PL_INV"
+            env.songs["s1"] = song("s1", DownloadState.STATE_DOWNLOADED)
+            env.songs["s2"] = song("s2", DownloadState.STATE_NOT_DOWNLOADED)
+            env.songs["s3"] = song("s3", DownloadState.STATE_NOT_DOWNLOADED)
+            env.handler.failPermanently("s2", "download failed")
+
+            env.playlists[plId] =
+                PlaylistEntity(
+                    id = plId,
+                    title = "Invariant Playlist",
+                    tracks = listOf("s1", "s2", "s3"),
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                )
+
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, plId),
+                    knownTrackIds = listOf("s1", "s2", "s3"),
+                    currentDownloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                ).join()
+
+            assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.playlists[plId]?.downloadState)
+        }
+
     private class TestEnv {
         val songs = linkedMapOf<String, SongEntity>()
         val playlists = linkedMapOf<String, PlaylistEntity>()

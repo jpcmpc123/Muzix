@@ -1,0 +1,10 @@
+## Envios do YouTube Music, `WEB_CREATOR`/`TVHTML5` em `www.youtube.com` e Anti-Loop na `LM` (v1.0.112)
+
+### Reprodução & Autenticação (Android + Desktop/JVM)
+- **Host/Origin corrigidos (`HTTP 400` no `WEB_CREATOR` e login perdido no `TVHTML5`):** `WEB`, `WEB_CREATOR`, `WEB_EMBEDDED`, `TVHTML5`, `TVHTML5_SIMPLY` e `MWEB` agora apontam para `https://www.youtube.com/youtubei/v1/player` com `Origin`/`X-Origin` correspondente (clientes móveis puros seguem em `youtubei.googleapis.com` sem `Origin`), e `Authorization` envia `SAPISIDHASH`, `SAPISID1PHASH` e `SAPISID3PHASH` usando a exata origem do host.
+- **Envios pessoais (`WEB_REMIX` + `FaradayCipherEngine`):** reutiliza `cachedSignatureTimestamp()` do `FaradayJsDecoder` no POST inicial (evitando `sts` sintético divergente), faz 1 retry autenticado de `WEB_REMIX` com o `sts` real quando `web == OK` recebe `HTTP 403`, envia `User-Agent` padrão no `GET Range: bytes=0-0` (sem cookies para `googlevideo.com`) e adiciona log diagnóstico conciso (`nDecoded`, `sts`, `itag`).
+- **Blindagem `web == OK` (Opção A):** quando `WEB_REMIX` responde `OK`, nenhuma recusa de extrator ou cliente alternativo (`"This video is private"`, `age-restricted`, etc.) marca `isUnavailable = true`.
+- **Ordem inteligente COPPA vs Uploads:** prioriza `IOS_PRODUCER` antes de `TVHTML5` em `visionos:unplayable` (economizando ~300 ms em COPPA) e pula anônimos indo direto para `TVHTML5 (true) → WEB_CREATOR (true)` quando `VISIONOS` responde `login_required` ou em bot-check.
+
+### Downloads & Playlist `LM`
+- **Proteção anti-loop após `Download.STATE_FAILED`:** falhas após retries em `DownloadUtils` registram apenas falha de sessão (`permanentFailures`, sem `isUnavailable = true`) e removem a entrada zumbi do `DownloadManager`; `CollectionDownloadCoordinator` fecha coleções em `STATE_DOWNLOADING` quando o restante já falhou na sessão (preservando a regra de 1 faixa avulsa não promover `STATE_NOT_DOWNLOADED`), evita reinício redundante de coleção ativa e sincroniza `LM` ↔ `VLLM`; `PlaylistViewModel` normaliza `LM` ↔ `VLLM` em todas as leituras e ignora clique duplicado em `downloadFullPlaylist()`.

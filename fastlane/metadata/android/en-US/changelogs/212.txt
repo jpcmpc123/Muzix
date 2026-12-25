@@ -1,0 +1,4 @@
+- Fixes WEB_CREATOR (HTTP 400) and TVHTML5 auth by routing web/TV clients to www.youtube.com with matching Origin and SAPISIDHASH(1P/3P)
+- YouTube Music Uploads: uses cached Faraday sts for WEB_REMIX, adds User-Agent on GET Range 0-0 probe, and never marks isUnavailable when web == OK
+- Prioritizes IOS_PRODUCER for COPPA and jumps straight to authenticated clients on login_required
+- Anti-loop protection for LM after STATE_FAILED (no isUnavailable) and LM/VLLM state sync

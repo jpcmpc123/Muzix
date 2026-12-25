@@ -1,0 +1,4 @@
+- Corrige WEB_CREATOR (HTTP 400) e login do TVHTML5 usando www.youtube.com + Origin/SAPISIDHASH(1P/3P)
+- Envios pessoais (Uploads): usa sts real do Faraday no WEB_REMIX, User-Agent no probe GET Range 0-0 e nunca marca isUnavailable com web == OK
+- Prioriza IOS_PRODUCER em COPPA e vai direto aos clientes autenticados em login_required
+- Proteção anti-loop na LM após STATE_FAILED (sem isUnavailable) e sincronização LM/VLLM

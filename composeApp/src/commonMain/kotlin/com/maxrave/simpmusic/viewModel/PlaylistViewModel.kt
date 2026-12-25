@@ -161,6 +161,13 @@ class PlaylistViewModel(
         return a.removePrefix("VL") == b.removePrefix("VL")
     }
 
+    private suspend fun getPlaylistNormalized(id: String): PlaylistEntity? {
+        val bareId = id.removePrefix("VL")
+        return playlistRepository.getPlaylist(id).firstOrNull()
+            ?: playlistRepository.getPlaylist(bareId).firstOrNull()
+            ?: playlistRepository.getPlaylist("VL$bareId").firstOrNull()
+    }
+
     private companion object {
         const val MAX_BG_CONTINUATION_PAGES = 2
     }
@@ -198,7 +205,7 @@ class PlaylistViewModel(
                         if (isActive) {
                             _playlistEntity.update { it?.copy(downloadState = STATE_DOWNLOADING) }
                         } else {
-                            val fresh = withContext(Dispatchers.IO) { playlistRepository.getPlaylist(id).firstOrNull() }
+                            val fresh = withContext(Dispatchers.IO) { getPlaylistNormalized(id) }
                             if (fresh != null) {
                                 _playlistEntity.value = fresh
                             }
@@ -438,7 +445,7 @@ class PlaylistViewModel(
                     // Cache-First: render Room snapshot immediately before checking the network.
                     val cachedEntity =
                         withContext(Dispatchers.IO) {
-                            playlistRepository.getPlaylist(id).firstOrNull()
+                            getPlaylistNormalized(id)
                         }
                     if (cachedEntity != null) {
                         renderCachedPlaylistSnapshot(id, cachedEntity)
@@ -482,7 +489,7 @@ class PlaylistViewModel(
                                     val nextCont = data.second
                                     val existingEntity =
                                         withContext(Dispatchers.IO) {
-                                            playlistRepository.getPlaylist(data.first.id).firstOrNull()
+                                            getPlaylistNormalized(data.first.id)
                                         } ?: cachedEntity
                                     val mergedTrackIds =
                                         mergePlaylistTracksPreservingTail(
@@ -754,7 +761,7 @@ class PlaylistViewModel(
             viewModelScope.launch {
                 val playlistEntity =
                     withContext(Dispatchers.IO) {
-                        playlistRepository.getPlaylist(id).firstOrNull()
+                        getPlaylistNormalized(id)
                     }
                 if (playlistEntity != null) {
                     val cachedSongsMap: Map<String, SongEntity>
@@ -1110,9 +1117,13 @@ class PlaylistViewModel(
     }
 
     fun downloadFullPlaylist() {
+        val currentEntity = playlistEntity.value ?: return
+        if (currentEntity.downloadState == STATE_DOWNLOADING || fullTracksJob?.isActive == true) {
+            return
+        }
         viewModelScope.launch {
-            val id = playlistEntity.value?.id ?: return@launch
-            val title = uiState.value.data?.title ?: playlistEntity.value?.title.orEmpty()
+            val id = currentEntity.id
+            val title = uiState.value.data?.title ?: currentEntity.title
             makeToast(getString(Res.string.downloading))
             getFullTracks { fullTracks ->
                 if (fullTracks.isNotEmpty()) {
