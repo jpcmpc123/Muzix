@@ -270,6 +270,21 @@ class SearchViewModel(
         viewModelScope.launch {
             regionCode = dataStoreManager.location.first()
             language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
+            var lastLanguage: String? = null
+            dataStoreManager.language.distinctUntilChanged().collectLatest { lang ->
+                val changed = lastLanguage != null && lastLanguage != lang
+                lastLanguage = lang
+                language = lang
+                if (changed) {
+                    loadedQueryByType.clear()
+                    _moodAndGenres.value = null
+                    _moodError.value = false
+                    dataStoreManager.setMoodAndGenresCache("")
+                    if (!isOffline.value) {
+                        getMoodAndGenres(forceRetry = true)
+                    }
+                }
+            }
         }
         getSearchHistory()
         viewModelScope.launch {

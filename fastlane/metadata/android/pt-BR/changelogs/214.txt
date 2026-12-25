@@ -1,0 +1,4 @@
+- Corrige textos misturados entre inglês e português após trocar idioma: sincroniza locale do YouTube na hora e garante auth/locale nos repositórios de playlist, álbum, artista, humores e gêneros
+- Atualiza metadados (título, autor, descrição e capa) de playlists/álbuns já salvos no Room (incluindo LM/VLLM) preservando downloads, curtidas e faixas
+- Recarrega Biblioteca, Busca e título da playlist no player automaticamente ao trocar idioma e invalida cache de playlists por idioma
+- Desktop: mantém código BCP-47 completo (pt-BR) e recompõe a UI na troca de idioma sem reiniciar; completa strings pt-BR faltantes

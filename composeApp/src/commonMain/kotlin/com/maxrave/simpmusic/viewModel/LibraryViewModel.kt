@@ -301,16 +301,33 @@ class LibraryViewModel(
                 }
             val sessionJob =
                 launch {
+                    var lastAppliedLanguage: String? = null
                     combine(
                         dataStoreManager.loggedIn.distinctUntilChanged(),
                         dataStoreManager.cookie.distinctUntilChanged(),
                         dataStoreManager.pageId.distinctUntilChanged(),
                         dataStoreManager.authUser.distinctUntilChanged(),
-                    ) { logged, cookie, pageId, authUser ->
-                        (logged == DataStoreManager.TRUE) to "$cookie|$pageId|$authUser"
-                    }.collect { (isLogged, accountKey) ->
+                        dataStoreManager.language.distinctUntilChanged(),
+                    ) { logged, cookie, pageId, authUser, language ->
+                        Triple(
+                            logged == DataStoreManager.TRUE,
+                            computeLibraryPlaylistsCacheHash(cookie, pageId, authUser, language),
+                            language,
+                        )
+                    }.collect { (isLogged, cacheHash, language) ->
                         _accountThumbnail.value = dataStoreManager.getString("AccountThumbUrl").first().takeIf { !it.isNullOrEmpty() }
-                        val cookieHash = accountKey.hashCode()
+                        val languageChanged = lastAppliedLanguage != null && lastAppliedLanguage != language
+                        lastAppliedLanguage = language
+                        if (languageChanged) {
+                            syncedYouTubeCookieHash = null
+                            dataStoreManager.putString(YT_PLAYLISTS_CACHE_KEY, "")
+                            if (_youTubeMixForYou.value is LocalResource.Success) getYouTubeMixedForYou()
+                            if (_chartPlaylists.value is LocalResource.Success) getChartPlaylists()
+                            if (_monthlyRecaps.value is LocalResource.Success) getMonthlyRecaps()
+                            if (_downloadedPlaylist.value is LocalResource.Success) getDownloadedPlaylist()
+                            if (_favoritePlaylist.value is LocalResource.Success) getPlaylistFavorite()
+                            if (_recentlyAdded.value is LocalResource.Success) getRecentlyAdded()
+                        }
                         if (!isLogged) {
                             lastAppliedCookieHash = null
                             syncedYouTubeCookieHash = null
@@ -319,12 +336,12 @@ class LibraryViewModel(
                             _youTubePlaylist.value = LocalResource.Success(emptyList())
                             dataStoreManager.putString(YT_PLAYLISTS_CACHE_KEY, "")
                         } else {
-                            if (lastAppliedCookieHash != null && lastAppliedCookieHash != cookieHash) {
+                            if (languageChanged || (lastAppliedCookieHash != null && lastAppliedCookieHash != cacheHash)) {
                                 syncedYouTubeCookieHash = null
                                 _youTubePlaylist.value = LocalResource.Loading()
                             }
-                            lastAppliedCookieHash = cookieHash
-                            warmUpYouTubePlaylists(forceRefresh = false)
+                            lastAppliedCookieHash = cacheHash
+                            warmUpYouTubePlaylists(forceRefresh = languageChanged)
                         }
                     }
                 }
@@ -397,9 +414,10 @@ class LibraryViewModel(
                 val cookie = dataStoreManager.cookie.first()
                 val pageId = dataStoreManager.pageId.first()
                 val authUser = dataStoreManager.authUser.first()
-                val cookieHash = "$cookie|$pageId|$authUser".hashCode()
+                val language = dataStoreManager.language.first()
+                val cookieHash = computeLibraryPlaylistsCacheHash(cookie, pageId, authUser, language)
                 val cachedFromDisk =
-                    if (_youTubePlaylist.value !is LocalResource.Success || _youTubePlaylist.value.data.isNullOrEmpty()) {
+                    if (!forceRefresh && (_youTubePlaylist.value !is LocalResource.Success || _youTubePlaylist.value.data.isNullOrEmpty())) {
                         decodeYouTubePlaylistsCache(
                             raw = dataStoreManager.getString(YT_PLAYLISTS_CACHE_KEY).first(),
                             expectedAccountHash = cookieHash,
@@ -438,6 +456,9 @@ class LibraryViewModel(
                                 YT_PLAYLISTS_CACHE_KEY,
                                 encodeYouTubePlaylistsCache(cookieHash, data),
                             )
+                            launch {
+                                syncExistingPlaylistSummaries(data)
+                            }
                         } else if (!hasVisibleData) {
                             _youTubePlaylist.value = LocalResource.Success(emptyList())
                         }
@@ -446,6 +467,34 @@ class LibraryViewModel(
                     _isRefreshingYouTubePlaylists.value = false
                 }
             }
+    }
+
+    private suspend fun syncExistingPlaylistSummaries(playlists: List<PlaylistsResult>) {
+        for (item in playlists) {
+            val bareId = item.browseId.removePrefix("VL")
+            val candidateIds =
+                linkedSetOf(item.browseId, bareId, "VL$bareId").apply {
+                    if (bareId == "LM") {
+                        add("LM")
+                        add("VLLM")
+                    }
+                }
+            val thumb = item.thumbnails.lastOrNull()?.url.orEmpty()
+            for (candidateId in candidateIds) {
+                val existing = playlistRepository.getPlaylist(candidateId).firstOrNull() ?: continue
+                if (item.title.isNotBlank() && existing.title != item.title ||
+                    item.author.isNotBlank() && existing.author != item.author ||
+                    thumb.isNotBlank() && existing.thumbnails != thumb
+                ) {
+                    playlistRepository.updatePlaylistSummary(
+                        playlistId = candidateId,
+                        title = item.title,
+                        author = item.author,
+                        thumbnails = thumb,
+                    )
+                }
+            }
+        }
     }
 
     fun getYouTubePlaylist() {
@@ -707,7 +756,13 @@ class LibraryViewModel(
                                         created = optimistic,
                                     )
                                 _youTubePlaylist.value = LocalResource.Success(updated)
-                                val cookieHash = dataStoreManager.cookie.first().hashCode()
+                                val cookieHash =
+                                    computeLibraryPlaylistsCacheHash(
+                                        cookie = dataStoreManager.cookie.first(),
+                                        pageId = dataStoreManager.pageId.first(),
+                                        authUser = dataStoreManager.authUser.first(),
+                                        language = dataStoreManager.language.first(),
+                                    )
                                 dataStoreManager.putString(
                                     YT_PLAYLISTS_CACHE_KEY,
                                     encodeYouTubePlaylistsCache(cookieHash, updated),
@@ -745,7 +800,13 @@ class LibraryViewModel(
                 .filterNot { it.browseId.removePrefix("VL") == bareId }
         _youTubePlaylist.value = LocalResource.Success(updated)
         viewModelScope.launch {
-            val cookieHash = dataStoreManager.cookie.first().hashCode()
+            val cookieHash =
+                computeLibraryPlaylistsCacheHash(
+                    cookie = dataStoreManager.cookie.first(),
+                    pageId = dataStoreManager.pageId.first(),
+                    authUser = dataStoreManager.authUser.first(),
+                    language = dataStoreManager.language.first(),
+                )
             dataStoreManager.putString(
                 YT_PLAYLISTS_CACHE_KEY,
                 encodeYouTubePlaylistsCache(cookieHash, updated),

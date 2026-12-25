@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -256,7 +257,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 } else {
                     savedLanguage
                 }
-            resolvedCode.substring(0..1)
+            resolvedCode
         }
     changeLanguageNative(language)
 
@@ -454,8 +455,12 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             val isPureBlack by sharedViewModel
                 .getPureBlackTheme()
                 .collectAsState(false)
+            val selectedLanguage by dataStoreManager.language.collectAsState(language)
             val isDark = isDarkTheme(themeMode)
 
+            LaunchedEffect(selectedLanguage) {
+                changeLanguageNative(selectedLanguage)
+            }
             LaunchedEffect(window) {
                 window.minimumSize = Dimension(MIN_WINDOW_WIDTH_DP, MIN_WINDOW_HEIGHT_DP)
             }
@@ -609,13 +614,15 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .build()
                     imageLoader
                 }
-                App(
-                    showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
-                    onDismissDesktopNotificationPermissionDialog =
-                        desktopNotificationManager::dismissPermissionDialog,
-                    onOpenDesktopNotificationSettings =
-                        desktopNotificationManager::openNotificationSettings,
-                )
+                key(selectedLanguage) {
+                    App(
+                        showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
+                        onDismissDesktopNotificationPermissionDialog =
+                            desktopNotificationManager::dismissPermissionDialog,
+                        onOpenDesktopNotificationSettings =
+                            desktopNotificationManager::openNotificationSettings,
+                    )
+                }
                 LibrarySyncLoginPrompt(sharedViewModel)
                 ToastHost()
             }

@@ -530,6 +530,7 @@ class PlaylistViewModel(
                                     observeAndPersistPlaylistEntity(
                                         id = data.first.id,
                                         entityToInsert = entityToInsert,
+                                        freshBrowse = data.first,
                                         tracksToPersist = initialTracks,
                                         mergedTrackIds = mergedTrackIds,
                                         resolvedCount = resolvedCount,
@@ -560,6 +561,7 @@ class PlaylistViewModel(
     private fun observeAndPersistPlaylistEntity(
         id: String,
         entityToInsert: PlaylistEntity?,
+        freshBrowse: PlaylistBrowse,
         tracksToPersist: List<Track>,
         mergedTrackIds: List<String>,
         resolvedCount: Int,
@@ -567,11 +569,39 @@ class PlaylistViewModel(
         playlistEntityJob?.cancel()
         playlistEntityJob =
             viewModelScope.launch(Dispatchers.IO) {
+                val freshThumb = freshBrowse.thumbnails.lastOrNull()?.url.orEmpty()
+                val freshAuthor = freshBrowse.author.name
+                val freshDescription = freshBrowse.description.orEmpty()
+                val freshYear = freshBrowse.year
                 if (entityToInsert != null) {
                     playlistRepository.insertAndReplacePlaylist(entityToInsert)
                 } else {
-                    playlistRepository.updatePlaylistTracks(
+                    playlistRepository.updatePlaylistMetadata(
                         playlistId = id,
+                        title = freshBrowse.title,
+                        author = freshAuthor,
+                        description = freshDescription,
+                        thumbnails = freshThumb,
+                        year = freshYear,
+                        tracks = mergedTrackIds,
+                        trackCount = resolvedCount,
+                    )
+                }
+                val aliasId =
+                    when {
+                        id == "LM" -> "VLLM"
+                        id == "VLLM" -> "LM"
+                        id.startsWith("VL") -> id.removePrefix("VL")
+                        else -> "VL$id"
+                    }
+                if (aliasId != id && playlistRepository.getPlaylist(aliasId).firstOrNull() != null) {
+                    playlistRepository.updatePlaylistMetadata(
+                        playlistId = aliasId,
+                        title = freshBrowse.title,
+                        author = freshAuthor,
+                        description = freshDescription,
+                        thumbnails = freshThumb,
+                        year = freshYear,
                         tracks = mergedTrackIds,
                         trackCount = resolvedCount,
                     )

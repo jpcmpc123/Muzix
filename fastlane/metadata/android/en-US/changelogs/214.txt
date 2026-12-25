@@ -1,0 +1,4 @@
+- Fix mixed English/Portuguese text after changing language: sync YouTube locale immediately and ensure auth/locale on playlist, album, artist, mood, and genre repository calls
+- Refresh localized metadata (title, author, description, artwork) for existing Room playlists/albums (including LM/VLLM) while preserving downloads, likes, and tracks
+- Automatically reload Library, Search, and player playlist header on language change and key the playlists disk cache by language
+- Desktop: preserve full BCP-47 locale code (e.g. pt-BR) and recompose UI immediately on language change without restart; add missing pt-BR strings

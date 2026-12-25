@@ -1497,6 +1497,7 @@ class SettingsViewModel(
     fun changeLanguage(code: String) {
         viewModelScope.launch {
             dataStoreManager.putString(SELECTED_LANGUAGE, code)
+            commonRepository.syncYouTubeLocale(code)
             Logger.w("SettingsViewModel", "changeLanguage: $code")
             changeLanguageNative(code)
         }

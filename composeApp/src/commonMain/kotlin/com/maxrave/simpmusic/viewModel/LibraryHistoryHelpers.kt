@@ -42,6 +42,13 @@ internal data class CachedYouTubePlaylistsSnapshot(
     val items: List<CachedYouTubePlaylistEntry> = emptyList(),
 )
 
+internal fun computeLibraryPlaylistsCacheHash(
+    cookie: String,
+    pageId: String = "",
+    authUser: Int = 0,
+    language: String = "",
+): Int = "$cookie|$pageId|$authUser|$language".hashCode()
+
 internal fun encodeYouTubePlaylistsCache(
     accountHash: Int,
     playlists: List<PlaylistsResult>,

@@ -820,11 +820,31 @@ class SharedViewModel(
                 }
             val playlistNameJob =
                 launch {
-                    mediaPlayerHandler.queueData.collectLatest { queue ->
+                    combine(
+                        mediaPlayerHandler.queueData,
+                        dataStoreManager.language.distinctUntilChanged(),
+                    ) { queue, lang ->
+                        language = lang
+                        queue
+                    }.collectLatest { queue ->
+                        val activePlaylistId = queue?.data?.playlistId
+                        val localizedName =
+                            if (!activePlaylistId.isNullOrBlank()) {
+                                val bareId = activePlaylistId.removePrefix("VL")
+                                val entity =
+                                    withContext(Dispatchers.IO) {
+                                        playlistRepository.getPlaylist(activePlaylistId).firstOrNull()
+                                            ?: playlistRepository.getPlaylist(bareId).firstOrNull()
+                                            ?: if (bareId == "LM") playlistRepository.getPlaylist("VLLM").firstOrNull() else null
+                                    }
+                                entity?.title?.takeIf { it.isNotBlank() } ?: queue.data.playlistName.orEmpty()
+                            } else {
+                                queue?.data?.playlistName.orEmpty()
+                            }
                         _nowPlayingScreenData.update {
                             it.copy(
-                                playlistName = queue?.data?.playlistName ?: "",
-                                isRadioQueue = queue?.data?.playlistId?.isEndlessQueueId() == true,
+                                playlistName = localizedName,
+                                isRadioQueue = activePlaylistId?.isEndlessQueueId() == true,
                             )
                         }
                     }

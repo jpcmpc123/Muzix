@@ -293,9 +293,18 @@ class AlbumViewModel(
                                     if (currentLocalAlbum != null) {
                                         albumRepository.updateAlbumInLibrary(now(), browseId)
                                         val resolvedIds = data.tracks.map { it.videoId }.distinct()
-                                        if (currentLocalAlbum.tracks != resolvedIds) {
-                                            albumRepository.updateAlbumTracks(browseId, resolvedIds)
-                                        }
+                                        albumRepository.updateAlbumMetadata(
+                                            browseId = browseId,
+                                            title = data.title,
+                                            description = data.description ?: currentLocalAlbum.description,
+                                            duration = data.duration,
+                                            thumbnails = data.thumbnails?.lastOrNull()?.url ?: currentLocalAlbum.thumbnails,
+                                            year = data.year ?: currentLocalAlbum.year,
+                                            artistId = data.artists.map { it.id },
+                                            artistName = data.artists.map { it.name },
+                                            trackCount = maxOf(data.trackCount, resolvedIds.size),
+                                            tracks = resolvedIds,
+                                        )
                                         songRepository.insertSongs(enrichedSongs)
                                     } else {
                                         albumRepository.insertAlbum(data.toAlbumEntity(browseId)).singleOrNull().let {

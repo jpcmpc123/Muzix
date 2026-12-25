@@ -1428,4 +1428,6 @@
     <string name="remove_collection_download_confirm_body">Remover as músicas baixadas de "%1$s" deste dispositivo?</string>
     <string name="download_collection_partial_toast">%1$d músicas baixadas (%2$d indisponíveis ignoradas)</string>
     <string name="download_collection_failed_toast">Não foi possível baixar "%1$s"</string>
+    <string name="notification_channel_name">Notificação de reprodução do Muzix</string>
+    <string name="lt_default_server_location">Polônia · mantido por Nyx</string>
 </resources>
