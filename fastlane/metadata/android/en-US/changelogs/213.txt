@@ -1,0 +1,3 @@
+- Fix frozen player/lyrics gradient palette after the first track with smooth transitions and crisp inline lyric preview contrast
+- Unstick download notifications and LM playlist: clean up stopped/incomplete >60 min tasks on startup (preserving completed downloads), add stall watchdog, and skip >60 min tracks in batch downloads
+- Prevent HTTP 429 lyrics storms on rapid skips with 550 ms cache-first network debounce and timed Retry-After / 45 s cooldown in SimpMusicLyricsClient

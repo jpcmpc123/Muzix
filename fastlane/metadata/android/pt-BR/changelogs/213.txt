@@ -1,0 +1,3 @@
+- Corrige paleta/gradiente congelado na 1ª faixa (player e letras) com transição suave e contraste legível no preview de letra
+- Destrava notificação e downloads da LM: limpa tarefas zumbis/incompletas >60 min no startup (sem apagar concluídas), adiciona watchdog de estagnação e pula faixas >60 min em lotes
+- Evita HTTP 429 nas letras durante skips rápidos com debounce cache-first (550 ms) e cooldown temporal (Retry-After / 45 s) no SimpMusicLyricsClient

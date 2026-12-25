@@ -98,6 +98,10 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.PersistentMarqueeState
@@ -105,6 +109,7 @@ import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.rememberLyricLayoutDirection
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
@@ -520,25 +525,32 @@ private fun NowPlayingM3ExpressiveLayout(
                                         ?.stripRichSyncTimestamps()
                                         .orEmpty()
                                 }
-                            Crossfade(
-                                targetState = currentLyricLineText,
-                                animationSpec = tween(durationMillis = 300),
-                                label = "inlineLyricLineExpressive",
-                            ) { lineText ->
-                                LyricText(
-                                    text = lineText,
-                                    style = typo().labelSmall,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp)
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
+                            if (currentLyricLineText.isNotEmpty()) {
+                                val lyricDirection = rememberLyricLayoutDirection(currentLyricLineText)
+                                val inlineLyricStyle =
+                                    typo().labelSmall.copy(
+                                        color = Color.White,
+                                        shadow =
+                                            Shadow(
+                                                color = Color.Black.copy(alpha = 0.55f),
+                                                offset = Offset(0f, 1f),
+                                                blurRadius = 4f,
                                             ),
-                                )
+                                    )
+                                CompositionLocalProvider(LocalLayoutDirection provides lyricDirection) {
+                                    SmoothMarqueeText(
+                                        text = currentLyricLineText,
+                                        style = inlineLyricStyle,
+                                        color = Color.White,
+                                        trackKey = "${state.videoId.orEmpty()}:${state.currentLyricLineIndex}:$currentLyricLineText",
+                                        isActive = state.isMarqueeActive,
+                                        textAlign = if (lyricDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp),
+                                    )
+                                }
                             }
                         }
 

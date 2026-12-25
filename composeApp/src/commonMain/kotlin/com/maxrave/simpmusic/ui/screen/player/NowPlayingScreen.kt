@@ -80,6 +80,7 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
 import com.maxrave.simpmusic.expect.ui.rememberVideoAspectRatio
+import com.maxrave.simpmusic.expect.ui.toReadableBitmap
 import com.maxrave.simpmusic.extension.GradientAngle
 import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.extension.KeepScreenOn
@@ -124,12 +125,14 @@ import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
@@ -723,6 +726,7 @@ fun NowPlayingScreenContent(
             screenDataState.bitmap
                 ?: com.maxrave.simpmusic.utils.findExistingArtworkBitmap(platformContext, screenDataState.thumbnailURL)
         }
+    val latestEffectiveBitmap by rememberUpdatedState(effectiveBitmap)
     val effectiveScreenData =
         remember(screenDataState, effectiveBitmap) {
             if (screenDataState.bitmap === effectiveBitmap) screenDataState else screenDataState.copy(bitmap = effectiveBitmap)
@@ -768,15 +772,20 @@ fun NowPlayingScreenContent(
     // stays null, startColor stays black, and the M3E style falls back to the app seed (the
     // "canvas songs are always cyan" bug). Canvas songs hit this deterministically because the
     // canvas fetch always lands after the artwork bitmap.
+    // Must read rememberUpdatedState values inside snapshotFlow so Track #2+ actually triggers.
     var resolvedPalette by remember {
         mutableStateOf<Pair<String?, com.kmpalette.palette.graphics.Palette?>?>(null)
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { paletteKey to effectiveBitmap }
+        snapshotFlow { latestPaletteKey to latestEffectiveBitmap }
             .distinctUntilChanged()
             .collectLatest { (key, bmp) ->
                 if (bmp != null) {
-                    paletteState.generate(bmp)
+                    val readableBmp =
+                        withContext(Dispatchers.Default) {
+                            runCatching { bmp.toReadableBitmap(128, 128) }.getOrNull() ?: bmp
+                        }
+                    paletteState.generate(readableBmp)
                     resolvedPalette = key to paletteState.palette
                 }
             }
@@ -788,7 +797,8 @@ fun NowPlayingScreenContent(
             .collectLatest { (entry, activeKey) ->
                 val palette = entry?.takeIf { it.first == activeKey }?.second
                 if (palette == null) {
-                    endColor.snapTo(if (isPureBlack) Color.Black else PlayerBackdropColor)
+                    // Keep the previous track's colors until the new palette resolves so track
+                    // transitions glide smoothly without flashing black.
                     return@collectLatest
                 }
                 val safePaletteColor = palette.getColorFromPalette().toReadableLyricsBackdrop(maxLuminance = 0.16f)

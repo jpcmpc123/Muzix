@@ -37,6 +37,28 @@ import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "CollectionDownload"
 private const val ENQUEUE_SETTLE_GRACE_MS = 1_500L
+internal const val MAX_BATCH_DOWNLOAD_DURATION_SECONDS = 3_600
+
+internal fun parseCollectionTrackDurationSeconds(duration: String?): Int? {
+    val raw = duration?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val parts = raw.split(':')
+    if (parts.size !in 2..3) return null
+    var total = 0L
+    for (part in parts) {
+        val value = part.toLongOrNull() ?: return null
+        if (value < 0L) return null
+        total = total * 60L + value
+    }
+    return total.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt()
+}
+
+internal fun exceedsBatchDownloadDurationLimit(
+    durationSeconds: Int?,
+    duration: String?,
+): Boolean {
+    val resolvedSeconds = durationSeconds?.takeIf { it > 0 } ?: parseCollectionTrackDurationSeconds(duration) ?: return false
+    return resolvedSeconds > MAX_BATCH_DOWNLOAD_DURATION_SECONDS
+}
 
 enum class CollectionKind {
     PLAYLIST,
@@ -140,8 +162,17 @@ class CollectionDownloadCoordinator(
         val job =
             scope.launch {
                 val targetKey = resolveCollectionWithKey(key).first
-                if (targetKey in _activeCollections.value) {
-                    return@launch
+                val existingActive = _activeCollections.value[targetKey]
+                if (existingActive != null) {
+                    val downloadsSnapshot = downloadHandler.downloads.value
+                    val hasRealActive = existingActive.trackIds.any { isDownloadEntryActive(downloadsSnapshot[it]) }
+                    if (hasRealActive) {
+                        return@launch
+                    }
+                    Logger.w(TAG, "Evicting orphan active collection entry for $targetKey (no active downloads)")
+                    _activeCollections.update { it - targetKey }
+                    _collectionProgress.update { it - targetKey }
+                    watcherJobs.remove(targetKey)?.cancel()
                 }
                 if (targetKey != key) {
                     activeJobs.remove(key)
@@ -153,7 +184,14 @@ class CollectionDownloadCoordinator(
                     tracks
                         .filter { it.videoId.isNotBlank() }
                         .distinctBy { it.videoId }
-                val eligibleTracks = uniqueTracks.filterNot { it.isLive || it.isUnavailable }
+                val eligibleTracks =
+                    uniqueTracks.filterNot {
+                        val oversized = exceedsBatchDownloadDurationLimit(it.durationSeconds, it.duration)
+                        if (oversized) {
+                            Logger.i(TAG, "Skipping ${it.videoId} in batch download for $targetKey (duration exceeds 60 min limit)")
+                        }
+                        it.isLive || it.isUnavailable || oversized
+                    }
                 val upfrontSkippedCount = uniqueTracks.size - eligibleTracks.size
 
                 if (eligibleTracks.isEmpty()) {
@@ -185,7 +223,15 @@ class CollectionDownloadCoordinator(
                         .orEmpty()
                         .associateBy { it.videoId }
 
-                val downloadableTracks = eligibleTracks.filterNot { existingSongs[it.videoId]?.isUnavailable == true }
+                val downloadableTracks =
+                    eligibleTracks.filterNot { track ->
+                        val song = existingSongs[track.videoId]
+                        val oversized = song != null && exceedsBatchDownloadDurationLimit(song.durationSeconds, song.duration)
+                        if (oversized) {
+                            Logger.i(TAG, "Skipping ${track.videoId} in batch download for $targetKey (Room duration exceeds 60 min limit)")
+                        }
+                        song?.isUnavailable == true || oversized
+                    }
                 val skippedCount = upfrontSkippedCount + (eligibleTracks.size - downloadableTracks.size)
 
                 if (downloadableTracks.isEmpty()) {
@@ -553,7 +599,9 @@ class CollectionDownloadCoordinator(
         val playableIds =
             cleanIds.filterNot { id ->
                 val song = songsById[id]
-                song?.isUnavailable == true || song?.isLive == true
+                song?.isUnavailable == true ||
+                    song?.isLive == true ||
+                    (song != null && exceedsBatchDownloadDurationLimit(song.durationSeconds, song.duration))
             }
         if (playableIds.isEmpty()) {
             return DownloadState.STATE_NOT_DOWNLOADED
@@ -734,7 +782,6 @@ class CollectionDownloadCoordinator(
         val ACTIVE_STATES =
             setOf(
                 DownloadHandler.STATE_QUEUED,
-                DownloadHandler.STATE_STOPPED,
                 DownloadHandler.STATE_DOWNLOADING,
                 DownloadHandler.STATE_RESTARTING,
             )

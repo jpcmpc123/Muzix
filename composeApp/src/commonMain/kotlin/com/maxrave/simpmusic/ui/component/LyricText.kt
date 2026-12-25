@@ -39,7 +39,11 @@ internal fun LyricText(
     CompositionLocalProvider(LocalLayoutDirection provides readingDirection) {
         Text(
             text = text,
-            style = style.copy(textDirection = TextDirection.ContentOrLtr),
+            style =
+                style.copy(
+                    color = if (color != Color.Unspecified) color else style.color,
+                    textDirection = TextDirection.ContentOrLtr,
+                ),
             modifier = modifier,
             textAlign = if (alignmentDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
             color = color,

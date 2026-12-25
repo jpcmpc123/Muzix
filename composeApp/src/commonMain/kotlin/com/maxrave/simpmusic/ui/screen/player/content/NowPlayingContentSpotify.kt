@@ -126,6 +126,10 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.getColorFromPalette
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.maxrave.simpmusic.extension.toReadableLyricsBackdrop
 import com.maxrave.simpmusic.extension.toReadableLyricsCardColor
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
@@ -143,6 +147,7 @@ import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
 import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.rememberLyricLayoutDirection
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
@@ -394,7 +399,7 @@ fun NowPlayingContentSpotify(
                                 .distinctUntilChanged()
                                 .collectLatest { palette ->
                                     pageStartColor.animateTo(
-                                        palette.getColorFromPalette(),
+                                        palette.getColorFromPalette().toReadableLyricsBackdrop(maxLuminance = 0.16f),
                                     )
                                 }
                         }
@@ -1041,25 +1046,32 @@ fun NowPlayingContentSpotify(
                                             ?.stripRichSyncTimestamps()
                                             .orEmpty()
                                     }
-                                Crossfade(
-                                    targetState = currentLyricLineText,
-                                    animationSpec = tween(durationMillis = 300),
-                                    label = "inlineLyricLine",
-                                ) { lineText ->
-                                    LyricText(
-                                        text = lineText,
-                                        style = typo().labelSmall,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 20.dp)
-                                                .basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
+                                if (currentLyricLineText.isNotEmpty()) {
+                                    val lyricDirection = rememberLyricLayoutDirection(currentLyricLineText)
+                                    val inlineLyricStyle =
+                                        typo().labelSmall.copy(
+                                            color = Color.White,
+                                            shadow =
+                                                Shadow(
+                                                    color = Color.Black.copy(alpha = 0.55f),
+                                                    offset = Offset(0f, 1f),
+                                                    blurRadius = 4f,
                                                 ),
-                                    )
+                                        )
+                                    CompositionLocalProvider(LocalLayoutDirection provides lyricDirection) {
+                                        SmoothMarqueeText(
+                                            text = currentLyricLineText,
+                                            style = inlineLyricStyle,
+                                            color = Color.White,
+                                            trackKey = "${state.videoId.orEmpty()}:${state.currentLyricLineIndex}:$currentLyricLineText",
+                                            isActive = state.isMarqueeActive,
+                                            textAlign = if (lyricDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp),
+                                        )
+                                    }
                                 }
                             }
 

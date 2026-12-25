@@ -452,6 +452,93 @@ class CollectionDownloadCoordinatorTest {
             assertEquals(DownloadState.STATE_NOT_DOWNLOADED, env.playlists[plId]?.downloadState)
         }
 
+    @Test
+    fun downloadPlaylistSkipsOversizedTrackWithoutMarkingUnavailableAndSettlesDownloaded() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "LM"
+            val giantId = "ta2fO9EeoJ0"
+            env.songs["d1"] = song("d1", DownloadState.STATE_DOWNLOADED)
+            env.songs["d2"] = song("d2", DownloadState.STATE_DOWNLOADED)
+            env.songs[giantId] = song(giantId, DownloadState.STATE_NOT_DOWNLOADED).copy(durationSeconds = 42_255, duration = "704:14")
+            env.playlists[lmId] =
+                PlaylistEntity(
+                    id = lmId,
+                    title = "Liked Music",
+                    tracks = listOf("d1", "d2", giantId),
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                )
+
+            val tracks =
+                listOf(
+                    track("d1", "Song 1"),
+                    track("d2", "Song 2"),
+                    track(giantId, "Giant Track").copy(durationSeconds = 42_255, duration = "704:14"),
+                )
+            env.coordinator.downloadPlaylist(lmId, "Liked Music", tracks).join()
+
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+            assertEquals(false, env.songs[giantId]?.isUnavailable)
+            assertEquals(emptyList<String>(), env.handler.enqueuedIds)
+        }
+
+    @Test
+    fun reconcileIgnoresStoppedZombieAndOversizedTrackWhenSettlingLm() =
+        runBlocking {
+            val env = TestEnv()
+            val lmId = "LM"
+            val giantId = "ta2fO9EeoJ0"
+            env.songs["d1"] = song("d1", DownloadState.STATE_DOWNLOADED)
+            env.songs["d2"] = song("d2", DownloadState.STATE_DOWNLOADED)
+            env.songs[giantId] = song(giantId, DownloadState.STATE_NOT_DOWNLOADED).copy(durationSeconds = 42_255, duration = "704:14")
+            env.handler.setStates(giantId to DownloadHandler.STATE_STOPPED)
+            env.playlists[lmId] =
+                PlaylistEntity(
+                    id = lmId,
+                    title = "Liked Music",
+                    tracks = listOf("d1", "d2", giantId),
+                    downloadState = DownloadState.STATE_DOWNLOADING,
+                )
+
+            env.coordinator
+                .reconcileCollectionIfIdle(
+                    key = CollectionKey(CollectionKind.PLAYLIST, lmId),
+                    knownTrackIds = listOf("d1", "d2", giantId),
+                    currentDownloadState = DownloadState.STATE_DOWNLOADING,
+                ).join()
+
+            assertEquals(DownloadState.STATE_DOWNLOADED, env.playlists[lmId]?.downloadState)
+            assertEquals(false, env.songs[giantId]?.isUnavailable)
+        }
+
+    @Test
+    fun doubleTapIsGuardedWhileDownloadingAndAllowedAfterEntriesDisappear() =
+        runBlocking {
+            val env = TestEnv()
+            val plId = "PL_RETRY"
+            val tracks = listOf(track("r1", "Retry 1"), track("r2", "Retry 2"))
+            env.playlists[plId] =
+                PlaylistEntity(
+                    id = plId,
+                    title = "Retry Playlist",
+                    tracks = listOf("r1", "r2"),
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                )
+
+            env.coordinator.downloadPlaylist(plId, "Retry Playlist", tracks).join()
+            env.awaitCondition { env.handler.enqueuedIds.size == 2 }
+
+            // Real active downloads still guard against duplicate click
+            env.coordinator.downloadPlaylist(plId, "Retry Playlist", tracks).join()
+            assertEquals(2, env.handler.enqueuedIds.size)
+
+            // Once underlying download entries disappear (orphan active state), retry proceeds
+            env.handler.clearAllStates()
+            env.coordinator.downloadPlaylist(plId, "Retry Playlist", tracks).join()
+            env.awaitCondition { env.handler.enqueuedIds.size == 4 }
+            assertEquals(4, env.handler.enqueuedIds.size)
+        }
+
     private class TestEnv {
         val songs = linkedMapOf<String, SongEntity>()
         val playlists = linkedMapOf<String, PlaylistEntity>()
@@ -631,6 +718,11 @@ class CollectionDownloadCoordinatorTest {
                 }
                 mutable
             }
+        }
+
+        fun clearAllStates() {
+            _downloads.value = emptyMap()
+            _downloadTask.value = emptyMap()
         }
 
         fun failPermanently(

@@ -191,6 +191,7 @@ private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v6_revalidated_ids"
 private const val MAX_PERSISTED_REVALIDATED_V2_IDS = 400
 private const val TRANSLATION_ENGINE_MAP_KEY = "lyrics_translation_engines_v12"
 private const val MAX_PERSISTED_ENGINE_MAP_ENTRIES = 200
+private const val LYRICS_NETWORK_DEBOUNCE_MS = 550L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SharedViewModel(
@@ -469,6 +470,7 @@ class SharedViewModel(
                                                 durationSec = (timeline.total / 1000).toInt(),
                                                 preferCache = true,
                                                 forceRefresh = false,
+                                                networkFetchDelayMs = LYRICS_NETWORK_DEBOUNCE_MS,
                                             )
                                         }
                                     }
@@ -705,6 +707,7 @@ class SharedViewModel(
                                     durationSec = knownDurationSec,
                                     preferCache = true,
                                     forceRefresh = false,
+                                    networkFetchDelayMs = LYRICS_NETWORK_DEBOUNCE_MS,
                                 )
                             }
                         }
@@ -1954,6 +1957,7 @@ class SharedViewModel(
         durationSec: Int,
         preferCache: Boolean,
         forceRefresh: Boolean,
+        networkFetchDelayMs: Long = 0L,
     ) {
         // A live broadcast has nothing to sync lyrics to — the "duration" mpv reports for it is only
         // its seek window — so no provider is asked. Every caller comes through here.
@@ -2024,6 +2028,7 @@ class SharedViewModel(
                             userProtectedSignatures = userProtectedSignatures.toSet(),
                             revalidateStaleCache = needsV2Revalidation || forceRefresh,
                             preferYtmOfficialFirst = preferYtmOfficialFirst,
+                            networkFetchDelayMs = networkFetchDelayMs,
                         )
 
                     var hadTransientExhaustion = false
