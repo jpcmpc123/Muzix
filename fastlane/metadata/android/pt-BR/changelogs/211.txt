@@ -1,0 +1,4 @@
+- Corrige músicas "para crianças" (COPPA) com TVHTML5 Samsung 5.x + Faraday, IOS_PRODUCER e WEB_CREATOR (sonda GET Range 0-0)
+- Vídeos privados/idade confirmados por cliente autenticado passam a marcar isUnavailable sem loop de retries (protegendo cookie expirado e bot-check)
+- Elimina loop offline após fechar o serviço (OfflineStreamException, onDestroy, WaveformReader)
+- Coalescência in-flight em getStream() e correção de sugestões de busca e logs offline

@@ -1,0 +1,4 @@
+- Fixes Made-for-Kids (COPPA) playback with Samsung TVHTML5 5.x + Faraday, IOS_PRODUCER, and WEB_CREATOR (GET Range 0-0 probe)
+- Marks authenticated-confirmed private/age-restricted tracks as unavailable without retry loops (never flagging expired cookies or bot checks)
+- Stops offline retry loops after service destruction (OfflineStreamException, onDestroy, WaveformReader)
+- Adds in-flight coalescing in getStream() and fixes search suggestions parsing and offline comment logs
