@@ -379,7 +379,9 @@ fun HomeContentCard(
                     PlaylistDestination(
                         playlistId = playlistId,
                     ),
-                )
+                ) {
+                    launchSingleTop = true
+                }
             }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
         }
     } else if ((browseId != null && temp.videoId == null) || (browseId != null && temp.videoId == "")) {
@@ -405,7 +407,9 @@ fun HomeContentCard(
                     AlbumDestination(
                         browseId = browseId,
                     ),
-                )
+                ) {
+                    launchSingleTop = true
+                }
             }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
         }
     } else if (temp.thumbnails.firstOrNull()?.width != temp.thumbnails.firstOrNull()?.height) {
@@ -1818,7 +1822,9 @@ fun MoodAndGenresContentItem(
                                         (item as com.maxrave.domain.data.model.mood.moodmoments.Content).playlistBrowseId
                                     },
                             ),
-                        )
+                        ) {
+                            launchSingleTop = true
+                        }
                     }
                 }, data = item)
             }

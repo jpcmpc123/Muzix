@@ -90,6 +90,24 @@ class NowPlayingBottomSheetViewModel(
         if (!force && (youtubePlaylistsJob?.isActive == true || _uiState.value.listYouTubePlaylist.isNotEmpty())) {
             return
         }
+        if (!force) {
+            val cachedFromLibrary =
+                org.koin.mp.KoinPlatform
+                    .getKoinOrNull()
+                    ?.getOrNull<LibraryViewModel>()
+                    ?.youTubePlaylist
+                    ?.value
+                    ?.data
+                    .orEmpty()
+                    .filter { it.browseId != "VLLM" && it.browseId != "LM" }
+                    .distinctBy { it.browseId }
+            if (cachedFromLibrary.isNotEmpty()) {
+                _uiState.update { state ->
+                    state.copy(listYouTubePlaylist = cachedFromLibrary)
+                }
+                return
+            }
+        }
         youtubePlaylistsJob?.cancel()
         youtubePlaylistsJob =
             viewModelScope.launch {
@@ -155,7 +173,6 @@ class NowPlayingBottomSheetViewModel(
                         }
                     }
                 }
-            resetPlaylists()
             sleepTimerJob.join()
             mainLyricsProviderJob.join()
         }

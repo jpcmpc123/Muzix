@@ -298,7 +298,9 @@ fun LibraryItem(
                                                                 item.browseId,
                                                                 isYourYouTubePlaylist = true,
                                                             ),
-                                                        )
+                                                        ) {
+                                                            launchSingleTop = true
+                                                        }
                                                     }
 
                                                     is AlbumEntity -> {
@@ -306,7 +308,9 @@ fun LibraryItem(
                                                             AlbumDestination(
                                                                 item.browseId,
                                                             ),
-                                                        )
+                                                        ) {
+                                                            launchSingleTop = true
+                                                        }
                                                     }
 
                                                     is PlaylistEntity -> {
@@ -314,7 +318,9 @@ fun LibraryItem(
                                                             PlaylistDestination(
                                                                 item.id,
                                                             ),
-                                                        )
+                                                        ) {
+                                                            launchSingleTop = true
+                                                        }
                                                     }
 
                                                     is PodcastsEntity -> {
@@ -474,7 +480,9 @@ internal fun RecentlyAddedRow(
                                     AlbumDestination(
                                         item.browseId,
                                     ),
-                                )
+                                ) {
+                                    launchSingleTop = true
+                                }
                             }
 
                             is PlaylistEntity -> {
@@ -487,7 +495,9 @@ internal fun RecentlyAddedRow(
                                     PlaylistDestination(
                                         item.id,
                                     ),
-                                )
+                                ) {
+                                    launchSingleTop = true
+                                }
                             }
 
                             is PodcastsEntity -> {

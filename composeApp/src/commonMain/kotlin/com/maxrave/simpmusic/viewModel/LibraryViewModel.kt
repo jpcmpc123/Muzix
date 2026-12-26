@@ -200,7 +200,14 @@ class LibraryViewModel(
     val cachedPreview: StateFlow<LibraryCollectionPreview?> get() = _cachedPreview.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
+    val youtubeLoggedIn: StateFlow<Boolean> =
+        dataStoreManager.loggedIn
+            .mapLatest { it == DataStoreManager.TRUE }
+            .stateIn(
+                scope = viewModelScope,
+                started = kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                initialValue = runCatching { getYouTubeLoggedIn() }.getOrDefault(false),
+            )
 
     /**
      * Whether the Wrapped chip has anything behind it.
@@ -209,7 +216,14 @@ class LibraryViewModel(
      * built entirely from `playback_event`, which local tracking is what fills.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val localTrackingEnabled = dataStoreManager.localTrackingEnabled.mapLatest { it == DataStoreManager.TRUE }
+    val localTrackingEnabled: StateFlow<Boolean> =
+        dataStoreManager.localTrackingEnabled
+            .mapLatest { it == DataStoreManager.TRUE }
+            .stateIn(
+                scope = viewModelScope,
+                started = kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                initialValue = false,
+            )
 
     init {
         viewModelScope.launch {
@@ -482,15 +496,19 @@ class LibraryViewModel(
             val thumb = item.thumbnails.lastOrNull()?.url.orEmpty()
             for (candidateId in candidateIds) {
                 val existing = playlistRepository.getPlaylist(candidateId).firstOrNull() ?: continue
+                val thumbChanged =
+                    thumb.isNotBlank() &&
+                        com.maxrave.simpmusic.utils.artworkIdentityKey(existing.thumbnails) !=
+                        com.maxrave.simpmusic.utils.artworkIdentityKey(thumb)
                 if (item.title.isNotBlank() && existing.title != item.title ||
                     item.author.isNotBlank() && existing.author != item.author ||
-                    thumb.isNotBlank() && existing.thumbnails != thumb
+                    thumbChanged
                 ) {
                     playlistRepository.updatePlaylistSummary(
                         playlistId = candidateId,
                         title = item.title,
                         author = item.author,
-                        thumbnails = thumb,
+                        thumbnails = if (thumbChanged) thumb else "",
                     )
                 }
             }

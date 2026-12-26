@@ -258,6 +258,10 @@ internal fun buildOptimizedImageRequest(
     val dataUrl = cleanUrl.sizedArtworkUrl(targetPx, preserveAspectRatio = preserveAspectRatio) ?: return null
     val memKey = artworkMemoryCacheKey(cleanUrl, targetPx, preserveAspectRatio)
     val imageLoader = SingletonImageLoader.get(platformContext)
+    val sameIdentityInRam =
+        imageLoader.memoryCache?.get(MemoryCache.Key(memKey)) != null ||
+            findExistingArtworkMemoryKey(imageLoader.memoryCache, cleanUrl, -1) != null
+    val effectiveCrossfadeMs = effectiveArtworkCrossfadeMs(crossfadeMs, sameIdentityInRam)
     val placeholderRamKey =
         when {
             selfAsPlaceholder -> memKey
@@ -279,9 +283,14 @@ internal fun buildOptimizedImageRequest(
             if (placeholderRamKey != null) {
                 placeholderMemoryCacheKey(placeholderRamKey)
             }
-        }.crossfade(crossfadeMs)
+        }.crossfade(effectiveCrossfadeMs)
         .build()
 }
+
+internal fun effectiveArtworkCrossfadeMs(
+    requestedMs: Int,
+    hasSameIdentityInRam: Boolean,
+): Int = if (hasSameIdentityInRam) 0 else requestedMs
 
 internal fun enqueueArtworkPrefetch(
     platformContext: PlatformContext,
@@ -422,9 +431,13 @@ internal fun rememberOptimizedImageRequest(
     fallbackPlaceholderUrl: String? = null,
 ): ImageRequest? {
     val platformContext = LocalPlatformContext.current
+    val normalizedUrl =
+        rawUrl
+            ?.takeIf { it.isNotBlank() }
+            ?.sizedArtworkUrl(targetPx, preserveAspectRatio = preserveAspectRatio)
     return remember(
         platformContext,
-        rawUrl,
+        normalizedUrl,
         targetPx,
         crossfadeMs,
         preserveAspectRatio,
@@ -434,7 +447,7 @@ internal fun rememberOptimizedImageRequest(
     ) {
         buildOptimizedImageRequest(
             platformContext = platformContext,
-            rawUrl = rawUrl,
+            rawUrl = normalizedUrl,
             targetPx = targetPx,
             crossfadeMs = crossfadeMs,
             preserveAspectRatio = preserveAspectRatio,

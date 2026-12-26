@@ -213,7 +213,9 @@ fun AnalyticsScreen(
         navController.navigate(ArtistDestination(channelId = it))
     }
     val onAlbumClick: (browseId: String) -> Unit = {
-        navController.navigate(AlbumDestination(browseId = it))
+        navController.navigate(AlbumDestination(browseId = it)) {
+            launchSingleTop = true
+        }
     }
 
     // The page takes the top track's dominant tone, the Apple Music treatment the other immersive

@@ -364,7 +364,7 @@ fun PlaylistScreen(
         }
 
     LaunchedEffect(key1 = id) {
-        if (id != uiState.data?.id) {
+        if (id != uiState.data?.id?.removePrefix("VL")) {
             Logger.w(tag, "new id: $id")
             viewModel.getData(id)
         }
@@ -373,13 +373,13 @@ fun PlaylistScreen(
         shouldHideTopBar = !firstItemVisible
     }
     val paletteState = rememberPaletteState()
-    var bitmap by remember {
+    var bitmap by remember(id) {
         mutableStateOf<ImageBitmap?>(null)
     }
-    // Track which thumbnail URL we've already extracted a palette from.
-    // Prevents palette flash when LazyColumn recycles the header item on scroll —
-    // AsyncImage re-mount fires onSuccess again, but we skip the regenerate.
-    var paletteGeneratedFor by remember {
+    // Track which thumbnail identity we've already extracted a palette from.
+    // Prevents palette flash when LazyColumn recycles the header item on scroll or
+    // when summary vs browse responses vary only in Google image size suffix (=w544 vs =w1200).
+    var paletteGeneratedFor by remember(id) {
         mutableStateOf<String?>(null)
     }
     val currentThumbnail =
@@ -390,6 +390,11 @@ fun PlaylistScreen(
                 data.thumbnail
             }
         }
+    val currentThumbIdentity =
+        remember(currentThumbnail) {
+            currentThumbnail?.takeIf { it.isNotBlank() }?.let { com.maxrave.simpmusic.utils.artworkIdentityKey(it) }
+        }
+    val isPlaylistSuccess = uiState is PlaylistUIState.Success
 
     var heroPrepDone by remember(id) { mutableStateOf(false) }
     var heroVisualReady by remember(id) { mutableStateOf(false) }
@@ -409,37 +414,29 @@ fun PlaylistScreen(
         }
     }
 
-    LaunchedEffect(heroVisualReady, uiState, tracks.isNotEmpty(), platformContext) {
-        if (!heroVisualReady || uiState !is PlaylistUIState.Success || tracks.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(heroVisualReady, isPlaylistSuccess, tracks.isNotEmpty(), platformContext) {
+        if (!heroVisualReady || !isPlaylistSuccess || tracks.isEmpty()) return@LaunchedEffect
         com.maxrave.simpmusic.utils.enqueueTrackArtworkPrefetch(
             platformContext = platformContext,
             rawUrls = tracks.take(8).map { it.thumbnails?.lastOrNull()?.url },
         )
     }
 
-    LaunchedEffect(uiState, platformContext) {
-        val success = uiState as? PlaylistUIState.Success
-        if (success == null) {
-            if (uiState is PlaylistUIState.Loading) {
-                heroPrepDone = false
+    LaunchedEffect(id, isPlaylistSuccess, currentThumbIdentity, platformContext) {
+        if (!isPlaylistSuccess) {
+            if (uiState is PlaylistUIState.Loading && !heroPrepDone) {
                 heroVisualReady = false
             }
             return@LaunchedEffect
         }
-        val thumbUrl =
-            success.data?.let { data ->
-                if (isLikedMusicPlaylistId(data.id)) {
-                    YOUTUBE_LIKED_MUSIC_THUMBNAIL_URL
-                } else {
-                    data.thumbnail
-                }
-            }
-        if (thumbUrl.isNullOrBlank()) {
+        val thumbUrl = currentThumbnail
+        val thumbKey = currentThumbIdentity
+        if (thumbUrl.isNullOrBlank() || thumbKey.isNullOrBlank()) {
             heroPrepDone = true
             heroVisualReady = true
             return@LaunchedEffect
         }
-        if (paletteGeneratedFor != thumbUrl) {
+        if (paletteGeneratedFor != thumbKey) {
             val prep =
                 com.maxrave.simpmusic.utils.prepareHeroArtworkResult(
                     platformContext = platformContext,
@@ -450,7 +447,7 @@ fun PlaylistScreen(
             if (prep.bitmap != null) {
                 bitmap = prep.bitmap
                 paletteState.generate(prep.bitmap)
-                paletteGeneratedFor = thumbUrl
+                paletteGeneratedFor = thumbKey
                 heroVisualReady = true
                 if (!heroTimingLogged) {
                     heroTimingLogged = true
@@ -472,11 +469,12 @@ fun PlaylistScreen(
         }
     }
 
-    LaunchedEffect(bitmap) {
+    LaunchedEffect(bitmap, currentThumbIdentity) {
         val bm = bitmap
-        if (bm != null && currentThumbnail != null && paletteGeneratedFor != currentThumbnail) {
+        val thumbKey = currentThumbIdentity
+        if (bm != null && thumbKey != null && paletteGeneratedFor != thumbKey) {
             paletteState.generate(bm)
-            paletteGeneratedFor = currentThumbnail
+            paletteGeneratedFor = thumbKey
         }
     }
 
@@ -508,18 +506,18 @@ fun PlaylistScreen(
         )
     }
 
-    val effectiveUiState =
+    val effectiveLoadPhase =
         when {
-            uiState is PlaylistUIState.Success && heroPrepDone -> uiState
-            uiState is PlaylistUIState.Error -> uiState
-            else -> PlaylistUIState.Loading
+            uiState is PlaylistUIState.Success && heroPrepDone -> PlaylistLoadPhase.Success
+            uiState is PlaylistUIState.Error -> PlaylistLoadPhase.Error
+            else -> PlaylistLoadPhase.Loading
         }
-//    Box {
     Crossfade(
-        targetState = effectiveUiState,
-    ) { state ->
-        when (state) {
-            is PlaylistUIState.Success -> {
+        targetState = effectiveLoadPhase,
+    ) { phase ->
+        when (phase) {
+            PlaylistLoadPhase.Success -> {
+                val state = uiState as? PlaylistUIState.Success ?: return@Crossfade
                 val data = state.data ?: return@Crossfade
                 val hazeState =
                     rememberHazeState()
@@ -1766,19 +1764,26 @@ fun PlaylistScreen(
                 }
             }
 
-            is PlaylistUIState.Loading -> {
+            PlaylistLoadPhase.Loading -> {
+                var showSpinner by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(150L)
+                    showSpinner = true
+                }
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .background(Color.Black),
                 ) {
-                    CenterLoadingBox(
-                        modifier =
-                            Modifier
-                                .size(80.dp)
-                                .align(Alignment.Center),
-                    )
+                    if (showSpinner) {
+                        CenterLoadingBox(
+                            modifier =
+                                Modifier
+                                    .size(80.dp)
+                                    .align(Alignment.Center),
+                        )
+                    }
                     RippleIconButton(
                         imageVector = SimpIcons.ArrowBackIosNew,
                         modifier =
@@ -1793,15 +1798,22 @@ fun PlaylistScreen(
                 }
             }
 
-            is PlaylistUIState.Error -> {
-                val errMsg = "${stringResource(Res.string.error)}: ${state.message}"
-                LaunchedEffect(state) {
+            PlaylistLoadPhase.Error -> {
+                val errState = uiState as? PlaylistUIState.Error
+                val errMsg = "${stringResource(Res.string.error)}: ${errState?.message}"
+                LaunchedEffect(errState) {
                     viewModel.makeToast(errMsg)
                     navController.navigateUp()
                 }
             }
         }
     }
+}
+
+private enum class PlaylistLoadPhase {
+    Loading,
+    Success,
+    Error,
 }
 
 private const val LIKED_HEADER_BLUR_TEX_PX = 144

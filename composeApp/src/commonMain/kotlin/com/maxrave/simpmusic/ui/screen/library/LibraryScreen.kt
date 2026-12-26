@@ -185,10 +185,10 @@ fun LibraryScreen(
 ) {
     val density = LocalDensity.current
 
-    val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle(initialValue = false)
+    val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle()
     // Wrapped and its recaps are built entirely from playback_event, so the chip follows the same
     // setting the Analytics tab does.
-    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle()
     val monthlyRecaps by viewModel.monthlyRecaps.collectAsStateWithLifecycle()
     val youTubePlaylist by viewModel.youTubePlaylist.collectAsStateWithLifecycle()
     val isRefreshingYouTubePlaylists by viewModel.isRefreshingYouTubePlaylists.collectAsStateWithLifecycle()
@@ -267,8 +267,6 @@ fun LibraryScreen(
             LibraryChipType.YOUR_LIBRARY -> {
                 if (loggedIn) {
                     viewModel.warmUpYouTubePlaylists(forceRefresh = false)
-                } else {
-                    viewModel.clearYouTubePlaylist()
                 }
             }
 
@@ -526,7 +524,9 @@ fun LibraryScreen(
                                                     collectionId = likedPlaylist.id,
                                                     rawThumbUrl = likedPlaylist.thumbnails,
                                                 )
-                                                navController.navigate(PlaylistDestination(likedPlaylist.id))
+                                                navController.navigate(PlaylistDestination(likedPlaylist.id)) {
+                                                    launchSingleTop = true
+                                                }
                                             },
                                         )
                                     }
@@ -564,7 +564,9 @@ fun LibraryScreen(
                                                             playlistId = playlist.browseId,
                                                             isYourYouTubePlaylist = true,
                                                         ),
-                                                    )
+                                                    ) {
+                                                        launchSingleTop = true
+                                                    }
                                                 },
                                                 rightView = {
                                                     IconButton(onClick = { menuYouTubePlaylist = playlist }) {
@@ -634,8 +636,14 @@ fun LibraryScreen(
                     },
                     onOpenCollection = { item ->
                         when (item) {
-                            is AlbumEntity -> navController.navigate(AlbumDestination(item.browseId))
-                            is PlaylistEntity -> navController.navigate(PlaylistDestination(item.id))
+                            is AlbumEntity ->
+                                navController.navigate(AlbumDestination(item.browseId)) {
+                                    launchSingleTop = true
+                                }
+                            is PlaylistEntity ->
+                                navController.navigate(PlaylistDestination(item.id)) {
+                                    launchSingleTop = true
+                                }
                             is LocalPlaylistEntity -> navController.navigate(LocalPlaylistDestination(item.id))
                             is PlaylistsResult ->
                                 navController.navigate(
@@ -643,7 +651,9 @@ fun LibraryScreen(
                                         playlistId = item.browseId,
                                         isYourYouTubePlaylist = true,
                                     ),
-                                )
+                                ) {
+                                    launchSingleTop = true
+                                }
                             is PodcastsEntity -> navController.navigate(PodcastDestination(item.podcastId))
                         }
                     },
@@ -1084,7 +1094,9 @@ private fun YouTubePlaylistGridCell(
                         collectionId = likedPlaylist.id,
                         rawThumbUrl = likedPlaylist.thumbnails,
                     )
-                    navController.navigate(PlaylistDestination(likedPlaylist.id))
+                    navController.navigate(PlaylistDestination(likedPlaylist.id)) {
+                        launchSingleTop = true
+                    }
                 },
             )
         }
@@ -1108,7 +1120,9 @@ private fun YouTubePlaylistGridCell(
                             playlistId = playlist.browseId,
                             isYourYouTubePlaylist = true,
                         ),
-                    )
+                    ) {
+                        launchSingleTop = true
+                    }
                 },
                 onLongClick = { onLongClickRemote(playlist) },
             )

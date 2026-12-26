@@ -391,8 +391,14 @@ class PlaylistViewModel(
     }
 
     fun getData(id: String) {
+        val normalizedId = id.removePrefix("VL")
+        if (samePlaylistId(activePlaylistId, normalizedId) &&
+            (_uiState.value is Success || loadDataJob?.isActive == true)
+        ) {
+            return
+        }
         resetData()
-        activePlaylistId = id
+        activePlaylistId = normalizedId
         loadDataJob =
             viewModelScope.launch {
                 // Check radio

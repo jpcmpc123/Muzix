@@ -177,6 +177,11 @@ class AlbumViewModel(
     }
 
     fun updateBrowseId(browseId: String) {
+        if (_uiState.value.browseId == browseId &&
+            (_uiState.value.loadState == LocalPlaylistState.PlaylistLoadState.Success || updateJob?.isActive == true)
+        ) {
+            return
+        }
         updateJob?.cancel()
         job?.cancel()
         collectDownloadStateJob?.cancel()

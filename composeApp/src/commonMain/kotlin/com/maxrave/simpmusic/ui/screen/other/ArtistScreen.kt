@@ -980,7 +980,9 @@ private fun ArtistSections(
                         onClick = {
                             val id = state.data.listSongParam
                             if (id != null) {
-                                navController.navigate(PlaylistDestination(id))
+                                navController.navigate(PlaylistDestination(id)) {
+                                    launchSingleTop = true
+                                }
                             } else {
                                 viewModel.makeToast(runBlocking { getString(Res.string.error) })
                             }

@@ -268,7 +268,9 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                                 playlistId = item.ytPlaylistId,
                                                 isYourYouTubePlaylist = false,
                                             ),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     }
 
                                     is LocalPlaylistEntity -> {
@@ -285,7 +287,9 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                                 item.browseId,
                                                 isYourYouTubePlaylist = true,
                                             ),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     }
 
                                     is AlbumEntity -> {
@@ -293,7 +297,9 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                             AlbumDestination(
                                                 item.browseId,
                                             ),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     }
 
                                     is PlaylistEntity -> {
@@ -301,7 +307,9 @@ internal inline fun <reified T> GridLibraryPlaylist(
                                             PlaylistDestination(
                                                 item.id,
                                             ),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     }
 
                                     is PodcastsEntity -> {

@@ -1,0 +1,3 @@
+- Mantém carregamento rápido via VISIONOS: exige 2 faixas distintas rejeitadas em 5 min para cooldown (backoff 3m → 10m → 30m) e corta cascata de headHttp403 direto para IOS_PRODUCER sem quebrar PipePipe/Faraday
+- Elimina piscada ao entrar em Álbuns e Playlists: Crossfade estável por fase, IDs idempotentes, normalização de URLs de capa (=w544/=w1200), spinner atrasado em 150 ms e launchSingleTop nas navegações
+- Elimina recargas repetidas da biblioteca (W/Library: continuation) na ida e volta de playlists/álbuns e evita ping-pong de thumbnails no Room

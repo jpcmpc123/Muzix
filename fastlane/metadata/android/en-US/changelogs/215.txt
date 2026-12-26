@@ -1,0 +1,3 @@
+- Keep fast VISIONOS playback: require 2 distinct rejected tracks within 5 min before global cooldown (3m → 10m → 30m backoff) and short-circuit headHttp403 cascades straight to IOS_PRODUCER without breaking PipePipe/Faraday
+- Eliminate flicker when opening Albums and Playlists: phase-based Crossfade, idempotent loads, normalized artwork URL keys (=w544/=w1200), 150 ms delayed spinner, and launchSingleTop navigation
+- Stop repeated Library continuation fetches on back-and-forth navigation and avoid Room thumbnail URL ping-pong

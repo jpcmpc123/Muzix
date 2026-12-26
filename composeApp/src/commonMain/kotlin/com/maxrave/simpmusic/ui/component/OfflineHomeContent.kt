@@ -147,8 +147,14 @@ fun OfflineHomeContent(
                         HomeItemContentPlaylist(
                             onClick = {
                                 when (item) {
-                                    is AlbumEntity -> navController.navigate(AlbumDestination(item.browseId))
-                                    is PlaylistEntity -> navController.navigate(PlaylistDestination(item.id))
+                                    is AlbumEntity ->
+                                        navController.navigate(AlbumDestination(item.browseId)) {
+                                            launchSingleTop = true
+                                        }
+                                    is PlaylistEntity ->
+                                        navController.navigate(PlaylistDestination(item.id)) {
+                                            launchSingleTop = true
+                                        }
                                     is LocalPlaylistEntity -> navController.navigate(LocalPlaylistDestination(item.id))
                                     is PlaylistsResult ->
                                         navController.navigate(
@@ -156,7 +162,9 @@ fun OfflineHomeContent(
                                                 playlistId = item.browseId,
                                                 isYourYouTubePlaylist = true,
                                             ),
-                                        )
+                                        ) {
+                                            launchSingleTop = true
+                                        }
                                     is PodcastsEntity -> navController.navigate(PodcastDestination(item.podcastId))
                                 }
                             },

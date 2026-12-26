@@ -185,7 +185,9 @@ fun AlbumScreen(
 
 
     LaunchedEffect(browseId) {
-        viewModel.updateBrowseId(browseId)
+        if (uiState.browseId != browseId || uiState.loadState == LocalPlaylistState.PlaylistLoadState.Error) {
+            viewModel.updateBrowseId(browseId)
+        }
     }
 
     val lazyState = rememberLazyListState()
@@ -201,15 +203,20 @@ fun AlbumScreen(
     val paletteState = rememberPaletteState()
     val hazeState =
         rememberHazeState()
-    var bitmap by remember {
+    var bitmap by remember(browseId) {
         mutableStateOf<ImageBitmap?>(null)
     }
-    // Track which thumbnail URL we've already extracted a palette from.
-    // Prevents palette flash when LazyColumn recycles the header item on scroll —
-    // AsyncImage re-mount fires onSuccess again, but we skip the regenerate.
-    var paletteGeneratedFor by remember {
+    // Track which thumbnail identity we've already extracted a palette from.
+    // Prevents palette flash when LazyColumn recycles the header item on scroll or
+    // when cached vs browse responses vary only in Google image size suffix (=w544 vs =w1200).
+    var paletteGeneratedFor by remember(browseId) {
         mutableStateOf<String?>(null)
     }
+    val thumbIdentity =
+        remember(uiState.thumbnail) {
+            uiState.thumbnail?.takeIf { it.isNotBlank() }?.let { com.maxrave.simpmusic.utils.artworkIdentityKey(it) }
+        }
+    val isAlbumSuccess = uiState.loadState == LocalPlaylistState.PlaylistLoadState.Success
 
     var heroPrepDone by remember(browseId) { mutableStateOf(false) }
     var heroVisualReady by remember(browseId) { mutableStateOf(false) }
@@ -229,33 +236,33 @@ fun AlbumScreen(
         }
     }
 
-    LaunchedEffect(heroVisualReady, uiState.loadState, uiState.listTrack, uiState.otherVersion, uiState.similarAlbums, platformContext) {
-        if (!heroVisualReady || uiState.loadState != LocalPlaylistState.PlaylistLoadState.Success) return@LaunchedEffect
+    LaunchedEffect(heroVisualReady, isAlbumSuccess, uiState.listTrack, uiState.otherVersion, uiState.similarAlbums, platformContext) {
+        if (!heroVisualReady || !isAlbumSuccess) return@LaunchedEffect
         if (uiState.listTrack.isEmpty() && uiState.otherVersion.isEmpty() && uiState.similarAlbums.isEmpty()) return@LaunchedEffect
         com.maxrave.simpmusic.utils.enqueueTrackArtworkPrefetch(
             platformContext = platformContext,
             rawUrls =
                 uiState.listTrack.map { it.thumbnails?.lastOrNull()?.url } +
-                    uiState.otherVersion.map { it.thumbnails.lastOrNull()?.url } +
-                    uiState.similarAlbums.map { it.thumbnails.lastOrNull()?.url },
+                    uiState.otherVersion.map { it.thumbnails?.lastOrNull()?.url } +
+                    uiState.similarAlbums.map { it.thumbnails?.lastOrNull()?.url },
         )
     }
 
-    LaunchedEffect(uiState.loadState, uiState.thumbnail, platformContext) {
-        if (uiState.loadState != LocalPlaylistState.PlaylistLoadState.Success) {
-            if (uiState.loadState == LocalPlaylistState.PlaylistLoadState.Loading) {
-                heroPrepDone = false
+    LaunchedEffect(browseId, isAlbumSuccess, thumbIdentity, platformContext) {
+        if (!isAlbumSuccess) {
+            if (uiState.loadState == LocalPlaylistState.PlaylistLoadState.Loading && !heroPrepDone) {
                 heroVisualReady = false
             }
             return@LaunchedEffect
         }
         val thumbUrl = uiState.thumbnail
-        if (thumbUrl.isNullOrBlank()) {
+        val thumbKey = thumbIdentity
+        if (thumbUrl.isNullOrBlank() || thumbKey.isNullOrBlank()) {
             heroPrepDone = true
             heroVisualReady = true
             return@LaunchedEffect
         }
-        if (paletteGeneratedFor != thumbUrl) {
+        if (paletteGeneratedFor != thumbKey) {
             val prep =
                 com.maxrave.simpmusic.utils.prepareHeroArtworkResult(
                     platformContext = platformContext,
@@ -266,7 +273,7 @@ fun AlbumScreen(
             if (prep.bitmap != null) {
                 bitmap = prep.bitmap
                 paletteState.generate(prep.bitmap)
-                paletteGeneratedFor = thumbUrl
+                paletteGeneratedFor = thumbKey
                 heroVisualReady = true
                 if (!heroTimingLogged) {
                     heroTimingLogged = true
@@ -288,11 +295,12 @@ fun AlbumScreen(
         }
     }
 
-    LaunchedEffect(bitmap) {
+    LaunchedEffect(bitmap, thumbIdentity) {
         val bm = bitmap
-        if (bm != null && paletteGeneratedFor != uiState.thumbnail) {
+        val thumbKey = thumbIdentity
+        if (bm != null && thumbKey != null && paletteGeneratedFor != thumbKey) {
             paletteState.generate(bm)
-            paletteGeneratedFor = uiState.thumbnail
+            paletteGeneratedFor = thumbKey
         }
     }
 
@@ -1326,18 +1334,25 @@ fun AlbumScreen(
             }
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {
+                var showSpinner by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(150L)
+                    showSpinner = true
+                }
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .background(Color.Black),
                 ) {
-                    CenterLoadingBox(
-                        modifier =
-                            Modifier
-                                .size(80.dp)
-                                .align(Alignment.Center),
-                    )
+                    if (showSpinner) {
+                        CenterLoadingBox(
+                            modifier =
+                                Modifier
+                                    .size(80.dp)
+                                    .align(Alignment.Center),
+                        )
+                    }
                     RippleIconButton(
                         imageVector = SimpIcons.ArrowBackIosNew,
                         modifier =

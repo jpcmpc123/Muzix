@@ -1954,7 +1954,9 @@ fun NowPlayingBottomSheet(
                                 rawThumbUrl = uiState.songUIState.thumbnails,
                             )
                             onNavigateToOtherScreen()
-                            navController.navigate(AlbumDestination(browseId = id))
+                            navController.navigate(AlbumDestination(browseId = id)) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                     if (!isLocalDeviceTrack) {
