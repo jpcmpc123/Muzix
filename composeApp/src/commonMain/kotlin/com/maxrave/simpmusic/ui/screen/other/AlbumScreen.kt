@@ -3,7 +3,7 @@ package com.maxrave.simpmusic.ui.screen.other
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -244,6 +243,7 @@ fun AlbumScreen(
     LaunchedEffect(heroVisualReady, isAlbumSuccess, uiState.listTrack, uiState.otherVersion, uiState.similarAlbums, platformContext) {
         if (!heroVisualReady || !isAlbumSuccess) return@LaunchedEffect
         if (uiState.listTrack.isEmpty() && uiState.otherVersion.isEmpty() && uiState.similarAlbums.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(320L)
         com.maxrave.simpmusic.utils.enqueueTrackArtworkPrefetch(
             platformContext = platformContext,
             rawUrls =
@@ -355,33 +355,35 @@ fun AlbumScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    Crossfade(
-        targetState = effectiveLoadState,
+    val revealScrimAlpha = remember(browseId) { Animatable(1f) }
+    var showRevealCurtain by remember(browseId) { mutableStateOf(true) }
+    val isReadyToReveal = effectiveLoadState == LocalPlaylistState.PlaylistLoadState.Success
+    LaunchedEffect(browseId, isReadyToReveal) {
+        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
+        // Let LazyColumn, hero artwork upload, and glass shaders finish their first 2 frames
+        // behind the black curtain so every frame of the fade runs in the draw phase only.
+        withFrameNanos { }
+        withFrameNanos { }
+        revealScrimAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 260,
+                    easing = LinearOutSlowInEasing,
+                ),
+        )
+        showRevealCurtain = false
+    }
+
+    Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "albumLoadState",
     ) {
-        when (it) {
+        when (effectiveLoadState) {
             LocalPlaylistState.PlaylistLoadState.Success -> {
-                val contentReveal = remember(browseId) { Animatable(0f) }
-                LaunchedEffect(browseId) {
-                    // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
-                    // so first-frame composition hitch does not swallow the entrance fade.
-                    withFrameNanos { }
-                    contentReveal.animateTo(
-                        targetValue = 1f,
-                        animationSpec =
-                            tween(
-                                durationMillis = 220,
-                                easing = FastOutSlowInEasing,
-                            ),
-                    )
-                }
                 LazyColumn(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .graphicsLayer { alpha = contentReveal.value }
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
                             .glassHazeSource(hazeState),
                     state = lazyState,
@@ -1393,6 +1395,16 @@ fun AlbumScreen(
                     }
                 }
             }
+        }
+        if (isReadyToReveal && showRevealCurtain) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
+                        },
+            )
         }
     }
 }

@@ -1,0 +1,3 @@
+- Eliminate stutter during Album and Playlist fade-in by replacing nested offscreen alpha layers (Crossfade + LazyColumn graphicsLayer) with a single draw-phase curtain scrim (zero per-frame recomposition)
+- Wait 2 settled frames before revealing over 260 ms (LinearOutSlowInEasing) and defer speculative track thumbnail prefetch by 320 ms for locked 60/120fps smoothness
+- Refine navigation fadeIn to LinearOutSlowInEasing (220 ms, 40 ms delay) while preserving the header scrim and zero-flicker behavior

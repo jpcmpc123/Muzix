@@ -1,0 +1,3 @@
+- Elimina o travamento no fade de abertura de Álbuns e Playlists removendo camadas offscreen aninhadas (Crossfade + graphicsLayer no LazyColumn) em favor de um curtain scrim na fase de draw sem recomposição por frame
+- Aguarda 2 frames estáveis antes do fade-in (260 ms com LinearOutSlowInEasing) e adia o prefetch especulativo das capas das faixas em 320 ms para manter 60/120fps constantes
+- Ajusta o fadeIn da navegação para LinearOutSlowInEasing (220 ms, delay 40 ms) mantendo o scrim e a ausência de piscada

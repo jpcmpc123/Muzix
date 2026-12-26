@@ -3,7 +3,7 @@ package com.maxrave.simpmusic.ui.screen.other
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -419,6 +419,7 @@ fun PlaylistScreen(
 
     LaunchedEffect(heroVisualReady, isPlaylistSuccess, tracks.isNotEmpty(), platformContext) {
         if (!heroVisualReady || !isPlaylistSuccess || tracks.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(320L)
         com.maxrave.simpmusic.utils.enqueueTrackArtworkPrefetch(
             platformContext = platformContext,
             rawUrls = tracks.take(8).map { it.thumbnails?.lastOrNull()?.url },
@@ -515,37 +516,38 @@ fun PlaylistScreen(
             uiState is PlaylistUIState.Error -> PlaylistLoadPhase.Error
             else -> PlaylistLoadPhase.Loading
         }
-    Crossfade(
-        targetState = effectiveLoadPhase,
+    val revealScrimAlpha = remember(id) { Animatable(1f) }
+    var showRevealCurtain by remember(id) { mutableStateOf(true) }
+    val isReadyToReveal = effectiveLoadPhase == PlaylistLoadPhase.Success
+    LaunchedEffect(id, isReadyToReveal) {
+        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
+        // Let LazyColumn, hero artwork upload, and glass shaders finish their first 2 frames
+        // behind the black curtain so every frame of the fade runs in the draw phase only.
+        withFrameNanos { }
+        withFrameNanos { }
+        revealScrimAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 260,
+                    easing = LinearOutSlowInEasing,
+                ),
+        )
+        showRevealCurtain = false
+    }
+    Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistLoadPhase",
-    ) { phase ->
-        when (phase) {
+    ) {
+        when (effectiveLoadPhase) {
             PlaylistLoadPhase.Success -> {
-                val state = uiState as? PlaylistUIState.Success ?: return@Crossfade
-                val data = state.data ?: return@Crossfade
-                val contentReveal = remember(id) { Animatable(0f) }
-                LaunchedEffect(id) {
-                    // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
-                    // so first-frame composition hitch does not swallow the entrance fade.
-                    withFrameNanos { }
-                    contentReveal.animateTo(
-                        targetValue = 1f,
-                        animationSpec =
-                            tween(
-                                durationMillis = 220,
-                                easing = FastOutSlowInEasing,
-                            ),
-                    )
-                }
+                val state = uiState as? PlaylistUIState.Success ?: return@Box
+                val data = state.data ?: return@Box
                 val hazeState =
                     rememberHazeState()
                 LazyColumn(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .graphicsLayer { alpha = contentReveal.value }
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
                             .glassHazeSource(hazeState),
                     state = lazyState,
@@ -1636,7 +1638,7 @@ fun PlaylistScreen(
                     )
                 }
                 if (itemBottomSheetShow && currentItem != null) {
-                    val track = currentItem?.toSongEntity() ?: return@Crossfade
+                    val track = currentItem?.toSongEntity() ?: return@Box
                     NowPlayingBottomSheet(
                         onDismiss = {
                             itemBottomSheetShow = false
@@ -1829,6 +1831,16 @@ fun PlaylistScreen(
                     navController.navigateUp()
                 }
             }
+        }
+        if (isReadyToReveal && showRevealCurtain) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
+                        },
+            )
         }
     }
 }

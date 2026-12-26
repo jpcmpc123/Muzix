@@ -3,7 +3,7 @@ package com.maxrave.simpmusic.ui.navigation.graph
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,8 +39,8 @@ import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 
 private const val COLLECTION_FADE_OUT_MS = 150
-private const val COLLECTION_FADE_IN_DELAY_MS = 50
-private const val COLLECTION_FADE_IN_MS = 240
+private const val COLLECTION_FADE_IN_DELAY_MS = 40
+private const val COLLECTION_FADE_IN_MS = 220
 
 internal fun NavDestination.isCollectionDestination(): Boolean =
     hasRoute<AlbumDestination>() ||
@@ -54,7 +54,7 @@ internal fun collectionFadeInTransition(): EnterTransition =
             tween(
                 durationMillis = COLLECTION_FADE_IN_MS,
                 delayMillis = COLLECTION_FADE_IN_DELAY_MS,
-                easing = FastOutSlowInEasing,
+                easing = LinearOutSlowInEasing,
             ),
     )
 

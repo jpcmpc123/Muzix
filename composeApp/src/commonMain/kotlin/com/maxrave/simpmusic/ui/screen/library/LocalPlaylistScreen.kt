@@ -5,7 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -390,6 +390,7 @@ fun LocalPlaylistScreen(
             return@LaunchedEffect
         }
         if (trackPagingItems.itemCount <= 0) return@LaunchedEffect
+        kotlinx.coroutines.delay(320L)
         val firstUrls =
             (0 until minOf(trackPagingItems.itemCount, 8)).map { idx ->
                 trackPagingItems.peek(idx)?.first?.thumbnails
@@ -512,13 +513,30 @@ fun LocalPlaylistScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    Crossfade(
-        targetState = localEffectiveLoadState,
+    val revealScrimAlpha = remember(id) { Animatable(1f) }
+    var showRevealCurtain by remember(id) { mutableStateOf(true) }
+    val isReadyToReveal = localEffectiveLoadState == LocalPlaylistState.PlaylistLoadState.Success
+    LaunchedEffect(id, isReadyToReveal) {
+        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
+        // Let LazyColumn, hero artwork upload, and glass shaders finish their first 2 frames
+        // behind the black curtain so every frame of the fade runs in the draw phase only.
+        withFrameNanos { }
+        withFrameNanos { }
+        revealScrimAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 260,
+                    easing = LinearOutSlowInEasing,
+                ),
+        )
+        showRevealCurtain = false
+    }
+
+    Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "localPlaylistLoadState",
-    ) { loadState ->
-        when (loadState) {
+    ) {
+        when (localEffectiveLoadState) {
             LocalPlaylistState.PlaylistLoadState.Error -> {
                 LaunchedEffect(Unit) { navController.navigateUp() }
             }
@@ -552,25 +570,10 @@ fun LocalPlaylistScreen(
 
             LocalPlaylistState.PlaylistLoadState.Success -> {
 //    Box {
-    val contentReveal = remember(id) { Animatable(0f) }
-    LaunchedEffect(id) {
-        // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
-        // so first-frame composition hitch does not swallow the entrance fade.
-        withFrameNanos { }
-        contentReveal.animateTo(
-            targetValue = 1f,
-            animationSpec =
-                tween(
-                    durationMillis = 220,
-                    easing = FastOutSlowInEasing,
-                ),
-        )
-    }
     LazyColumn(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = contentReveal.value }
                 .drawBehind { drawRect(mutedPaletteBgState.value) }
                 .glassHazeSource(hazeState)
                 .pointerInput(changingOrder) {
@@ -1530,7 +1533,7 @@ fun LocalPlaylistScreen(
         )
     }
     if (itemBottomSheetShow && currentItem != null) {
-        val track = currentItem ?: return@Crossfade
+        val track = currentItem ?: return@Box
         NowPlayingBottomSheet(
             onDelete = { viewModel.deleteItem(uiState.id, track) },
             onDismiss = {
@@ -1827,6 +1830,16 @@ fun LocalPlaylistScreen(
         )
     }
             }
+        }
+        if (isReadyToReveal && showRevealCurtain) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
+                        },
+            )
         }
     }
 }
