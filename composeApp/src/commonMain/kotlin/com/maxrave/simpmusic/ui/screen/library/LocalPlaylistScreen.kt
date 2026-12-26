@@ -542,28 +542,43 @@ fun LocalPlaylistScreen(
             }
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {
+                var showSpinner by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(150L)
+                    showSpinner = true
+                }
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .background(Color.Black),
                 ) {
-                    CenterLoadingBox(
-                        modifier =
-                            Modifier
-                                .size(80.dp)
-                                .align(Alignment.Center),
-                    )
-                    RippleIconButton(
-                        imageVector = SimpIcons.ArrowBackIosNew,
+                    AnimatedVisibility(
+                        visible = showSpinner,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(120)),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        CenterLoadingBox(
+                            modifier = Modifier.size(80.dp),
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = showSpinner,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(120)),
                         modifier =
                             Modifier
                                 .align(Alignment.TopStart)
-                                .padding(12.dp)
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .size(48.dp),
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .windowInsetsPadding(WindowInsets.statusBars),
                     ) {
-                        navController.navigateUp()
+                        RippleIconButton(
+                            imageVector = SimpIcons.ArrowBackIosNew,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            navController.navigateUp()
+                        }
                     }
                 }
             }

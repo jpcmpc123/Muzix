@@ -1,0 +1,2 @@
+- Alinha a posição da seta de voltar (<) no carregamento de Playlists e Playlists Locais (horizontal 12dp, vertical 4dp) para eliminar o deslocamento de 8dp ao carregar
+- Adiciona atraso de 150 ms e fade-in/fade-out suave (AnimatedVisibility) na seta de voltar do Loading em Playlists, Álbuns e Playlists Locais, evitando aparição brusca durante o fade

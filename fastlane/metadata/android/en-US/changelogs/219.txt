@@ -1,0 +1,2 @@
+- Align the Loading back arrow (<) position in Playlists and Local Playlists (horizontal 12dp, vertical 4dp) to eliminate the 8dp vertical jump when content loads
+- Gate the Loading back arrow behind the 150 ms delay with smooth AnimatedVisibility fade-in/fade-out across Playlists, Albums, and Local Playlists so it never pops in abruptly during transitions
