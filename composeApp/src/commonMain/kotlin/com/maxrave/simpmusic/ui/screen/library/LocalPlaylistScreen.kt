@@ -563,22 +563,16 @@ fun LocalPlaylistScreen(
                             modifier = Modifier.size(80.dp),
                         )
                     }
-                    AnimatedVisibility(
-                        visible = showSpinner,
-                        enter = fadeIn(animationSpec = tween(180)),
-                        exit = fadeOut(animationSpec = tween(120)),
+                    RippleIconButton(
+                        imageVector = SimpIcons.ArrowBackIosNew,
                         modifier =
                             Modifier
                                 .align(Alignment.TopStart)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
-                                .windowInsetsPadding(WindowInsets.statusBars),
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .size(48.dp),
                     ) {
-                        RippleIconButton(
-                            imageVector = SimpIcons.ArrowBackIosNew,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            navController.navigateUp()
-                        }
+                        navController.navigateUp()
                     }
                 }
             }

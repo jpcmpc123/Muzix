@@ -1,9 +1,10 @@
 package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -59,11 +60,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -300,12 +303,40 @@ fun ArtistScreen(
         shouldHideTopBar = !firstItemVisible
     }
 
-    Crossfade(artistScreenState) { state ->
-        when (state) {
+    val revealScrimAlpha = remember(channelId) { Animatable(1f) }
+    var showRevealCurtain by remember(channelId) { mutableStateOf(true) }
+    val isReadyToReveal = artistScreenState is ArtistScreenState.Success
+    LaunchedEffect(channelId, isReadyToReveal) {
+        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
+        // Let LazyColumn, artist artwork/video, and glass shaders finish their first 2 frames
+        // behind the black curtain so every frame of the fade runs in the draw phase only.
+        withFrameNanos { }
+        withFrameNanos { }
+        revealScrimAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 260,
+                    easing = LinearOutSlowInEasing,
+                ),
+        )
+        showRevealCurtain = false
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+    ) {
+        when (val state = artistScreenState) {
             is ArtistScreenState.Loading -> {
-                Box(Modifier.fillMaxSize()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black),
+                ) {
                     CenterLoadingBox(
                         Modifier
+                            .size(80.dp)
                             .align(Alignment.Center),
                     )
                 }
@@ -923,6 +954,16 @@ fun ArtistScreen(
                     }
                 }
             }
+        }
+        if (isReadyToReveal && showRevealCurtain) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
+                        },
+            )
         }
     }
 }

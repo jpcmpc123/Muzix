@@ -1,0 +1,2 @@
+- Remove o deslize lateral ao abrir/fechar páginas de Artistas, aplicando fade-out → fade-in suave com indicador de carregamento no centro e reveal na fase de draw
+- Remove o atraso/fade da seta de voltar (<) no Loading de Playlists, Álbuns e Playlists Locais para que ela apareça imediatamente na posição alinhada

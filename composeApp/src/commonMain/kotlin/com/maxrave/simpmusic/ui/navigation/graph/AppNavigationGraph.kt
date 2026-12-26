@@ -26,6 +26,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestinatio
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
@@ -44,6 +45,7 @@ private const val COLLECTION_FADE_IN_MS = 220
 
 internal fun NavDestination.isCollectionDestination(): Boolean =
     hasRoute<AlbumDestination>() ||
+        hasRoute<ArtistDestination>() ||
         hasRoute<PlaylistDestination>() ||
         hasRoute<LocalPlaylistDestination>() ||
         hasRoute<LibraryDynamicPlaylistDestination>()

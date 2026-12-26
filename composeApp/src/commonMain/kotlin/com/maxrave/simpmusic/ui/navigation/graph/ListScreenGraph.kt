@@ -46,7 +46,12 @@ fun NavGraphBuilder.listScreenGraph(
             }
         }
     }
-    composable<ArtistDestination> { entry ->
+    composable<ArtistDestination>(
+        enterTransition = { collectionFadeInTransition() },
+        exitTransition = { collectionFadeOutTransition() },
+        popEnterTransition = { collectionFadeInTransition() },
+        popExitTransition = { collectionFadeOutTransition() },
+    ) { entry ->
         val data = entry.toRoute<ArtistDestination>()
         RootBackdropSurface {
             ForceDarkContent {

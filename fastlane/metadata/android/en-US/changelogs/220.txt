@@ -1,0 +1,2 @@
+- Remove horizontal slide when opening/closing Artist pages, using smooth fade-out → fade-in with a centered loading indicator and draw-phase reveal curtain
+- Remove the Loading back arrow (<) delay/fade in Playlists, Albums, and Local Playlists so it stays immediately visible in its aligned position
