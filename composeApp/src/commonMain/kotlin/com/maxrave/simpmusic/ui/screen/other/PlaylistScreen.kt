@@ -535,6 +535,7 @@ fun PlaylistScreen(
         )
         showRevealCurtain = false
     }
+    val headerBackdrop = rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) {
@@ -582,12 +583,12 @@ fun PlaylistScreen(
                                     isThisPlaying = isThisPlaying,
                                     downloadState = downloadState,
                                     bottomFadeColor = mutedPaletteBgState.value,
+                                    headerBackdrop = headerBackdrop,
                                     onArtworkLoaded = { loaded ->
                                         if (bitmap == null) {
                                             bitmap = loaded
                                         }
                                     },
-                                    onBackClick = { navController.navigateUp() },
                                     onSearchClick = { showSearchBar = !showSearchBar },
                                     onMoreClick = onPlaylistMoreClick,
                                     onAuthorClick = {
@@ -634,7 +635,7 @@ fun PlaylistScreen(
                                             // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
                                             // Glass buttons MUST be siblings of the backdrop source (not children)
                                             // to avoid render feedback loop / RuntimeShader crash.
-                                            val artworkBackdrop = rememberBackdrop(Color.Black)
+                                            val artworkBackdrop = headerBackdrop
                                             Box(
                                                 modifier =
                                                     Modifier
@@ -784,15 +785,6 @@ fun PlaylistScreen(
                                                             .windowInsetsPadding(WindowInsets.statusBars),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
-                                                    LiquidGlassIconButton(
-                                                        backdrop = artworkBackdrop,
-                                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                                        modifier =
-                                                            Modifier
-                                                                .size(48.dp),
-                                                    ) {
-                                                        navController.navigateUp()
-                                                    }
                                                     Spacer(Modifier.weight(1f))
                                                     Row(
                                                         modifier =
@@ -843,7 +835,6 @@ fun PlaylistScreen(
                                             // so the recorded layer holds something to refract — and the glass buttons
                                             // are SIBLINGS placed with align(), never children of the source (that
                                             // nesting is the render-feedback loop that kills the RuntimeShader).
-                                            val headerBackdrop = rememberBackdrop(Color.Black)
                                             Box(modifier = Modifier.fillMaxWidth()) {
                                                 Column(
                                                     modifier =
@@ -1124,26 +1115,6 @@ fun PlaylistScreen(
                                                     }
                                                 }
                                                 // Glass overlays — siblings of the source, over the strip the column reserved.
-                                                Box(Modifier.padding(start = 12.dp)) {
-                                                    LiquidGlassIconButton(
-                                                        backdrop = headerBackdrop,
-                                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                                        shape = RoundedCornerShape(24.dp),
-                                                        // Same directional style as the like/⋯ pill, a touch thicker. The default
-                                                        // width of 0.5.dp becomes a ~2px stroke (HighlightModifier: ceil(width.toPx()) * 2),
-                                                        // which reads along the pill's long edge but vanishes around a 48dp circle. 1.dp
-                                                        // is the smallest step up that stays visible without looking like a border.
-                                                        highlight = Highlight(width = 1.dp),
-                                                        modifier =
-                                                            Modifier
-                                                                .align(Alignment.TopStart)
-                                                                .padding(12.dp)
-                                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                                .size(48.dp),
-                                                    ) {
-                                                        navController.navigateUp()
-                                                    }
-                                                }
                                                 Row(
                                                     modifier =
                                                         Modifier
@@ -1809,17 +1780,6 @@ fun PlaylistScreen(
                             modifier = Modifier.size(80.dp),
                         )
                     }
-                    RippleIconButton(
-                        imageVector = SimpIcons.ArrowBackIosNew,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .size(48.dp),
-                    ) {
-                        navController.navigateUp()
-                    }
                 }
             }
 
@@ -1841,6 +1801,27 @@ fun PlaylistScreen(
                             drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
                         },
             )
+        }
+        if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && effectiveLoadPhase != PlaylistLoadPhase.Error) {
+            LiquidGlassIconButton(
+                backdrop = headerBackdrop,
+                imageVector = SimpIcons.ArrowBackIosNew,
+                shape = if (isPortrait) CircleShape else RoundedCornerShape(24.dp),
+                highlight = if (isPortrait) Highlight.Default else Highlight(width = 1.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .then(
+                            if (isPortrait) {
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            } else {
+                                Modifier.padding(start = 24.dp, top = 12.dp)
+                            },
+                        ).windowInsetsPadding(WindowInsets.statusBars)
+                        .size(48.dp),
+            ) {
+                navController.navigateUp()
+            }
         }
     }
 }
@@ -1866,8 +1847,8 @@ private fun LikedMusicPlaylistHeader(
     isThisPlaying: Boolean,
     downloadState: Int,
     bottomFadeColor: Color,
+    headerBackdrop: com.maxrave.simpmusic.expect.ui.PlatformBackdrop,
     onArtworkLoaded: (ImageBitmap) -> Unit,
-    onBackClick: () -> Unit,
     onSearchClick: () -> Unit,
     onMoreClick: () -> Unit,
     onAuthorClick: () -> Unit,
@@ -1876,7 +1857,6 @@ private fun LikedMusicPlaylistHeader(
     onPlayClick: () -> Unit,
     onUrlClick: (String) -> Unit,
 ) {
-    val headerBackdrop = rememberBackdrop(Color.Black)
     val horizontalPadding = if (isPortrait) 16.dp else 32.dp
     val headerGradient =
         remember(bottomFadeColor) {
@@ -2174,12 +2154,6 @@ private fun LikedMusicPlaylistHeader(
                     .windowInsetsPadding(WindowInsets.statusBars),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LiquidGlassIconButton(
-                backdrop = headerBackdrop,
-                imageVector = SimpIcons.ArrowBackIosNew,
-                modifier = Modifier.size(48.dp),
-                onClick = onBackClick,
-            )
             Spacer(Modifier.weight(1f))
             Row(
                 modifier =

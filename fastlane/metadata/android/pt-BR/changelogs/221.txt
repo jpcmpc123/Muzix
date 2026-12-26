@@ -1,0 +1,1 @@
+- Unifica a seta de voltar (<) de Playlists, Álbuns e Playlists Locais em um único LiquidGlassIconButton acima do curtain de fade, eliminando a troca entre duas setas, a mudança de brilho e a piscada durante o carregamento

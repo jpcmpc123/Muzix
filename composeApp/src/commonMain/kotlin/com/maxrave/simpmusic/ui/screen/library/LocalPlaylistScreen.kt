@@ -533,6 +533,7 @@ fun LocalPlaylistScreen(
         showRevealCurtain = false
     }
 
+    val headerBackdrop = rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) {
@@ -562,17 +563,6 @@ fun LocalPlaylistScreen(
                         CenterLoadingBox(
                             modifier = Modifier.size(80.dp),
                         )
-                    }
-                    RippleIconButton(
-                        imageVector = SimpIcons.ArrowBackIosNew,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .size(48.dp),
-                    ) {
-                        navController.navigateUp()
                     }
                 }
             }
@@ -662,7 +652,7 @@ fun LocalPlaylistScreen(
                             // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
                             // Glass buttons MUST be siblings of the backdrop source (not children)
                             // to avoid render feedback loop / RuntimeShader crash.
-                            val artworkBackdrop = rememberBackdrop(Color.Black)
+                            val artworkBackdrop = headerBackdrop
                             Box(
                                 modifier =
                                     Modifier
@@ -780,15 +770,6 @@ fun LocalPlaylistScreen(
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    LiquidGlassIconButton(
-                                        backdrop = artworkBackdrop,
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                        modifier =
-                                            Modifier
-                                                .size(48.dp),
-                                    ) {
-                                        navController.navigateUp()
-                                    }
                                     Spacer(Modifier.weight(1f))
                                     Row(
                                         modifier =
@@ -835,7 +816,6 @@ fun LocalPlaylistScreen(
                             // so the recorded layer holds something to refract — and the glass buttons
                             // are SIBLINGS placed with align(), never children of the source (that
                             // nesting is the render-feedback loop that kills the RuntimeShader).
-                            val headerBackdrop = rememberBackdrop(Color.Black)
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier =
@@ -1081,26 +1061,6 @@ fun LocalPlaylistScreen(
                                     }
                                 }
                                 // Glass overlays — siblings of the source, over the strip the column reserved.
-                                Box(Modifier.padding(start = 12.dp)) {
-                                    LiquidGlassIconButton(
-                                        backdrop = headerBackdrop,
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                        shape = RoundedCornerShape(24.dp),
-                                        // Same directional style as the like/⋯ pill, a touch thicker. The default
-                                        // width of 0.5.dp becomes a ~2px stroke (HighlightModifier: ceil(width.toPx()) * 2),
-                                        // which reads along the pill's long edge but vanishes around a 48dp circle. 1.dp
-                                        // is the smallest step up that stays visible without looking like a border.
-                                        highlight = Highlight(width = 1.dp),
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(12.dp)
-                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                .size(48.dp),
-                                    ) {
-                                        navController.navigateUp()
-                                    }
-                                }
                                 Row(
                                     modifier =
                                         Modifier
@@ -1849,6 +1809,27 @@ fun LocalPlaylistScreen(
                             drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
                         },
             )
+        }
+        if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && localEffectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
+            LiquidGlassIconButton(
+                backdrop = headerBackdrop,
+                imageVector = SimpIcons.ArrowBackIosNew,
+                shape = if (isPortrait) CircleShape else RoundedCornerShape(24.dp),
+                highlight = if (isPortrait) Highlight.Default else Highlight(width = 1.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .then(
+                            if (isPortrait) {
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            } else {
+                                Modifier.padding(start = 24.dp, top = 12.dp)
+                            },
+                        ).windowInsetsPadding(WindowInsets.statusBars)
+                        .size(48.dp),
+            ) {
+                navController.navigateUp()
+            }
         }
     }
 }

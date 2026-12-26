@@ -1,0 +1,1 @@
+- Unify the back arrow (<) across Playlists, Albums, and Local Playlists into a single LiquidGlassIconButton above the reveal curtain, eliminating the two-arrow swap, brightness jump, and flicker during loading
