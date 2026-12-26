@@ -2,6 +2,10 @@ package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -49,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +61,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -350,13 +356,33 @@ fun AlbumScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    Crossfade(effectiveLoadState) {
+    Crossfade(
+        targetState = effectiveLoadState,
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "albumLoadState",
+    ) {
         when (it) {
             LocalPlaylistState.PlaylistLoadState.Success -> {
+                val contentReveal = remember(browseId) { Animatable(0f) }
+                LaunchedEffect(browseId) {
+                    // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
+                    // so first-frame composition hitch does not swallow the entrance fade.
+                    withFrameNanos { }
+                    contentReveal.animateTo(
+                        targetValue = 1f,
+                        animationSpec =
+                            tween(
+                                durationMillis = 340,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                    )
+                }
                 LazyColumn(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .graphicsLayer { alpha = contentReveal.value }
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
                             .glassHazeSource(hazeState),
                     state = lazyState,
@@ -1345,12 +1371,14 @@ fun AlbumScreen(
                             .fillMaxSize()
                             .background(Color.Black),
                 ) {
-                    if (showSpinner) {
+                    AnimatedVisibility(
+                        visible = showSpinner,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(120)),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
                         CenterLoadingBox(
-                            modifier =
-                                Modifier
-                                    .size(80.dp)
-                                    .align(Alignment.Center),
+                            modifier = Modifier.size(80.dp),
                         )
                     }
                     RippleIconButton(

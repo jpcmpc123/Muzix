@@ -2,6 +2,9 @@ package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -514,17 +518,35 @@ fun PlaylistScreen(
         }
     Crossfade(
         targetState = effectiveLoadPhase,
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "playlistLoadPhase",
     ) { phase ->
         when (phase) {
             PlaylistLoadPhase.Success -> {
                 val state = uiState as? PlaylistUIState.Success ?: return@Crossfade
                 val data = state.data ?: return@Crossfade
+                val contentReveal = remember(id) { Animatable(0f) }
+                LaunchedEffect(id) {
+                    // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
+                    // so first-frame composition hitch does not swallow the entrance fade.
+                    withFrameNanos { }
+                    contentReveal.animateTo(
+                        targetValue = 1f,
+                        animationSpec =
+                            tween(
+                                durationMillis = 340,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                    )
+                }
                 val hazeState =
                     rememberHazeState()
                 LazyColumn(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .graphicsLayer { alpha = contentReveal.value }
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
                             .glassHazeSource(hazeState),
                     state = lazyState,
@@ -1776,12 +1798,14 @@ fun PlaylistScreen(
                             .fillMaxSize()
                             .background(Color.Black),
                 ) {
-                    if (showSpinner) {
+                    AnimatedVisibility(
+                        visible = showSpinner,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(120)),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
                         CenterLoadingBox(
-                            modifier =
-                                Modifier
-                                    .size(80.dp)
-                                    .align(Alignment.Center),
+                            modifier = Modifier.size(80.dp),
                         )
                     }
                     RippleIconButton(

@@ -3,7 +3,10 @@ package com.maxrave.simpmusic.ui.screen.library
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -76,6 +79,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -509,7 +513,12 @@ fun LocalPlaylistScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    Crossfade(targetState = localEffectiveLoadState) { loadState ->
+    Crossfade(
+        targetState = localEffectiveLoadState,
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "localPlaylistLoadState",
+    ) { loadState ->
         when (loadState) {
             LocalPlaylistState.PlaylistLoadState.Error -> {
                 LaunchedEffect(Unit) { navController.navigateUp() }
@@ -544,10 +553,25 @@ fun LocalPlaylistScreen(
 
             LocalPlaylistState.PlaylistLoadState.Success -> {
 //    Box {
+    val contentReveal = remember(id) { Animatable(0f) }
+    LaunchedEffect(id) {
+        // Start reveal after the first composed/measured frame of LazyColumn + glass shaders
+        // so first-frame composition hitch does not swallow the entrance fade.
+        withFrameNanos { }
+        contentReveal.animateTo(
+            targetValue = 1f,
+            animationSpec =
+                tween(
+                    durationMillis = 340,
+                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                ),
+        )
+    }
     LazyColumn(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .graphicsLayer { alpha = contentReveal.value }
                 .drawBehind { drawRect(mutedPaletteBgState.value) }
                 .glassHazeSource(hazeState)
                 .pointerInput(changingOrder) {
