@@ -113,6 +113,7 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
+import com.maxrave.simpmusic.extension.artworkTopScrimBrush
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.getStringBlocking
@@ -696,6 +697,24 @@ fun PlaylistScreen(
                                                         },
                                                         modifier = Modifier.fillMaxSize(),
                                                     )
+                                                    // Smooth top fade for status bar legibility and clean top-bar icons on bright artwork.
+                                                    Box(
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .align(Alignment.TopCenter)
+                                                                .drawWithCache {
+                                                                    val topScrimBrush = artworkTopScrimBrush()
+                                                                    onDrawBehind { drawRect(topScrimBrush) }
+                                                                },
+                                                    ) {
+                                                        Spacer(
+                                                            modifier =
+                                                                Modifier
+                                                                    .windowInsetsPadding(WindowInsets.statusBars)
+                                                                    .height(92.dp),
+                                                        )
+                                                    }
                                                     // Scrim spans 70% of the artwork (not a fixed 200dp): the
                                                     // shorter the ramp, the steeper the alpha, and a steep ramp
                                                     // is what makes the fade read as an edge. See
@@ -776,7 +795,7 @@ fun PlaylistScreen(
                                                         )
                                                     }
                                                 }
-                                                // Back + Heart + Search button overlays on artwork top — liquid glass
+                                                // Heart + Search + More overlays on artwork top
                                                 Row(
                                                     modifier =
                                                         Modifier
@@ -788,10 +807,7 @@ fun PlaylistScreen(
                                                 ) {
                                                     Spacer(Modifier.weight(1f))
                                                     Row(
-                                                        modifier =
-                                                            Modifier
-                                                                .height(48.dp)
-                                                                .liquidGlass(artworkBackdrop, RoundedCornerShape(24.dp)),
+                                                        modifier = Modifier.height(48.dp),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
                                                         if (!data.isRadio) {
@@ -1097,15 +1113,14 @@ fun PlaylistScreen(
                                                         }
                                                     }
                                                 }
-                                                // Glass overlays — siblings of the source, over the strip the column reserved.
+                                                // Top-right action overlays over the strip the column reserved.
                                                 Row(
                                                     modifier =
                                                         Modifier
                                                             .align(Alignment.TopEnd)
                                                             .windowInsetsPadding(WindowInsets.statusBars)
                                                             .padding(end = 32.dp, top = 16.dp)
-                                                            .height(48.dp)
-                                                            .liquidGlass(headerBackdrop, RoundedCornerShape(24.dp)),
+                                                            .height(48.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
                                                     if (!data.isRadio) {
@@ -1786,11 +1801,8 @@ fun PlaylistScreen(
             )
         }
         if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && effectiveLoadPhase != PlaylistLoadPhase.Error) {
-            LiquidGlassIconButton(
-                backdrop = headerBackdrop,
-                imageVector = SimpIcons.ArrowBackIosNew,
-                shape = if (isPortrait) CircleShape else RoundedCornerShape(24.dp),
-                highlight = if (isPortrait) Highlight.Default else Highlight(width = 1.dp),
+            IconButton(
+                onClick = { navController.navigateUp() },
                 modifier =
                     Modifier
                         .align(Alignment.TopStart)
@@ -1803,7 +1815,11 @@ fun PlaylistScreen(
                         ).windowInsetsPadding(WindowInsets.statusBars)
                         .size(48.dp),
             ) {
-                navController.navigateUp()
+                Icon(
+                    imageVector = SimpIcons.ArrowBackIosNew,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                )
             }
         }
     }
@@ -2129,7 +2145,7 @@ private fun LikedMusicPlaylistHeader(
             }
         }
 
-        // Top Liquid Glass overlays (siblings of backdrop source; Search + More only, no Heart on LM).
+        // Top action overlays (Search + More only, no Heart on LM).
         Row(
             modifier =
                 Modifier
@@ -2141,10 +2157,7 @@ private fun LikedMusicPlaylistHeader(
         ) {
             Spacer(Modifier.weight(1f))
             Row(
-                modifier =
-                    Modifier
-                        .height(48.dp)
-                        .liquidGlass(headerBackdrop, RoundedCornerShape(24.dp)),
+                modifier = Modifier.height(48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onSearchClick) {

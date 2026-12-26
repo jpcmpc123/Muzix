@@ -1,0 +1,2 @@
+- Adiciona degradê escuro desvanecido no topo das capas de Playlists, Álbuns e Artistas para manter a hora e ícones da barra de status sempre legíveis.
+- Remove o fundo cinza/vidro dos botões superiores (voltar, curtir, buscar, compartilhar e menu), deixando os ícones brancos limpos sobre o degradê.

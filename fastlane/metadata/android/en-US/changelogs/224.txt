@@ -1,0 +1,2 @@
+- Adds a smooth dark top fade over Playlist, Album, and Artist covers so status bar time and icons stay clearly legible on bright artwork.
+- Removes the gray/glass pill backgrounds from top-bar buttons (back, like, search, share, and menu) for clean white icons over the top gradient.

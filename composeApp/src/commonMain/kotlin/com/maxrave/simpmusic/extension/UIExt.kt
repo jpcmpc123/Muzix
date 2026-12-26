@@ -966,6 +966,15 @@ fun artworkScrimBrush(
     steps: Int = 24,
 ): Brush = smoothScrimBrush(from = color.copy(alpha = 0f), to = color, steps = steps)
 
+/**
+ * Top scrim over edge-to-edge artwork that keeps status bar icons and top-bar buttons legible
+ * on bright covers while fading smoothly to transparent without a hard edge.
+ */
+fun artworkTopScrimBrush(
+    topAlpha: Float = 0.62f,
+    steps: Int = 24,
+): Brush = smoothScrimBrush(from = Color.Black.copy(alpha = topAlpha), to = Color.Black.copy(alpha = 0f), steps = steps)
+
 fun Modifier.isElementVisible(onVisibilityChanged: (Boolean) -> Unit) =
     composed {
         val isVisible by remember { derivedStateOf { mutableStateOf(false) } }

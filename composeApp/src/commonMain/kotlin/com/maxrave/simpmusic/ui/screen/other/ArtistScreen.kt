@@ -106,6 +106,7 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
+import com.maxrave.simpmusic.extension.artworkTopScrimBrush
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.tintedBarBlur
 import com.maxrave.simpmusic.extension.getColorFromPalette
@@ -497,6 +498,21 @@ fun ArtistScreen(
                                                     .fillMaxSize()
                                                     .background(Color.Black.copy(alpha = 0.05f)),
                                         )
+                                        // Smooth top fade for status bar legibility and clean top-bar icons on bright artwork.
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .align(Alignment.TopCenter)
+                                                    .background(remember { artworkTopScrimBrush() }),
+                                        ) {
+                                            Spacer(
+                                                modifier =
+                                                    Modifier
+                                                        .windowInsetsPadding(WindowInsets.statusBars)
+                                                        .height(92.dp),
+                                            )
+                                        }
                                         // Color scrim is a SEPARATE, taller box: the blur stays at 200dp so
                                         // its cost doesn't grow, while the color gets 70% of the artwork
                                         // to ramp over. A short ramp means a steep alpha, and a steep
@@ -611,14 +627,9 @@ fun ArtistScreen(
                                             }
                                         }
                                     }
-                                    // Back button — liquid glass, sibling of the backdrop source.
-                                    LiquidGlassIconButton(
-                                        backdrop = artworkBackdrop,
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                        shape = RoundedCornerShape(24.dp),
-                                        // Matching the other three headers: the pill-style directional rim, thickened
-                                        // from the 0.5.dp default so it stays visible around a 48dp circle.
-                                        highlight = Highlight(width = 1.dp),
+                                    // Back button over the smooth top fade.
+                                    IconButton(
+                                        onClick = { navController.navigateUp() },
                                         modifier =
                                             Modifier
                                                 .align(Alignment.TopStart)
@@ -626,19 +637,21 @@ fun ArtistScreen(
                                                 .windowInsetsPadding(WindowInsets.statusBars)
                                                 .size(48.dp),
                                     ) {
-                                        navController.navigateUp()
+                                        Icon(
+                                            imageVector = SimpIcons.ArrowBackIosNew,
+                                            contentDescription = "Back",
+                                            tint = Color.White,
+                                        )
                                     }
-                                    // Top-right pill mirroring the back button, shaped like the
-                                    // Playlist header's: [video ⇄ picture] when the artist has an animated
-                                    // artwork, then share. A sibling of the backdrop source, like the back button.
+                                    // Top-right actions over the smooth top fade: [video ⇄ picture] when the artist has an
+                                    // animated artwork, then share.
                                     Row(
                                         modifier =
                                             Modifier
                                                 .align(Alignment.TopEnd)
                                                 .padding(12.dp)
                                                 .windowInsetsPadding(WindowInsets.statusBars)
-                                                .height(48.dp)
-                                                .liquidGlass(artworkBackdrop, RoundedCornerShape(24.dp)),
+                                                .height(48.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         if (artistMotion != null) {
