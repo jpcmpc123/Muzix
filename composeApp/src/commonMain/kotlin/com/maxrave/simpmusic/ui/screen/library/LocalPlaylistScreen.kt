@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -516,7 +515,7 @@ fun LocalPlaylistScreen(
     Crossfade(
         targetState = localEffectiveLoadState,
         modifier = Modifier.fillMaxSize().background(Color.Black),
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "localPlaylistLoadState",
     ) { loadState ->
         when (loadState) {
@@ -562,8 +561,8 @@ fun LocalPlaylistScreen(
             targetValue = 1f,
             animationSpec =
                 tween(
-                    durationMillis = 340,
-                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing,
                 ),
         )
     }

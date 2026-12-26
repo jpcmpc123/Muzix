@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -8,6 +13,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,7 +23,11 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.screen.home.HomeScreen
@@ -26,6 +37,35 @@ import com.maxrave.simpmusic.ui.screen.library.LibraryScreen
 import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
+
+private const val COLLECTION_FADE_OUT_MS = 150
+private const val COLLECTION_FADE_IN_DELAY_MS = 50
+private const val COLLECTION_FADE_IN_MS = 240
+
+internal fun NavDestination.isCollectionDestination(): Boolean =
+    hasRoute<AlbumDestination>() ||
+        hasRoute<PlaylistDestination>() ||
+        hasRoute<LocalPlaylistDestination>() ||
+        hasRoute<LibraryDynamicPlaylistDestination>()
+
+internal fun collectionFadeInTransition(): EnterTransition =
+    fadeIn(
+        animationSpec =
+            tween(
+                durationMillis = COLLECTION_FADE_IN_MS,
+                delayMillis = COLLECTION_FADE_IN_DELAY_MS,
+                easing = FastOutSlowInEasing,
+            ),
+    )
+
+internal fun collectionFadeOutTransition(): ExitTransition =
+    fadeOut(
+        animationSpec =
+            tween(
+                durationMillis = COLLECTION_FADE_OUT_MS,
+                easing = FastOutLinearInEasing,
+            ),
+    )
 
 @Composable
 @ExperimentalMaterial3Api
@@ -46,10 +86,18 @@ fun AppNavigationGraph(
             fadeIn() + slideInHorizontally { -it }
         },
         exitTransition = {
-            fadeOut() + slideOutHorizontally { it }
+            if (targetState.destination.isCollectionDestination()) {
+                collectionFadeOutTransition()
+            } else {
+                fadeOut() + slideOutHorizontally { it }
+            }
         },
         popEnterTransition = {
-            fadeIn() + slideInHorizontally { -it }
+            if (initialState.destination.isCollectionDestination()) {
+                collectionFadeInTransition()
+            } else {
+                fadeIn() + slideInHorizontally { -it }
+            }
         },
         popExitTransition = {
             fadeOut() + slideOutHorizontally { it }

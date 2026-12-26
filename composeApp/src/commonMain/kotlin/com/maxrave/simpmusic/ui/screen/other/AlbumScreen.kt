@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.screen.other
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -359,7 +358,7 @@ fun AlbumScreen(
     Crossfade(
         targetState = effectiveLoadState,
         modifier = Modifier.fillMaxSize().background(Color.Black),
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "albumLoadState",
     ) {
         when (it) {
@@ -373,8 +372,8 @@ fun AlbumScreen(
                         targetValue = 1f,
                         animationSpec =
                             tween(
-                                durationMillis = 340,
-                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                                durationMillis = 220,
+                                easing = FastOutSlowInEasing,
                             ),
                     )
                 }

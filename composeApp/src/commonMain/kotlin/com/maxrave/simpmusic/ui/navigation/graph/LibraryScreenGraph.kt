@@ -17,7 +17,12 @@ fun NavGraphBuilder.libraryScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<LibraryDynamicPlaylistDestination> { entry ->
+    composable<LibraryDynamicPlaylistDestination>(
+        enterTransition = { collectionFadeInTransition() },
+        exitTransition = { collectionFadeOutTransition() },
+        popEnterTransition = { collectionFadeInTransition() },
+        popExitTransition = { collectionFadeOutTransition() },
+    ) { entry ->
         val data = entry.toRoute<LibraryDynamicPlaylistDestination>()
         RootBackdropSurface {
             LibraryDynamicPlaylistScreen(

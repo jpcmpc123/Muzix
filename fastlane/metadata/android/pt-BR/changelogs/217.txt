@@ -1,0 +1,3 @@
+- Troca o deslize horizontal ao abrir/fechar Álbuns e Playlists por uma transição fade-out → fade-in estilo YouTube Music, otimizando a abertura
+- Aplica o fade puro também na tela de origem (Biblioteca, Início e Busca) na ida e volta de álbuns, playlists, playlists locais e playlists dinâmicas
+- Calibra o Crossfade (200 ms) e o reveal pós-primeiro-frame (220 ms) mantendo o scrim e a ausência de piscada

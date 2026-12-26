@@ -1,0 +1,3 @@
+- Replace horizontal slide when opening/closing Albums and Playlists with a YouTube Music-style fade-out → fade-in transition for smoother, faster opening
+- Apply pure fade transitions to the source screen (Library, Home, Search) as well when navigating to/from albums, playlists, local playlists, and dynamic playlists
+- Tune Crossfade (200 ms) and post-first-frame alpha reveal (220 ms) while preserving the header scrim and zero-flicker behavior
