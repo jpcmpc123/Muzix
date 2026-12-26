@@ -1,0 +1,3 @@
+- Troca o subtítulo de "Músicas que gostei" para a contagem localizada ("<N> músicas"), eliminando o flash de "Playlist automática"
+- Mantém a duração total (ex.: 8 h 49 min) estável nas playlists enquanto a continuação em segundo plano recarrega
+- Suaviza a minimização do player (curva cubic-bezier 160–320 ms, sem recomposição no 1º frame e navegação para artista após a descida suave)

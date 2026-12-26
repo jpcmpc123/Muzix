@@ -178,6 +178,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -193,6 +194,7 @@ import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.duration_hours_short
 import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.n_song
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlist_no_tracks_yet
 import simpmusic.composeapp.generated.resources.poppins_bold
@@ -543,6 +545,29 @@ fun PlaylistScreen(
             PlaylistLoadPhase.Success -> {
                 val state = uiState as? PlaylistUIState.Success ?: return@Box
                 val data = state.data ?: return@Box
+                val hoursShort = stringResource(Res.string.duration_hours_short)
+                val minutesShort = stringResource(Res.string.duration_minutes_short)
+                val computedDurationLabel =
+                    remember(tracks, tracksListState, data.trackCount, data.isRadio, hoursShort, minutesShort) {
+                        if (!data.isRadio &&
+                            tracks.isNotEmpty() &&
+                            (tracksListState == ListState.PAGINATION_EXHAUST || tracks.size >= data.trackCount)
+                        ) {
+                            formatCollectionDurationLabel(
+                                tracks = tracks,
+                                fallbackRawLength = null,
+                                hoursShort = hoursShort,
+                                minutesShort = minutesShort,
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                var lastStableDurationLabel by remember(id) { mutableStateOf<String?>(null) }
+                if (computedDurationLabel != null && computedDurationLabel != lastStableDurationLabel) {
+                    lastStableDurationLabel = computedDurationLabel
+                }
+                val playlistDurationLabel = if (data.isRadio) null else (computedDurationLabel ?: lastStableDurationLabel)
                 val hazeState =
                     rememberHazeState()
                 LazyColumn(
@@ -574,8 +599,7 @@ fun PlaylistScreen(
                                 }
                                 LikedMusicPlaylistHeader(
                                     title = data.title,
-                                    authorName = data.author.name,
-                                    categoryLabel = stringResource(Res.string.playlist),
+                                    songCount = maxOf(data.trackCount, tracks.size),
                                     description = playlistDescription,
                                     initialArtwork = bitmap,
                                     fallbackThumbnailUrl = data.thumbnail,
@@ -591,11 +615,6 @@ fun PlaylistScreen(
                                     },
                                     onSearchClick = { showSearchBar = !showSearchBar },
                                     onMoreClick = onPlaylistMoreClick,
-                                    onAuthorClick = {
-                                        if (data.author.id.isNotEmpty()) {
-                                            navController.navigate(ArtistDestination(data.author.id))
-                                        }
-                                    },
                                     onDownloadClick = {
                                         when (downloadState) {
                                             DownloadState.STATE_DOWNLOADED ->
@@ -737,24 +756,6 @@ fun PlaylistScreen(
                                                             }
                                                         }
                                                         Spacer(modifier = Modifier.height(2.dp))
-                                                        val hoursShort = stringResource(Res.string.duration_hours_short)
-                                                        val minutesShort = stringResource(Res.string.duration_minutes_short)
-                                                        val playlistDurationLabel =
-                                                            remember(tracks, tracksListState, data.trackCount, data.isRadio, hoursShort, minutesShort) {
-                                                                if (!data.isRadio &&
-                                                                    tracks.isNotEmpty() &&
-                                                                    (tracksListState == ListState.PAGINATION_EXHAUST || tracks.size >= data.trackCount)
-                                                                ) {
-                                                                    formatCollectionDurationLabel(
-                                                                        tracks = tracks,
-                                                                        fallbackRawLength = null,
-                                                                        hoursShort = hoursShort,
-                                                                        minutesShort = minutesShort,
-                                                                    )
-                                                                } else {
-                                                                    null
-                                                                }
-                                                            }
                                                         val categoryLabel =
                                                             if (data.isRadio) {
                                                                 stringResource(Res.string.radio)
@@ -916,24 +917,6 @@ fun PlaylistScreen(
                                                                     },
                                                             )
                                                             Spacer(modifier = Modifier.height(6.dp))
-                                                            val hoursShort = stringResource(Res.string.duration_hours_short)
-                                                            val minutesShort = stringResource(Res.string.duration_minutes_short)
-                                                            val playlistDurationLabel =
-                                                                remember(tracks, tracksListState, data.trackCount, data.isRadio, hoursShort, minutesShort) {
-                                                                    if (!data.isRadio &&
-                                                                        tracks.isNotEmpty() &&
-                                                                        (tracksListState == ListState.PAGINATION_EXHAUST || tracks.size >= data.trackCount)
-                                                                    ) {
-                                                                        formatCollectionDurationLabel(
-                                                                            tracks = tracks,
-                                                                            fallbackRawLength = null,
-                                                                            hoursShort = hoursShort,
-                                                                            minutesShort = minutesShort,
-                                                                        )
-                                                                    } else {
-                                                                        null
-                                                                    }
-                                                                }
                                                             val categoryLabel =
                                                                 if (data.isRadio) {
                                                                     stringResource(Res.string.radio)
@@ -1838,8 +1821,7 @@ private const val LIKED_HEADER_BLUR_RADIUS = 13
 @Composable
 private fun LikedMusicPlaylistHeader(
     title: String,
-    authorName: String,
-    categoryLabel: String,
+    songCount: Int,
     description: String,
     initialArtwork: ImageBitmap?,
     fallbackThumbnailUrl: String?,
@@ -1851,7 +1833,6 @@ private fun LikedMusicPlaylistHeader(
     onArtworkLoaded: (ImageBitmap) -> Unit,
     onSearchClick: () -> Unit,
     onMoreClick: () -> Unit,
-    onAuthorClick: () -> Unit,
     onDownloadClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onPlayClick: () -> Unit,
@@ -2022,7 +2003,12 @@ private fun LikedMusicPlaylistHeader(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val subtitle = buildCollectionMetadataSubtitle(authorName, categoryLabel)
+                        val subtitle =
+                            if (songCount > 0) {
+                                pluralStringResource(Res.plurals.n_song, songCount, songCount)
+                            } else {
+                                ""
+                            }
                         if (subtitle.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -2031,7 +2017,6 @@ private fun LikedMusicPlaylistHeader(
                                 color = Color(0xC4FFFFFF),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable(onClick = onAuthorClick),
                             )
                         }
                     }

@@ -145,9 +145,9 @@ private const val FULLSCREEN_LYRICS_ENTER_MS = 300
 private const val FULLSCREEN_LYRICS_EXIT_MS = 220
 
 // Single-window Now Playing overlay motion constants (YouTube Music-style transitions).
-private const val SHEET_OPEN_DURATION_MS = 280
-private const val SHEET_CLOSE_MIN_DURATION_MS = 120
-private const val SHEET_CLOSE_MAX_DURATION_MS = 240
+private const val SHEET_OPEN_DURATION_MS = 300
+private const val SHEET_CLOSE_MIN_DURATION_MS = 160
+private const val SHEET_CLOSE_MAX_DURATION_MS = 320
 private val SHEET_DISMISS_DISTANCE = 130.dp
 private val SHEET_DISMISS_VELOCITY = 450.dp
 
@@ -179,9 +179,8 @@ fun NowPlayingScreen(
         // preventing any 1-frame full-screen flash before the slide-up animation begins.
         val sheetController = remember { NowPlayingSheetController(initialOffsetPx = containerHeightPx) }
 
-        val animateDismiss: (Float) -> Unit = { initialVelocity ->
+        val animateDismiss: (Float, (() -> Unit)?) -> Unit = { initialVelocity, onAfterDismiss ->
             sheetController.launchAnimation(coroutineScope) {
-                sheetController.isExpanded = false
                 sheetController.isDragging = false
                 val targetHeight = latestHeightPx
                 val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
@@ -197,8 +196,10 @@ fun NowPlayingScreen(
                     durationMillis = duration,
                     initialVelocityPxPerSec = initialVelocity.coerceAtLeast(0f),
                 )
+                sheetController.isExpanded = false
                 isMounted = false
                 latestOnDismiss()
+                onAfterDismiss?.invoke()
             }
         }
 
@@ -232,7 +233,7 @@ fun NowPlayingScreen(
                     dismissVelocityPxPerSec = dismissVelocityPxPerSec,
                 )
             if (shouldDismiss) {
-                animateDismiss(velocityY)
+                animateDismiss(velocityY, null)
             } else {
                 animateOpen(velocityY)
             }
@@ -251,7 +252,6 @@ fun NowPlayingScreen(
                     isMounted = false
                 } else {
                     sheetController.launchAnimation(coroutineScope) {
-                        sheetController.isExpanded = false
                         sheetController.isDragging = false
                         val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
                         val duration =
@@ -265,6 +265,7 @@ fun NowPlayingScreen(
                             targetPx = targetHeight,
                             durationMillis = duration,
                         )
+                        sheetController.isExpanded = false
                         isMounted = false
                     }
                 }
@@ -274,7 +275,7 @@ fun NowPlayingScreen(
         // Registered before NowPlayingScreenContent so deeper BackHandlers (e.g. SoundCloud lyrics
         // subpage) keep higher LIFO priority while Back on the main player smoothly closes the overlay.
         PlatformBackHandler(enabled = visible) {
-            animateDismiss(0f)
+            animateDismiss(0f, null)
         }
 
         val nestedScrollConnection =
@@ -391,7 +392,10 @@ fun NowPlayingScreen(
                 sessionUiState = sessionUiState,
                 dismissIcon = SimpIcons.KeyboardArrowDown,
                 onDismiss = {
-                    animateDismiss(0f)
+                    animateDismiss(0f, null)
+                },
+                onDismissAndNavigate = { navigate ->
+                    animateDismiss(0f, navigate)
                 },
             )
         }
@@ -409,8 +413,17 @@ fun NowPlayingScreenContent(
     isMarqueeActive: Boolean = isExpanded,
     sessionUiState: NowPlayingSessionUiState = remember { NowPlayingSessionUiState() },
     onDismiss: () -> Unit = {},
+    onDismissAndNavigate: ((() -> Unit) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val dismissAndNavigate: (() -> Unit) -> Unit = { navigate ->
+        if (onDismissAndNavigate != null) {
+            onDismissAndNavigate(navigate)
+        } else {
+            onDismiss()
+            navigate()
+        }
+    }
 
     // ViewModel State
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
@@ -1052,17 +1065,19 @@ fun NowPlayingScreenContent(
                     song?.artistId?.firstOrNull()?.takeIf { it.isNotEmpty() }
                         ?: sharedViewModel.nowPlayingScreenData.value.songInfoData?.authorId
                 )?.let { channelId ->
-                    onDismiss()
-                    navController.navigate(
-                        ArtistDestination(
-                            channelId = channelId,
-                        ),
-                    )
+                    dismissAndNavigate {
+                        navController.navigate(
+                            ArtistDestination(
+                                channelId = channelId,
+                            ),
+                        )
+                    }
                 }
             },
             onOpenListenTogether = {
-                onDismiss()
-                navController.navigate(ListenTogetherDestination)
+                dismissAndNavigate {
+                    navController.navigate(ListenTogetherDestination)
+                }
             },
             onAddToYouTubeLiked = { sharedViewModel.addToYouTubeLiked() },
             onShowMoreSheet = { showSheet = true },
@@ -1084,8 +1099,9 @@ fun NowPlayingScreenContent(
             onRetranslateLyrics = { sharedViewModel.retranslateLyrics() },
             onRetryLyrics = { sharedViewModel.retryLyrics() },
             onEnterFullscreenVideo = {
-                onDismiss()
-                navController.navigate(FullscreenDestination)
+                dismissAndNavigate {
+                    navController.navigate(FullscreenDestination)
+                }
             },
             onDismiss = onDismiss,
             onToolbarVisibilityChange = { shouldShowToolbar = it },

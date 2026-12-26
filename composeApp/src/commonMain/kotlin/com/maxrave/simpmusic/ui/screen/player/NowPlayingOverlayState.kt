@@ -1,6 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.player
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
@@ -124,13 +124,15 @@ internal class NowPlayingSheetController(
             initialValue = start,
             targetValue = clampedTarget,
             initialVelocity = initialVelocityPxPerSec,
-            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = durationMillis, easing = SheetSlideEasing),
         ) { value, _ ->
             offsetPx = value
         }
         offsetPx = clampedTarget
     }
 }
+
+private val SheetSlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 /**
  * Decides whether releasing a dragged Now Playing overlay should dismiss it or snap it back open.

@@ -1,0 +1,3 @@
+- Replace the "Liked Music" header subtitle with the localized song count ("<N> songs"), eliminating the initial "Auto playlist" flash
+- Keep total playlist duration stable during background continuation reloads so hours/minutes no longer disappear momentarily
+- Smooth Now Playing sheet minimization (cubic-bezier 160–320 ms, zero frame-1 recomposition, and defer artist/screen navigation until the sheet finishes sliding down)
