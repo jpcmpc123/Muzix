@@ -1,0 +1,2 @@
+- Corrige o texto "%d músicas" em Músicas que gostei, exibindo a contagem correta de faixas.
+- Elimina o flash da tela anterior ao clicar em Artista, Listen Together, vídeo em tela cheia ou login dentro do player: a navegação acontece atrás do player opaco antes da descida suave.

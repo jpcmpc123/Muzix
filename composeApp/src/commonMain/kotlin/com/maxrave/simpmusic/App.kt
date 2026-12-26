@@ -918,6 +918,7 @@ fun App(
                                             AppNavigationGraph(
                                                 innerPadding = innerPadding,
                                                 navController = navController,
+                                                suppressTransitions = { isShowNowPlaylistScreen && !isTabletLandscape },
                                                 hideNavBar = {
                                                     isNavBarVisible = false
                                                 },

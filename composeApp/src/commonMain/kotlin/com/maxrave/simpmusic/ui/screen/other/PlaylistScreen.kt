@@ -194,7 +194,7 @@ import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.duration_hours_short
 import simpmusic.composeapp.generated.resources.duration_minutes_short
 import simpmusic.composeapp.generated.resources.error
-import simpmusic.composeapp.generated.resources.n_song
+import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlist_no_tracks_yet
 import simpmusic.composeapp.generated.resources.poppins_bold
@@ -2005,7 +2005,7 @@ private fun LikedMusicPlaylistHeader(
                         )
                         val subtitle =
                             if (songCount > 0) {
-                                pluralStringResource(Res.plurals.n_song, songCount, songCount)
+                                pluralStringResource(Res.plurals.liked_songs_count, songCount, songCount)
                             } else {
                                 ""
                             }

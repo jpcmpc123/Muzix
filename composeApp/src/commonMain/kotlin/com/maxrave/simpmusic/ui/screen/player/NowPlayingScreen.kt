@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -179,9 +180,17 @@ fun NowPlayingScreen(
         // preventing any 1-frame full-screen flash before the slide-up animation begins.
         val sheetController = remember { NowPlayingSheetController(initialOffsetPx = containerHeightPx) }
 
-        val animateDismiss: (Float, (() -> Unit)?) -> Unit = { initialVelocity, onAfterDismiss ->
+        val animateDismiss: (Float, (() -> Unit)?) -> Unit = { initialVelocity, onBeforeDismiss ->
             sheetController.launchAnimation(coroutineScope) {
                 sheetController.isDragging = false
+                if (onBeforeDismiss != null) {
+                    // Navigate while the opaque player still covers 100% of the screen so NavHost
+                    // swaps instantaneously underneath (zero flash of the previous screen) and
+                    // finishes composing the destination before the dismiss slide starts.
+                    onBeforeDismiss()
+                    withFrameNanos {}
+                    withFrameNanos {}
+                }
                 val targetHeight = latestHeightPx
                 val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
                 val duration =
@@ -199,7 +208,6 @@ fun NowPlayingScreen(
                 sheetController.isExpanded = false
                 isMounted = false
                 latestOnDismiss()
-                onAfterDismiss?.invoke()
             }
         }
 
@@ -1288,8 +1296,9 @@ fun NowPlayingScreenContent(
                 },
                 onLogIn = {
                     showCommentsSheet = false
-                    onDismiss()
-                    navController.navigate(LoginDestination)
+                    dismissAndNavigate {
+                        navController.navigate(LoginDestination)
+                    }
                 },
                 onDismiss = { showCommentsSheet = false },
                 initialDraft = commentDraft,

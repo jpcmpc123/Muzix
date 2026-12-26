@@ -2,7 +2,7 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.122`** (`versionCode = 222`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.123`** (`versionCode = 223`).
 - `jpcmpc123/core`: branch `fix/playback-three-layers` (atualizado na `v1.0.115`).
 
 ## O que foi concluído e arquivos modificados
@@ -12,6 +12,7 @@
 - **`v1.0.115` — P3 Biblioteca Sem `W/Library: continuation` Repetido (`Muzix`):** `LibraryViewModel.youtubeLoggedIn` e `localTrackingEnabled` convertidos para `StateFlow` (`SharingStarted.Eagerly`); removido `clearYouTubePlaylist()` de `LibraryScreen`; `syncExistingPlaylistSummaries` compara capas por `artworkIdentityKey`; `NowPlayingBottomSheetViewModel` remove fetch no `init` e reaproveita o cache da biblioteca em memória.
 - **`v1.0.116`–`v1.0.121` — Fade Ultra-Suave e Seta Unificada em Álbuns, Playlists e Artistas (`Muzix`):** `AppNavigationGraph.kt`, `ListScreenGraph.kt` e `LibraryScreenGraph.kt` usam transição pura de `fadeOut(150 ms, FastOutLinearInEasing)` → `fadeIn(220 ms, delay = 40 ms, LinearOutSlowInEasing)` estilo YouTube Music em `AlbumDestination`, `ArtistDestination`, `PlaylistDestination`, `LocalPlaylistDestination` e `LibraryDynamicPlaylistDestination` (inclusive na tela de origem); `PlaylistScreen.kt`, `AlbumScreen.kt`, `LocalPlaylistScreen.kt` e `ArtistScreen.kt` usam curtain scrim único na fase de draw (`revealScrimAlpha` `1f → 0f` em `260 ms` com `LinearOutSlowInEasing` após 2 `withFrameNanos`, controlado por `showRevealCurtain` para zero recomposição por frame); `ArtistScreen` mostra `CenterLoadingBox` imediato no centro durante `Loading`; Playlists, Álbuns e Playlists Locais adiam `enqueueTrackArtworkPrefetch` em `320 ms`, elevam `headerBackdrop` para o `Box` externo e renderizam **uma única seta `LiquidGlassIconButton`** acima do curtain de reveal.
 - **`v1.0.122` — Contagem em Músicas que Gostei, Duração Estável e Minimização Suave do Player (`Muzix`):** `LikedMusicPlaylistHeader` (`PlaylistScreen.kt`) exibe `<N> músicas`/`<N> songs` (`Res.plurals.n_song`); `playlistDurationLabel` mantém `lastStableDurationLabel` por `id` durante recargas de continuação (retrato e paisagem); `NowPlayingOverlayState.kt` e `NowPlayingScreen.kt` aplicam `CubicBezierEasing(0.32f, 0.72f, 0f, 1f)` (`160–320 ms`), adiam `isExpanded = false` para após `animateOffsetTo` e usam `onDismissAndNavigate` para só navegar ao artista/destino após a descida suave do player. Release: `gradle/libs.versions.toml`, `changelogs/1.0.122/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/222.txt`.
+- **`v1.0.123` — Fix `%d músicas` e Transição Sem Flash ao Minimizar pelo Player (`Muzix`):** `LikedMusicPlaylistHeader` (`PlaylistScreen.kt`) troca `Res.plurals.n_song` (`%d` legado) por `Res.plurals.liked_songs_count` (`%1$d`); `AppNavigationGraph.kt`, `ListScreenGraph.kt`, `LibraryScreenGraph.kt` e `App.kt` adicionam `suppressTransitions` (`isShowNowPlaylistScreen && !isTabletLandscape`) para retornar `EnterTransition.None`/`ExitTransition.None` enquanto o player opaco cobre a tela; `NowPlayingScreen.kt` (`animateDismiss` + `onLogIn`) navega e aguarda 2 frames (`withFrameNanos`) **antes** de iniciar a descida suave do sheet, eliminando o flash da tela anterior ao abrir Artista, Listen Together, vídeo em tela cheia ou Login. Release: `gradle/libs.versions.toml`, `changelogs/1.0.123/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/223.txt`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
@@ -20,13 +21,13 @@
 - **Política `VISIONOS` & `headHttp403`:** manter 2 strikes em faixas distintas em `5 min` (`3m → 10m → 30m`), não punir `BravePipe` por stream do `VISIONOS`, e curto-circuito de `headHttp403` direto para `IOS_PRODUCER` sem quebrar PipePipe/Faraday.
 - **Cabeçalho de Álbuns/Playlists:** nunca alterar o scrim nem o visual da capa no topo atrás da barra de status.
 - **Regra Biblioteca → Downloads:** manter deduplicação por `videoId`, sincronização `VL`/`VLLM` ↔ `LM`, anti-loop de `STATE_FAILED`, limite de `60 min` apenas em lotes e nunca promover `STATE_NOT_DOWNLOADED` com apenas 1 faixa avulsa baixada.
-- **`Compose Multiplatform Resources`:** usar `"` simples (nunca `\"`) em `composeResources/values*/strings.xml`.
+- **`Compose Multiplatform Resources`:** usar `"` simples (nunca `\"`) em `composeResources/values*/strings.xml`; preferir placeholders posicionais (`%1$d`) como em `liked_songs_count`.
 - **Gradle local (`/tmp/mb`):** manter `/tmp/mb-core` com `core-optimizations.patch` aplicado e `/home/antigravity/jpcmpc123/core` limpo.
 
 ## Bugs ou pendências em aberto
-- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.122`.
+- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.123`.
 - Falha pré-existente não relacionada em `:data:jvmTest`: `BrowserCookieTest.selectsHeaderCookiesByHostPathAndExpiry`.
 
 ## Próximo passo exato
-1. Validar publicação dos assets da `v1.0.122` no GitHub Releases.
-2. Confirmar no Android e Desktop: subtítulo `<N> músicas` em Músicas que gostei, duração estável em playlists longas e minimização suave do player ao clicar em artista ou minimizar manualmente.
+1. Validar publicação dos assets da `v1.0.123` no GitHub Releases.
+2. Confirmar no Android e Desktop: subtítulo `<N> músicas` correto em Músicas que gostei e minimização do player ao clicar em Artista revelando diretamente a página do artista sem flash da tela anterior.

@@ -1,0 +1,2 @@
+- Fixes literal "%d songs" text in Liked Music so the real track count displays properly.
+- Removes the previous-screen flash when opening Artist, Listen Together, fullscreen video, or login from the player by navigating behind the opaque player before the smooth slide-down.

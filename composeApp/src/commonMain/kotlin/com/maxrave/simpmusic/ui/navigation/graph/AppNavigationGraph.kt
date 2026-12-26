@@ -13,6 +13,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -76,33 +78,49 @@ fun AppNavigationGraph(
     innerPadding: PaddingValues,
     navController: NavHostController,
     startDestination: Any = HomeDestination,
+    suppressTransitions: () -> Boolean = { false },
     hideNavBar: () -> Unit = { },
     showNavBar: (shouldShowNowPlayingSheet: Boolean) -> Unit = { },
     showNowPlayingSheet: () -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
+    val currentSuppressTransitions by rememberUpdatedState(suppressTransitions)
+    val shouldSuppressTransitions: () -> Boolean = { currentSuppressTransitions() }
+
     NavHost(
         navController,
         startDestination = startDestination,
         enterTransition = {
-            fadeIn() + slideInHorizontally { -it }
+            if (shouldSuppressTransitions()) {
+                EnterTransition.None
+            } else {
+                fadeIn() + slideInHorizontally { -it }
+            }
         },
         exitTransition = {
-            if (targetState.destination.isCollectionDestination()) {
+            if (shouldSuppressTransitions()) {
+                ExitTransition.None
+            } else if (targetState.destination.isCollectionDestination()) {
                 collectionFadeOutTransition()
             } else {
                 fadeOut() + slideOutHorizontally { it }
             }
         },
         popEnterTransition = {
-            if (initialState.destination.isCollectionDestination()) {
+            if (shouldSuppressTransitions()) {
+                EnterTransition.None
+            } else if (initialState.destination.isCollectionDestination()) {
                 collectionFadeInTransition()
             } else {
                 fadeIn() + slideInHorizontally { -it }
             }
         },
         popExitTransition = {
-            fadeOut() + slideOutHorizontally { it }
+            if (shouldSuppressTransitions()) {
+                ExitTransition.None
+            } else {
+                fadeOut() + slideOutHorizontally { it }
+            }
         },
     ) {
         // Bottom bar destinations
@@ -188,11 +206,13 @@ fun AppNavigationGraph(
         libraryScreenGraph(
             innerPadding = innerPadding,
             navController = navController,
+            suppressTransitions = shouldSuppressTransitions,
         )
         // List screen graph
         listScreenGraph(
             innerPadding = innerPadding,
             navController = navController,
+            suppressTransitions = shouldSuppressTransitions,
         )
         // Login screen graph
         loginScreenGraph(

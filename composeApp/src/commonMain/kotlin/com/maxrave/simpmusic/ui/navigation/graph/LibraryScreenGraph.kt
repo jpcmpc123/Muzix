@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
@@ -16,12 +18,13 @@ import com.maxrave.simpmusic.ui.screen.library.LibraryHistoryScreen
 fun NavGraphBuilder.libraryScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
+    suppressTransitions: () -> Boolean = { false },
 ) {
     composable<LibraryDynamicPlaylistDestination>(
-        enterTransition = { collectionFadeInTransition() },
-        exitTransition = { collectionFadeOutTransition() },
-        popEnterTransition = { collectionFadeInTransition() },
-        popExitTransition = { collectionFadeOutTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<LibraryDynamicPlaylistDestination>()
         RootBackdropSurface {

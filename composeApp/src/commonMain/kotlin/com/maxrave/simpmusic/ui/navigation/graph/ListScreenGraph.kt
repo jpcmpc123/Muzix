@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,12 +31,13 @@ import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 fun NavGraphBuilder.listScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
+    suppressTransitions: () -> Boolean = { false },
 ) {
     composable<AlbumDestination>(
-        enterTransition = { collectionFadeInTransition() },
-        exitTransition = { collectionFadeOutTransition() },
-        popEnterTransition = { collectionFadeInTransition() },
-        popExitTransition = { collectionFadeOutTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<AlbumDestination>()
         RootBackdropSurface {
@@ -47,10 +50,10 @@ fun NavGraphBuilder.listScreenGraph(
         }
     }
     composable<ArtistDestination>(
-        enterTransition = { collectionFadeInTransition() },
-        exitTransition = { collectionFadeOutTransition() },
-        popEnterTransition = { collectionFadeInTransition() },
-        popExitTransition = { collectionFadeOutTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<ArtistDestination>()
         RootBackdropSurface {
@@ -63,10 +66,10 @@ fun NavGraphBuilder.listScreenGraph(
         }
     }
     composable<LocalPlaylistDestination>(
-        enterTransition = { collectionFadeInTransition() },
-        exitTransition = { collectionFadeOutTransition() },
-        popEnterTransition = { collectionFadeInTransition() },
-        popExitTransition = { collectionFadeOutTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
         RootBackdropSurface {
@@ -102,10 +105,10 @@ fun NavGraphBuilder.listScreenGraph(
         }
     }
     composable<PlaylistDestination>(
-        enterTransition = { collectionFadeInTransition() },
-        exitTransition = { collectionFadeOutTransition() },
-        popEnterTransition = { collectionFadeInTransition() },
-        popExitTransition = { collectionFadeOutTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<PlaylistDestination>()
         RootBackdropSurface {
