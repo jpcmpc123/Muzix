@@ -1,0 +1,7 @@
+## Animação de Entrada Suave em Playlists e Álbuns (v1.0.116)
+
+### Interface & Navegação (`Muzix`)
+- **Transições suaves ao abrir Playlists e Álbuns (Android + Desktop/JVM):** `ListScreenGraph.kt` passa a definir transições explícitas de entrada/saída (`fade` + `slide` com `CubicBezierEasing(0.22f, 1f, 0.36f, 1f)` e `FastOutSlowInEasing`, entrada `380 ms`/`340 ms`, saída `340 ms`/`260 ms`) em `AlbumDestination`, `LocalPlaylistDestination` e `PlaylistDestination`, substituindo o `spring` seco padrão do `NavHost`.
+- **Reveal pós-primeiro-frame e `Crossfade` suave:** `PlaylistScreen.kt`, `AlbumScreen.kt` e `LocalPlaylistScreen.kt` agora aplicam `Crossfade` com fundo preto (`240 ms`, `FastOutSlowInEasing`) e iniciam o fade-in do conteúdo (`Animatable` keyed no ID + `withFrameNanos` + `alpha` em `graphicsLayer` de `340 ms`, sem `scale`/`translationY`) apenas após o primeiro frame medido, evitando que o custo inicial de `LazyColumn`/shaders engula a animação.
+- **Spinner suavizado:** o indicador atrasado (`150 ms`) no estado `Loading` de `PlaylistScreen` e `AlbumScreen` agora entra e sai com `AnimatedVisibility` (`fadeIn(180)`/`fadeOut(120)`).
+- **Preservado da `v1.0.115`:** scrim/visual do cabeçalho, eliminação de piscada (`PlaylistLoadPhase`, `artworkIdentityKey`, `effectiveArtworkCrossfadeMs`, idempotência), fim do `W/Library: continuation` repetido e resiliência do `VISIONOS`/`headHttp403`.

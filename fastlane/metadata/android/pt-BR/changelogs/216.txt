@@ -1,0 +1,3 @@
+- Suaviza a animação de entrada ao abrir Playlists e Álbuns com transições de navegação explícitas (fade + slide em curva cubic-bezier) no lugar do spring seco padrão
+- Inicia o fade-in do conteúdo após o primeiro frame medido (Crossfade + reveal em alpha sem scale/translationY) e suaviza o spinner de carregamento atrasado
+- Mantém o scrim do cabeçalho, a eliminação de piscada e as melhorias da v1.0.115

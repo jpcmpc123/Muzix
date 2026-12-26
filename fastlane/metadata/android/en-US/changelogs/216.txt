@@ -1,0 +1,3 @@
+- Smooth entrance animation when opening Playlists and Albums with explicit cubic-bezier fade + slide navigation transitions instead of the harsh default spring
+- Start content fade-in after the first measured frame (240 ms Crossfade + 340 ms alpha reveal without scale/translationY) and fade the delayed loading spinner smoothly
+- Preserve the header scrim, zero-flicker behavior, and all v1.0.115 playback and Library fixes
