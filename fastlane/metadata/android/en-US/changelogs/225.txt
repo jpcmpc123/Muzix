@@ -1,0 +1,3 @@
+- Fixes VISIONOS strike cooldown (resets only after real active playback) and aligns User-Agent/probe headers to avoid 403 false positives.
+- Stops 8x HTTP 403 retry loops in TrackCachePreloader and WEB_CREATOR fallback loops that stalled crossfade under IP bot checks, plus adds a BravePipe bot-check cooldown.
+- Improves DNS outage fast-fail, speeds up album opening with background OMV->ATV upgrades, adds locale-aware TTL caching to PlaylistExtras (skipping LM), and wires onTrimMemory cleanup.

@@ -265,6 +265,18 @@ class SimpMusicApplication :
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
+            runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
+                runCatching { imageHttpClient.connectionPool.evictAll() }
+            }
+        }
+    }
+
     override fun onTerminate() {
         super.onTerminate()
 

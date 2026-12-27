@@ -544,11 +544,13 @@ class PlaylistViewModel(
                                     if (!nextCont.isNullOrEmpty()) {
                                         preloadRemainingContinuationInBackground(data.first.id, nextCont)
                                     }
-                                    loadPlaylistExtras(
-                                        playlistId = data.first.id,
-                                        extrasContinuation = data.first.extrasContinuation,
-                                        initialExtras = data.first.initialExtras,
-                                    )
+                                    if (data.first.id.removePrefix("VL") != "LM") {
+                                        loadPlaylistExtras(
+                                            playlistId = data.first.id,
+                                            extrasContinuation = data.first.extrasContinuation,
+                                            initialExtras = data.first.initialExtras,
+                                        )
+                                    }
                                 }
 
                                 else -> {

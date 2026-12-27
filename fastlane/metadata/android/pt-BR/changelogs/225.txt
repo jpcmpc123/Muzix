@@ -1,0 +1,3 @@
+- Corrige o cooldown do VISIONOS (reseta strikes apenas após reprodução real no player ativo) e alinha User-Agent/probe para evitar falsos positivos 403.
+- Elimina loops de 8x HTTP 403 no pré-carregamento em segundo plano e loops do WEB_CREATOR que travavam o crossfade sob bloqueio de IP, adicionando cooldown de bot no BravePipe.
+- Melhora a resiliência em quedas de DNS, acelera a abertura de álbuns com faixas OMV, adiciona cache TTL em PlaylistExtras (pulando LM) e ativa limpeza de memória em níveis altos de TrimMemory.
