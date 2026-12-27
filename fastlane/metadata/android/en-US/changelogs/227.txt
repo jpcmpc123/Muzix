@@ -1,0 +1,5 @@
+- Faster, more reliable playback: stream probe aligned with played itag (251/140 + cpn), no head=skip after rejection, and faster 403 fallback cut.
+- Fixed 50s retry loop during silent network drops in precache/ExoPlayer.
+- Stopped repeated getSongInfo timeouts on private uploads and hardened getLikeStatus network guards.
+- In-app APK updater now supports HTTP Range resume with automatic retries.
+- Reduced search suggestion error log noise and cleaned up AudioVolume jobs on service destroy.

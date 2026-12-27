@@ -713,7 +713,20 @@ class SearchViewModel(
                         }
 
                         is Resource.Error -> {
-                            log("Error fetching suggest queries: ${values.message}", LogLevel.ERROR)
+                            val msg = values.message.orEmpty()
+                            val isTransientNetwork =
+                                !com.maxrave.common.NetworkCoordinator.isOnline ||
+                                    msg.contains("Failed to connect", ignoreCase = true) ||
+                                    msg.contains("Unable to resolve host", ignoreCase = true) ||
+                                    msg.contains("timeout", ignoreCase = true) ||
+                                    msg.contains("timed out", ignoreCase = true) ||
+                                    msg.contains("offline", ignoreCase = true) ||
+                                    msg.contains("ConnectException", ignoreCase = true) ||
+                                    msg.contains("UnknownHostException", ignoreCase = true)
+                            log(
+                                "Error fetching suggest queries: $msg",
+                                if (isTransientNetwork) LogLevel.DEBUG else LogLevel.WARN,
+                            )
                         }
                     }
                 }

@@ -1,0 +1,5 @@
+- Playback mais rápido e estável: probe alinhado ao itag real (251/140 + cpn), fim do head=skip pós-rejeição e corte da cascata de 403.
+- Fim do loop de 50 s em quedas silenciosas de rede no precache/ExoPlayer.
+- Fim dos timeouts repetidos de getSongInfo em uploads privados e proteção de rede em getLikeStatus.
+- Atualizador interno (InAppUpdater) agora retoma downloads de APK via HTTP Range com 4 tentativas.
+- Limpeza de logs de sugestões e cancelamento limpo de AudioVolume no onDestroy.
