@@ -2,8 +2,8 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.125`** (`versionCode = 225`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` (atualizado na `v1.0.125`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.126`** (`versionCode = 226`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (sem alterações na `v1.0.126`; último commit `7d44935` da `v1.0.125`).
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.114`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER`, `TVHTML5`/`WEB_CREATOR` em `www.youtube.com` + `Origin`/`SAPISIDHASH(1P/3P)`, `sts` real do Faraday no `WEB_REMIX`, Opção A (`web == OK`), anti-loop `STATE_FAILED` na `LM`, paleta dinâmica descongelada, preview de letra com contraste branco, limpeza/watchdog `> 60 min`, debounce cache-first `550 ms`, cooldown `HTTP 429` e correção de idioma misturado (`syncYouTubeLocale`, metadados localizados no Room preservando campos/downloads, `computeLibraryPlaylistsCacheHash`, `DesktopApp` BCP-47 + `key(selectedLanguage)`).
@@ -11,13 +11,8 @@
 - **`v1.0.115` — P2 Sem Piscada em Álbuns e Playlists (`Muzix`):** `PlaylistScreen` usa enum estável `PlaylistLoadPhase`; `PlaylistViewModel.getData` e `AlbumViewModel.updateBrowseId` são idempotentes; Hero/paleta comparam por `artworkIdentityKey`; `effectiveArtworkCrossfadeMs` zera `crossfade` em hit de RAM; `launchSingleTop = true`.
 - **`v1.0.115` — P3 Biblioteca Sem `W/Library: continuation` Repetido (`Muzix`):** `LibraryViewModel.youtubeLoggedIn` e `localTrackingEnabled` em `StateFlow`; removido `clearYouTubePlaylist()` de `LibraryScreen`; `syncExistingPlaylistSummaries` compara capas por `artworkIdentityKey`.
 - **`v1.0.116`–`v1.0.124` — UX de Navegação, Player e Topo das Capas (`Muzix`):** transição fade pura YouTube Music em Álbuns/Playlists/Artistas (`AppNavigationGraph.kt`, `ListScreenGraph.kt`, `LibraryScreenGraph.kt`), draw-phase reveal curtain (`260 ms`), seta voltar unificada, `<N> músicas` via `Res.plurals.liked_songs_count`, duração estável em playlists longas, minimização suave sem flash da tela anterior (`suppressTransitions` + `onBeforeDismiss`), degradê escuro `artworkTopScrimBrush` no topo das capas e botões superiores transparentes sem fundo cinza/glass.
-- **`v1.0.125` — Estabilização de Playback (`VISIONOS`, `WEB_CREATOR`, `BravePipe`), Preloader, DNS e Performance (`core` + `Muzix`):**
-  - `DirectAudioFastPathState`: `markTrusted` não apaga mais strike pendente nem reativa `head=skip` enquanto houver strike ativo na janela de 5 min; novo `confirmPlayback` disparado pelo player ativo principal (`CrossfadeExoPlayerAdapter` + `JvmMediaPlayerHandlerImpl`) somente para faixas do `VISIONOS`. `OkHttpDataSource` alinhado com `USER_AGENT_WEB`, probe `bytes=0-1023`, removido `&range=0-$clen` redundante em `StreamRepositoryImpl.kt`.
-  - `TrackCachePreloader`: aborta imediatamente em `HTTP 403/401/404/410/400`, chama `onStreamRejected` + `invalidateFormatIfUrlMatches` (proteção contra race condition).
-  - `DirectFallbackClientHealth` + `Extractor.{android,jvm}.kt`: anti-loop por faixa + cooldown curto (`90 s`) para `WEB_CREATOR` sem afetar `TVHTML5`/`TVHTML5_DOWNGRADED`; `BravePipe` com cooldown de `90 s` em `LOGIN_REQUIRED` (bot check), resetado em `network_switched`; `StreamHealthRegistry.clearBotCheck()` só limpa em playback anônimo confirmado ou `clearExtractorTrust()`.
-  - `NetworkCoordinator.recordOfflineOrDnsError` (somente hosts oficiais YouTube, nunca `pipepipe.dev`), fast-fail de DNS em `Media3ServiceModule` (sem espera extra de `4,5 s`) e circuit breaker curto (`30 s`) em `SongRepositoryImpl.getSongInfo`.
-  - Upgrade `OMV → ATV` em `YouTube.album()` assíncrono deduplicado por `browseId`; `PlaylistExtras` pula `LM` e usa cache em memória de `5 min` keyed por idioma/sessão (`PlaylistRepositoryImpl` + `PlaylistViewModel`); `MediaServiceHandlerImpl.onTrimMemory` conectado ao `CrossfadeExoPlayerAdapter` e `SimpMusicApplication.onTrimMemory` limpando Coil apenas em `TRIM_MEMORY_BACKGROUND`/`TRIM_MEMORY_RUNNING_CRITICAL`; deduplicação de `netscapeCookie` no cold start (`CommonRepositoryImpl`).
-  - Release: `gradle/libs.versions.toml`, `changelogs/1.0.125/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/225.txt`.
+- **`v1.0.125` — Estabilização de Playback (`VISIONOS`, `WEB_CREATOR`, `BravePipe`), Preloader, DNS e Performance (`core` + `Muzix`):** `DirectAudioFastPathState` + `confirmPlayback`, alinhamento `USER_AGENT_WEB` + probe `bytes=0-1023`, `TrackCachePreloader` sem loop 8×403 + `invalidateFormatIfUrlMatches`, `DirectFallbackClientHealth` anti-loop `WEB_CREATOR` + cooldown `90 s` no `BravePipe`, `NetworkCoordinator.recordOfflineOrDnsError` (somente hosts YouTube) + fast-fail DNS + circuit breaker `getSongInfo`, upgrade `OMV → ATV` assíncrono em `YouTube.album()`, cache `5 min` + skip `LM` em `PlaylistExtras`, `onTrimMemory` (Media3 + Coil seletivo) e deduplicação de `netscapeCookie`.
+- **`v1.0.126` — Pausa Mínima de `200 ms` no Fade de Álbuns e Playlists (`Muzix`):** `PlaylistScreen.kt`, `AlbumScreen.kt` e `LocalPlaylistScreen.kt` seguram a cortina preta com a seta voltar por no mínimo `200 ms` desde a entrada na tela (`TimeSource.Monotonic`) antes do fade-in (`260 ms`), sem adicionar espera extra quando o carregamento de rede já ultrapassou `200 ms`. Release: `gradle/libs.versions.toml`, `changelogs/1.0.126/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/226.txt`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
@@ -30,7 +25,7 @@
 - **Gradle local (`/tmp/mb`):** manter `/tmp/mb-core` com `core-optimizations.patch` aplicado e `/home/antigravity/jpcmpc123/core` limpo.
 
 ## Bugs ou pendências em aberto
-- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.125`.
+- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.126`.
 - Falha pré-existente não relacionada em `:data:jvmTest`: `BrowserCookieTest.selectsHeaderCookiesByHostPathAndExpiry`.
 
 ## Próximo passo exato

@@ -1,0 +1,1 @@
+- Álbuns, Playlists e Playlists Locais agora mantêm a tela preta com a seta voltar por no mínimo 200 ms antes do fade-in do conteúdo (ritmo estilo YouTube Music), sem somar espera extra em carregamentos de rede.

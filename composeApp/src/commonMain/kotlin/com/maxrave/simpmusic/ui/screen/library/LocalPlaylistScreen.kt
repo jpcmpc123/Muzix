@@ -514,6 +514,7 @@ fun LocalPlaylistScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
+    val screenEnteredMark = remember(id) { kotlin.time.TimeSource.Monotonic.markNow() }
     val revealScrimAlpha = remember(id) { Animatable(1f) }
     var showRevealCurtain by remember(id) { mutableStateOf(true) }
     val isReadyToReveal = localEffectiveLoadState == LocalPlaylistState.PlaylistLoadState.Success
@@ -523,6 +524,10 @@ fun LocalPlaylistScreen(
         // behind the black curtain so every frame of the fade runs in the draw phase only.
         withFrameNanos { }
         withFrameNanos { }
+        val remainingHoldMs = 200L - screenEnteredMark.elapsedNow().inWholeMilliseconds
+        if (remainingHoldMs > 0L) {
+            delay(remainingHoldMs)
+        }
         revealScrimAlpha.animateTo(
             targetValue = 0f,
             animationSpec =

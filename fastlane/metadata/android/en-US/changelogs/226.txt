@@ -1,0 +1,1 @@
+- Albums, Playlists, and Local Playlists now hold the black curtain with the back arrow for at least 200 ms before fading in content (YouTube Music fade-through rhythm), without adding extra wait on slower network loads.

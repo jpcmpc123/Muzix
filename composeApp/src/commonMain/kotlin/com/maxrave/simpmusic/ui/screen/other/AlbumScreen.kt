@@ -356,6 +356,7 @@ fun AlbumScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
+    val screenEnteredMark = remember(browseId) { kotlin.time.TimeSource.Monotonic.markNow() }
     val revealScrimAlpha = remember(browseId) { Animatable(1f) }
     var showRevealCurtain by remember(browseId) { mutableStateOf(true) }
     val isReadyToReveal = effectiveLoadState == LocalPlaylistState.PlaylistLoadState.Success
@@ -365,6 +366,10 @@ fun AlbumScreen(
         // behind the black curtain so every frame of the fade runs in the draw phase only.
         withFrameNanos { }
         withFrameNanos { }
+        val remainingHoldMs = 200L - screenEnteredMark.elapsedNow().inWholeMilliseconds
+        if (remainingHoldMs > 0L) {
+            kotlinx.coroutines.delay(remainingHoldMs)
+        }
         revealScrimAlpha.animateTo(
             targetValue = 0f,
             animationSpec =
