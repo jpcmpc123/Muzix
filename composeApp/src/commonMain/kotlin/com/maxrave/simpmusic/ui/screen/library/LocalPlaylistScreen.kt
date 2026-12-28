@@ -99,6 +99,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -127,7 +128,6 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
-import com.maxrave.simpmusic.extension.artworkTopScrimBrush
 import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
@@ -139,7 +139,10 @@ import com.maxrave.simpmusic.ui.component.AddSongToPlaylistRow
 import com.maxrave.simpmusic.ui.component.AddSongToPlaylistSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.CollectionPinnedBackButton
+import com.maxrave.simpmusic.ui.component.CollectionPinnedTopBar
 import com.maxrave.simpmusic.ui.component.CollectionRevealCurtain
+import com.maxrave.simpmusic.ui.component.isCollectionTopBarCollapsed
 import com.maxrave.simpmusic.ui.component.rememberCollectionRevealState
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.DraggableItem
@@ -248,15 +251,9 @@ fun LocalPlaylistScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
-    }
     val downloadState by viewModel.uiState.map { it.downloadState }.collectAsStateWithLifecycle(
         initialValue = DownloadState.STATE_NOT_DOWNLOADED,
     )
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var shouldShowSuggestions by rememberSaveable { mutableStateOf(true) }
 
     val selectionState = rememberSongSelectionState()
@@ -368,9 +365,6 @@ fun LocalPlaylistScreen(
             !uiState.ytPlaylistId.isNullOrEmpty() &&
             uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced
     }
-    LaunchedEffect(key1 = firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
-    }
     val paletteState = rememberPaletteState()
     val hazeState = rememberHazeState()
     var bitmap by remember {
@@ -464,6 +458,20 @@ fun LocalPlaylistScreen(
     // dividers, the blurred top bar — is shared by both.
     val screenInfo = getScreenSizeInfo()
     val isPortrait = screenInfo.wDP < screenInfo.hDP
+    val density = LocalDensity.current
+    val topBarCollapseThresholdPx =
+        with(density) {
+            if (isPortrait) ((screenInfo.hDP / 2f) * 0.80f).dp.roundToPx() else 180.dp.roundToPx()
+        }
+    val isTopBarCollapsed by remember(topBarCollapseThresholdPx) {
+        derivedStateOf {
+            isCollectionTopBarCollapsed(
+                firstVisibleItemIndex = lazyState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = lazyState.firstVisibleItemScrollOffset,
+                collapseThresholdPx = topBarCollapseThresholdPx,
+            )
+        }
+    }
     // Apple Music-style page background. When the playlist has real artwork we pick a vivid
     // swatch from its palette (getColorFromPalette). Many local playlists have NO artwork —
     // AsyncImage shows the title placeholder and onSuccess never fires, so the palette stays
@@ -682,24 +690,6 @@ fun LocalPlaylistScreen(
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
-                                    // Smooth top fade for status bar legibility and clean top-bar icons on bright artwork.
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.TopCenter)
-                                                .drawWithCache {
-                                                    val topScrimBrush = artworkTopScrimBrush()
-                                                    onDrawBehind { drawRect(topScrimBrush) }
-                                                },
-                                    ) {
-                                        Spacer(
-                                            modifier =
-                                                Modifier
-                                                    .windowInsetsPadding(WindowInsets.statusBars)
-                                                    .height(92.dp),
-                                        )
-                                    }
                                     // Scrim spans 70% of the artwork (not a fixed 200dp): the shorter the
                                     // ramp, the steeper the alpha, and a steep ramp is what makes the fade
                                     // read as an edge. See artworkScrimBrush for the curve itself.
@@ -762,49 +752,6 @@ fun LocalPlaylistScreen(
                                             color = Color(0xC4FFFFFF),
                                             textAlign = TextAlign.Center,
                                         )
-                                    }
-                                }
-                                // Right action buttons overlay on artwork top
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.TopCenter)
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                                            .windowInsetsPadding(WindowInsets.statusBars),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Spacer(Modifier.weight(1f))
-                                    Row(
-                                        modifier = Modifier.height(48.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        // AI Suggest — only when synced with YouTube
-                                        if (shouldShowSuggestButton) {
-                                            AnimatedSuggestIconButton(
-                                                onClick = {
-                                                    shouldShowSuggestions = !shouldShowSuggestions
-                                                },
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { showSearchBar = true },
-                                        ) {
-                                            Icon(
-                                                imageVector = SimpIcons.Search,
-                                                contentDescription = "Search in playlist",
-                                                tint = Color.White,
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = onPlaylistMoreClick,
-                                        ) {
-                                            Icon(
-                                                imageVector = SimpIcons.MoreVert,
-                                                contentDescription = "More",
-                                                tint = Color.White,
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -1059,43 +1006,6 @@ fun LocalPlaylistScreen(
                                                 }
                                             }
                                         }
-                                    }
-                                }
-                                // Top-right action overlays over the strip the column reserved.
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.TopEnd)
-                                            .windowInsetsPadding(WindowInsets.statusBars)
-                                            .padding(end = 32.dp, top = 16.dp)
-                                            .height(48.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // AI Suggest — only when synced with YouTube
-                                    if (shouldShowSuggestButton) {
-                                        AnimatedSuggestIconButton(
-                                            onClick = {
-                                                shouldShowSuggestions = !shouldShowSuggestions
-                                            },
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { showSearchBar = true },
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.Search,
-                                            contentDescription = "Search in playlist",
-                                            tint = Color.White,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = onPlaylistMoreClick,
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.MoreVert,
-                                            contentDescription = "More",
-                                            tint = Color.White,
-                                        )
                                     }
                                 }
                             }
@@ -1762,40 +1672,40 @@ fun LocalPlaylistScreen(
             },
         )
     }
-    AnimatedVisibility(
-        visible = shouldHideTopBar && !selectionState.isActive,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
-    ) {
-        TopAppBar(
-            windowInsets =
-                TopAppBarDefaults.windowInsets.exclude(
-                    TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                ),
-            title = {
-                Text(
-                    text = uiState.title,
-                    style = typo().titleMedium,
-                )
-            },
-            navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SimpIcons.ArrowBackIosNew,
-                        Modifier
-                            .size(32.dp),
-                        true,
-                    ) {
-                        navController.navigateUp()
-                    }
+    if (!showSearchBar && !selectionState.isActive) {
+        CollectionPinnedTopBar(
+            title = uiState.title,
+            isPortrait = isPortrait,
+            isCollapsed = isTopBarCollapsed,
+            showTopScrim = isPortrait,
+            modifier = Modifier.align(Alignment.TopCenter),
+            actions = {
+                if (shouldShowSuggestButton) {
+                    AnimatedSuggestIconButton(
+                        onClick = {
+                            shouldShowSuggestions = !shouldShowSuggestions
+                        },
+                    )
+                }
+                IconButton(
+                    onClick = { showSearchBar = true },
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.Search,
+                        contentDescription = "Search in playlist",
+                        tint = Color.White,
+                    )
+                }
+                IconButton(
+                    onClick = onPlaylistMoreClick,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.MoreVert,
+                        contentDescription = "More",
+                        tint = Color.White,
+                    )
                 }
             },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            modifier =
-                Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
         )
     }
             }
@@ -1803,27 +1713,12 @@ fun LocalPlaylistScreen(
         if (revealState.canMountContent && revealState.showRevealCurtain) {
             CollectionRevealCurtain(scrimAlpha = revealState.scrimAlpha)
         }
-        if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && localEffectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
-            IconButton(
+        if (!showSearchBar && !selectionState.isActive && localEffectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
+            CollectionPinnedBackButton(
+                isPortrait = isPortrait,
                 onClick = { navController.navigateUp() },
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .then(
-                            if (isPortrait) {
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            } else {
-                                Modifier.padding(start = 24.dp, top = 12.dp)
-                            },
-                        ).windowInsetsPadding(WindowInsets.statusBars)
-                        .size(48.dp),
-            ) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBackIosNew,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                )
-            }
+                modifier = Modifier.align(Alignment.TopStart),
+            )
         }
     }
 }

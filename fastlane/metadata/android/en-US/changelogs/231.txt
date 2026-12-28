@@ -1,0 +1,2 @@
+- YouTube Music-style pinned top bar for albums and playlists: back, search, and more stay fixed in place and smoothly turn solid black with the title when scrolling.
+- Removed top heart button from albums and playlists and darkened the pinned top artwork gradient.

@@ -122,7 +122,10 @@ import com.maxrave.simpmusic.ui.component.AddSongToPlaylistRow
 import com.maxrave.simpmusic.ui.component.AddSongToPlaylistSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.CollectionPinnedBackButton
+import com.maxrave.simpmusic.ui.component.CollectionPinnedTopBar
 import com.maxrave.simpmusic.ui.component.CollectionRevealCurtain
+import com.maxrave.simpmusic.ui.component.isCollectionTopBarCollapsed
 import com.maxrave.simpmusic.ui.component.rememberCollectionRevealState
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.EndOfPage
@@ -244,12 +247,6 @@ fun PlaylistScreen(
     var showAddSongSheet by rememberSaveable { mutableStateOf(false) }
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
-    }
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
     val selectionState = rememberSongSelectionState()
@@ -378,9 +375,6 @@ fun PlaylistScreen(
             viewModel.getData(id)
         }
     }
-    LaunchedEffect(key1 = firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
-    }
     val paletteState = rememberPaletteState()
     var bitmap by remember(id) {
         mutableStateOf<ImageBitmap?>(null)
@@ -503,6 +497,25 @@ fun PlaylistScreen(
     // dividers, the blurred top bar — is shared by both.
     val screenInfo = getScreenSizeInfo()
     val isPortrait = screenInfo.wDP < screenInfo.hDP
+    val density = LocalDensity.current
+    val isLikedPlaylist = isLikedMusicPlaylistId(id)
+    val topBarCollapseThresholdPx =
+        with(density) {
+            when {
+                !isPortrait -> 180.dp.roundToPx()
+                isLikedPlaylist -> 220.dp.roundToPx()
+                else -> ((screenInfo.hDP / 2f) * 0.80f).dp.roundToPx()
+            }
+        }
+    val isTopBarCollapsed by remember(topBarCollapseThresholdPx) {
+        derivedStateOf {
+            isCollectionTopBarCollapsed(
+                firstVisibleItemIndex = lazyState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = lazyState.firstVisibleItemScrollOffset,
+                collapseThresholdPx = topBarCollapseThresholdPx,
+            )
+        }
+    }
     val dominantColor = listColors.firstOrNull() ?: Color.Black
     // Apple Music-style page background from the artwork's dominant tone, held and faded (see UIExt.rememberPaletteColor).
     val mutedPaletteBgState = rememberPaletteColorState(paletteState.palette)
@@ -688,24 +701,6 @@ fun PlaylistScreen(
                                                         },
                                                         modifier = Modifier.fillMaxSize(),
                                                     )
-                                                    // Smooth top fade for status bar legibility and clean top-bar icons on bright artwork.
-                                                    Box(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .align(Alignment.TopCenter)
-                                                                .drawWithCache {
-                                                                    val topScrimBrush = artworkTopScrimBrush()
-                                                                    onDrawBehind { drawRect(topScrimBrush) }
-                                                                },
-                                                    ) {
-                                                        Spacer(
-                                                            modifier =
-                                                                Modifier
-                                                                    .windowInsetsPadding(WindowInsets.statusBars)
-                                                                    .height(92.dp),
-                                                        )
-                                                    }
                                                     // Scrim spans 70% of the artwork (not a fixed 200dp): the
                                                     // shorter the ramp, the steeper the alpha, and a steep ramp
                                                     // is what makes the fade read as an edge. See
@@ -784,53 +779,6 @@ fun PlaylistScreen(
                                                             color = Color(0xC4FFFFFF),
                                                             textAlign = TextAlign.Center,
                                                         )
-                                                    }
-                                                }
-                                                // Heart + Search + More overlays on artwork top
-                                                Row(
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.TopCenter)
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                                                            .windowInsetsPadding(WindowInsets.statusBars),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Spacer(Modifier.weight(1f))
-                                                    Row(
-                                                        modifier = Modifier.height(48.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        if (!data.isRadio) {
-                                                            Box(
-                                                                modifier = Modifier.size(48.dp),
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                HeartCheckBox(
-                                                                    size = 28,
-                                                                    checked = liked,
-                                                                    onStateChange = {
-                                                                        viewModel.onUIEvent(PlaylistUIEvent.Favorite)
-                                                                    },
-                                                                )
-                                                            }
-                                                        }
-                                                        IconButton(
-                                                            onClick = {
-                                                                showSearchBar = !showSearchBar
-                                                            },
-                                                        ) {
-                                                            Icon(SimpIcons.Search, null, tint = Color.White)
-                                                        }
-                                                        IconButton(
-                                                            onClick = onPlaylistMoreClick,
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = SimpIcons.MoreVert,
-                                                                contentDescription = "More",
-                                                                tint = Color.White,
-                                                            )
-                                                        }
                                                     }
                                                 }
                                             }
@@ -1102,47 +1050,6 @@ fun PlaylistScreen(
                                                                 }
                                                             }
                                                         }
-                                                    }
-                                                }
-                                                // Top-right action overlays over the strip the column reserved.
-                                                Row(
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .windowInsetsPadding(WindowInsets.statusBars)
-                                                            .padding(end = 32.dp, top = 16.dp)
-                                                            .height(48.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    if (!data.isRadio) {
-                                                        Box(
-                                                            modifier = Modifier.size(48.dp),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            HeartCheckBox(
-                                                                size = 28,
-                                                                checked = liked,
-                                                                onStateChange = {
-                                                                    viewModel.onUIEvent(PlaylistUIEvent.Favorite)
-                                                                },
-                                                            )
-                                                        }
-                                                    }
-                                                    IconButton(
-                                                        onClick = {
-                                                            showSearchBar = !showSearchBar
-                                                        },
-                                                    ) {
-                                                        Icon(SimpIcons.Search, null, tint = Color.White)
-                                                    }
-                                                    IconButton(
-                                                        onClick = onPlaylistMoreClick,
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = SimpIcons.MoreVert,
-                                                            contentDescription = "More",
-                                                            tint = Color.White,
-                                                        )
                                                     }
                                                 }
                                             }
@@ -1692,42 +1599,13 @@ fun PlaylistScreen(
                         },
                     )
                 }
-                AnimatedVisibility(
-                    visible = shouldHideTopBar && !showSearchBar && !selectionState.isActive,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
-                ) {
-                    TopAppBar(
-                        windowInsets =
-                            TopAppBarDefaults.windowInsets.exclude(
-                                TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                            ),
-                        title = {
-                            Text(
-                                text = data.title,
-                                style = typo().titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(
-                                            align = Alignment.CenterVertically,
-                                        ),
-                            )
-                        },
-                        navigationIcon = {
-                            Box(Modifier.padding(horizontal = 5.dp)) {
-                                RippleIconButton(
-                                    SimpIcons.ArrowBackIosNew,
-                                    Modifier
-                                        .size(32.dp),
-                                    true,
-                                ) {
-                                    navController.navigateUp()
-                                }
-                            }
-                        },
+                if (!showSearchBar && !selectionState.isActive) {
+                    CollectionPinnedTopBar(
+                        title = data.title,
+                        isPortrait = isPortrait,
+                        isCollapsed = isTopBarCollapsed,
+                        showTopScrim = isPortrait,
+                        modifier = Modifier.align(Alignment.TopCenter),
                         actions = {
                             IconButton(
                                 onClick = {
@@ -1736,13 +1614,16 @@ fun PlaylistScreen(
                             ) {
                                 Icon(SimpIcons.Search, null, tint = Color.White)
                             }
+                            IconButton(
+                                onClick = onPlaylistMoreClick,
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.MoreVert,
+                                    contentDescription = "More",
+                                    tint = Color.White,
+                                )
+                            }
                         },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                            ),
-                        modifier =
-                            Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
                     )
                 }
             }
@@ -1779,27 +1660,12 @@ fun PlaylistScreen(
         if (revealState.canMountContent && revealState.showRevealCurtain) {
             CollectionRevealCurtain(scrimAlpha = revealState.scrimAlpha)
         }
-        if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && effectiveLoadPhase != PlaylistLoadPhase.Error) {
-            IconButton(
+        if (!showSearchBar && !selectionState.isActive && effectiveLoadPhase != PlaylistLoadPhase.Error) {
+            CollectionPinnedBackButton(
+                isPortrait = isPortrait,
                 onClick = { navController.navigateUp() },
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .then(
-                            if (isPortrait) {
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            } else {
-                                Modifier.padding(start = 24.dp, top = 12.dp)
-                            },
-                        ).windowInsetsPadding(WindowInsets.statusBars)
-                        .size(48.dp),
-            ) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBackIosNew,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                )
-            }
+                modifier = Modifier.align(Alignment.TopStart),
+            )
         }
     }
 }
@@ -2120,34 +1986,6 @@ private fun LikedMusicPlaylistHeader(
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // Top action overlays (Search + More only, no Heart on LM).
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .windowInsetsPadding(WindowInsets.statusBars),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.weight(1f))
-            Row(
-                modifier = Modifier.height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onSearchClick) {
-                    Icon(SimpIcons.Search, null, tint = Color.White)
-                }
-                IconButton(onClick = onMoreClick) {
-                    Icon(
-                        imageVector = SimpIcons.MoreVert,
-                        contentDescription = "More",
-                        tint = Color.White,
-                    )
                 }
             }
         }

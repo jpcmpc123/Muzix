@@ -1,0 +1,2 @@
+- Barra superior estilo YouTube Music em álbuns e playlists: fica fixa com voltar, pesquisar e 3 pontinhos sem mudar de posição, tornando-se preta com o título ao subir a página.
+- Removido o botão de coração do topo de álbuns e playlists e escurecido o degradê superior das capas.

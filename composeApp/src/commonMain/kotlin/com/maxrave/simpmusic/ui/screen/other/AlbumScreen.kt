@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,14 +88,16 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
-import com.maxrave.simpmusic.extension.artworkTopScrimBrush
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.rememberPaletteColorState
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.CollectionPinnedBackButton
+import com.maxrave.simpmusic.ui.component.CollectionPinnedTopBar
 import com.maxrave.simpmusic.ui.component.CollectionRevealCurtain
+import com.maxrave.simpmusic.ui.component.isCollectionTopBarCollapsed
 import com.maxrave.simpmusic.ui.component.rememberCollectionRevealState
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.EndOfPage
@@ -199,15 +202,6 @@ fun AlbumScreen(
     }
 
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf {
-            lazyState.firstVisibleItemIndex == 0
-        }
-    }
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(key1 = firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
-    }
     val paletteState = rememberPaletteState()
     val hazeState =
         rememberHazeState()
@@ -328,6 +322,20 @@ fun AlbumScreen(
     // dividers, the blurred top bar — is shared by both.
     val screenInfo = getScreenSizeInfo()
     val isPortrait = screenInfo.wDP < screenInfo.hDP
+    val density = LocalDensity.current
+    val topBarCollapseThresholdPx =
+        with(density) {
+            if (isPortrait) ((screenInfo.hDP / 2f) * 0.80f).dp.roundToPx() else 180.dp.roundToPx()
+        }
+    val isTopBarCollapsed by remember(topBarCollapseThresholdPx) {
+        derivedStateOf {
+            isCollectionTopBarCollapsed(
+                firstVisibleItemIndex = lazyState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = lazyState.firstVisibleItemScrollOffset,
+                collapseThresholdPx = topBarCollapseThresholdPx,
+            )
+        }
+    }
     val dominantColor = uiState.colors.firstOrNull() ?: Color.Black
     // Apple Music-style page background from the artwork's dominant tone, held and faded (see UIExt.rememberPaletteColor).
     val mutedPaletteBgState = rememberPaletteColorState(paletteState.palette)
@@ -442,24 +450,6 @@ fun AlbumScreen(
                                                     },
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
-                                                // Smooth top fade for status bar legibility and clean top-bar icons on bright artwork.
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .align(Alignment.TopCenter)
-                                                            .drawWithCache {
-                                                                val topScrimBrush = artworkTopScrimBrush()
-                                                                onDrawBehind { drawRect(topScrimBrush) }
-                                                            },
-                                                ) {
-                                                    Spacer(
-                                                        modifier =
-                                                            Modifier
-                                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                                .height(92.dp),
-                                                    )
-                                                }
                                                 // Subtle bottom gradient — keeps artwork visible behind
                                                 // the title text and blends artwork edge seamlessly into
                                                 // the muted palette page background (Apple Music style).
@@ -533,38 +523,6 @@ fun AlbumScreen(
                                                         style = typo().bodyMedium,
                                                         color = Color(0xC4FFFFFF),
                                                         textAlign = TextAlign.Center,
-                                                    )
-                                                }
-                                            }
-                                            // Heart + More overlays on artwork top
-                                            Row(
-                                                modifier =
-                                                    Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .padding(12.dp)
-                                                        .windowInsetsPadding(WindowInsets.statusBars)
-                                                        .height(48.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.size(48.dp),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    HeartCheckBox(
-                                                        size = 28,
-                                                        checked = uiState.liked,
-                                                        onStateChange = {
-                                                            viewModel.setAlbumLike()
-                                                        },
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = { albumBottomSheetShow = true },
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.MoreVert,
-                                                        contentDescription = "More",
-                                                        tint = Color.White,
                                                     )
                                                 }
                                             }
@@ -828,38 +786,6 @@ fun AlbumScreen(
                                                             }
                                                         }
                                                     }
-                                                }
-                                            }
-                                            // Top-right action overlays over the strip the column reserved.
-                                            Row(
-                                                modifier =
-                                                    Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .windowInsetsPadding(WindowInsets.statusBars)
-                                                        .padding(end = 32.dp, top = 16.dp)
-                                                        .height(48.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.size(48.dp),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    HeartCheckBox(
-                                                        size = 28,
-                                                        checked = uiState.liked,
-                                                        onStateChange = {
-                                                            viewModel.setAlbumLike()
-                                                        },
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = { albumBottomSheetShow = true },
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.MoreVert,
-                                                        contentDescription = "More",
-                                                        tint = Color.White,
-                                                    )
                                                 }
                                             }
                                         }
@@ -1142,44 +1068,24 @@ fun AlbumScreen(
                     scrollState = lazyState,
                     modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
                 )
-                AnimatedVisibility(
-                    visible = shouldHideTopBar && !selectionState.isActive,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
-                ) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = uiState.title,
-                                style = typo().titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(
-                                            align = Alignment.CenterVertically,
-                                        ),
-                            )
-                        },
-                        navigationIcon = {
-                            Box(Modifier.padding(horizontal = 5.dp)) {
-                                RippleIconButton(
-                                    SimpIcons.ArrowBackIosNew,
-                                    Modifier
-                                        .size(32.dp),
-                                    true,
-                                ) {
-                                    navController.navigateUp()
-                                }
+                if (!selectionState.isActive) {
+                    CollectionPinnedTopBar(
+                        title = uiState.title,
+                        isPortrait = isPortrait,
+                        isCollapsed = isTopBarCollapsed,
+                        showTopScrim = isPortrait,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        actions = {
+                            IconButton(
+                                onClick = { albumBottomSheetShow = true },
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.MoreVert,
+                                    contentDescription = "More",
+                                    tint = Color.White,
+                                )
                             }
                         },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                            ),
-                        modifier =
-                            Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
                     )
                 }
                 AnimatedVisibility(
@@ -1357,27 +1263,12 @@ fun AlbumScreen(
         if (revealState.canMountContent && revealState.showRevealCurtain) {
             CollectionRevealCurtain(scrimAlpha = revealState.scrimAlpha)
         }
-        if (!shouldHideTopBar && !selectionState.isActive && effectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
-            IconButton(
+        if (!selectionState.isActive && effectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
+            CollectionPinnedBackButton(
+                isPortrait = isPortrait,
                 onClick = { navController.navigateUp() },
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .then(
-                            if (isPortrait) {
-                                Modifier.padding(12.dp)
-                            } else {
-                                Modifier.padding(start = 24.dp, top = 12.dp)
-                            },
-                        ).windowInsetsPadding(WindowInsets.statusBars)
-                        .size(48.dp),
-            ) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBackIosNew,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                )
-            }
+                modifier = Modifier.align(Alignment.TopStart),
+            )
         }
     }
 }
