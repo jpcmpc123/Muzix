@@ -1,0 +1,2 @@
+- Álbuns, Playlists e Playlists Locais agora mantêm 300 ms reais de tela preta com a seta voltar após o fadeOut da tela anterior (450 ms no total), garantindo o mesmo ritmo consistente na 1ª abertura e nas reaberturas em cache.
+- Spinner de carregamento adiado para 450 ms para não piscar durante a pausa no preto.

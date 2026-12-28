@@ -529,7 +529,9 @@ fun PlaylistScreen(
         // behind the black curtain so every frame of the fade runs in the draw phase only.
         withFrameNanos { }
         withFrameNanos { }
-        val remainingHoldMs = 200L - screenEnteredMark.elapsedNow().inWholeMilliseconds
+        // 150ms outgoing screen fade-out + 300ms pure black screen with back arrow so cached
+        // and cold opens feel identical.
+        val remainingHoldMs = 450L - screenEnteredMark.elapsedNow().inWholeMilliseconds
         if (remainingHoldMs > 0L) {
             kotlinx.coroutines.delay(remainingHoldMs)
         }
@@ -1764,7 +1766,7 @@ fun PlaylistScreen(
             PlaylistLoadPhase.Loading -> {
                 var showSpinner by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(150L)
+                    kotlinx.coroutines.delay(450L)
                     showSpinner = true
                 }
                 Box(

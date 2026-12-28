@@ -1,0 +1,2 @@
+- Albums, Playlists, and Local Playlists now hold a consistent 300 ms of pure black screen with the back arrow after the outgoing screen fades out (450 ms total), keeping cold and cached opens identical.
+- Delayed loading spinner appearance to 450 ms so it never flashes during the black hold.
