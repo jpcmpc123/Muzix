@@ -43,14 +43,12 @@ fun NavGraphBuilder.listScreenGraph(
     ) { entry ->
         val data = entry.toRoute<AlbumDestination>()
         val isNavEnterSettled by rememberIsNavEnterSettled(transition)
-        RootBackdropSurface {
-            ForceDarkContent {
-                AlbumScreen(
-                    browseId = data.browseId,
-                    navController = navController,
-                    isNavEnterSettled = isNavEnterSettled,
-                )
-            }
+        ForceDarkContent {
+            AlbumScreen(
+                browseId = data.browseId,
+                navController = navController,
+                isNavEnterSettled = isNavEnterSettled,
+            )
         }
     }
     composable<ArtistDestination>(
@@ -60,13 +58,11 @@ fun NavGraphBuilder.listScreenGraph(
         popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<ArtistDestination>()
-        RootBackdropSurface {
-            ForceDarkContent {
-                ArtistScreen(
-                    channelId = data.channelId,
-                    navController = navController,
-                )
-            }
+        ForceDarkContent {
+            ArtistScreen(
+                channelId = data.channelId,
+                navController = navController,
+            )
         }
     }
     composable<LocalPlaylistDestination>(
@@ -77,38 +73,32 @@ fun NavGraphBuilder.listScreenGraph(
     ) { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
         val isNavEnterSettled by rememberIsNavEnterSettled(transition)
-        RootBackdropSurface {
-            ForceDarkContent {
-                LocalPlaylistScreen(
-                    id = data.id,
-                    navController = navController,
-                    isNavEnterSettled = isNavEnterSettled,
-                )
-            }
+        ForceDarkContent {
+            LocalPlaylistScreen(
+                id = data.id,
+                navController = navController,
+                isNavEnterSettled = isNavEnterSettled,
+            )
         }
     }
     composable<MoreAlbumsDestination> { entry ->
         val data = entry.toRoute<MoreAlbumsDestination>()
-        RootBackdropSurface {
-            MoreAlbumsScreen(
-                innerPadding = innerPadding,
-                navController = navController,
-                type = data.type,
-                id = data.id,
-            )
-        }
+        MoreAlbumsScreen(
+            innerPadding = innerPadding,
+            navController = navController,
+            type = data.type,
+            id = data.id,
+        )
     }
     composable<BrowseDestination> { entry ->
         val data = entry.toRoute<BrowseDestination>()
-        RootBackdropSurface {
-            BrowseScreen(
-                innerPadding = innerPadding,
-                navController = navController,
-                browseId = data.browseId,
-                params = data.params,
-                title = data.title,
-            )
-        }
+        BrowseScreen(
+            innerPadding = innerPadding,
+            navController = navController,
+            browseId = data.browseId,
+            params = data.params,
+            title = data.title,
+        )
     }
     composable<PlaylistDestination>(
         enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
@@ -118,15 +108,13 @@ fun NavGraphBuilder.listScreenGraph(
     ) { entry ->
         val data = entry.toRoute<PlaylistDestination>()
         val isNavEnterSettled by rememberIsNavEnterSettled(transition)
-        RootBackdropSurface {
-            ForceDarkContent {
-                PlaylistScreen(
-                    playlistId = data.playlistId,
-                    isYourYouTubePlaylist = data.isYourYouTubePlaylist,
-                    navController = navController,
-                    isNavEnterSettled = isNavEnterSettled,
-                )
-            }
+        ForceDarkContent {
+            PlaylistScreen(
+                playlistId = data.playlistId,
+                isYourYouTubePlaylist = data.isYourYouTubePlaylist,
+                navController = navController,
+                isNavEnterSettled = isNavEnterSettled,
+            )
         }
     }
     composable<PodcastDestination> { entry ->

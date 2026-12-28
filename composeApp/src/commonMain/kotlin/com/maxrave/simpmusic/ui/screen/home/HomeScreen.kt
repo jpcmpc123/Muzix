@@ -761,7 +761,9 @@ fun HomeScreen(
             modifier =
                 Modifier.layerBackdrop(
                     chipBackdrop,
-                    enabled = com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
                 ),
             state = pullToRefreshState,
             onRefresh = onRefresh,

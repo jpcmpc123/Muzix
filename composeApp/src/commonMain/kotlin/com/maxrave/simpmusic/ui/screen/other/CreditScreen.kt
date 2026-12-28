@@ -45,7 +45,8 @@ import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
-import com.maxrave.simpmusic.extension.ultraThinBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -68,7 +69,9 @@ fun CreditScreen(
     paddingValues: PaddingValues,
     navController: NavController,
 ) {
-    val hazeState = rememberHazeState()
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(MaterialTheme.colorScheme.background)
     val scrollState = rememberScrollState()
     Column(
         modifier =
@@ -77,7 +80,12 @@ fun CreditScreen(
                 .padding(paddingValues)
                 .padding(top = 64.dp)
                 .verticalScroll(scrollState)
-                .glassHazeSource(hazeState),
+                .layerBackdrop(
+                    contentBackdrop,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(modifier = Modifier.height(30.dp))
@@ -254,7 +262,7 @@ fun CreditScreen(
     TopAppBar(
         modifier =
             Modifier
-                .ultraThinBarBlur(hazeState),
+                .ultraThinBackdropBarBlur(contentBackdrop),
         title = {
             Text(
                 text = stringResource(Res.string.app_name),

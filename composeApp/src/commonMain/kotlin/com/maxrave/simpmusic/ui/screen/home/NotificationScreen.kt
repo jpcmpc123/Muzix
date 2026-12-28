@@ -61,7 +61,8 @@ import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.extension.formatTimeAgo
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
@@ -126,7 +127,20 @@ fun NotificationScreen(
                 },
         )
     }
-    Box(Modifier.fillMaxSize().glassHazeSource(hazeState)) {
+    val barTint = MaterialTheme.colorScheme.background
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(barTint)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .layerBackdrop(
+                contentBackdrop,
+                enabled =
+                    com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                        !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+            ),
+    ) {
         Crossfade(targetState = listNotification) {
             if (it == null) {
                 Box(
@@ -184,7 +198,6 @@ fun NotificationScreen(
     // glow scrolled away the transparent bar stood over nothing but the black window — which is
     // exactly what "not transparent at all" looks like. Floating gives the list something to slide
     // under and the frost something to frost.
-    val barTint = MaterialTheme.colorScheme.background
     val barBgAlpha by animateFloatAsState(
         targetValue = if (isAtTop) 0f else 1f,
         animationSpec = tween(300),
@@ -200,7 +213,7 @@ fun NotificationScreen(
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = barBgAlpha }
-                    .tintedBarBlur(hazeState, barTint, 0.3f),
+                    .tintedBackdropBarBlur(contentBackdrop, barTint, 0.3f),
             )
         }
         TopAppBar(

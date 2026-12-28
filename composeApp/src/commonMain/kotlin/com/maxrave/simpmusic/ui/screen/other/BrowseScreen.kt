@@ -59,7 +59,8 @@ import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AmbientGlowHeight
@@ -173,12 +174,20 @@ fun BrowseScreen(
         )
     }
 
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(pageBackground)
     val bottomScrimBrush = remember(pageBackground) { artworkScrimBrush(pageBackground) }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .glassHazeSource(hazeState),
+                .layerBackdrop(
+                    contentBackdrop,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                ),
         ) {
             // Drawn before the list and scrolled away with it, as on Mix for you: the draw-phase
             // translation tracks the first row and parks once it has passed.
@@ -304,7 +313,7 @@ fun BrowseScreen(
                     Modifier
                         .matchParentSize()
                         .graphicsLayer { alpha = barBgAlpha }
-                        .tintedBarBlur(hazeState, pageBackground, 0.3f),
+                        .tintedBackdropBarBlur(contentBackdrop, pageBackground, 0.3f),
                 )
             }
             TopAppBar(

@@ -65,8 +65,18 @@ internal class NowPlayingSheetController(
     var isDragging: Boolean by mutableStateOf(false)
         internal set
 
+    var isDismissing: Boolean by mutableStateOf(false)
+        internal set
+
     val isMarqueeActive: Boolean
-        get() = isExpanded && !isDragging
+        get() = isExpanded && !isDragging && !isDismissing
+
+    /**
+     * True only while the opaque [Color.Black] sheet surface rests completely at `offsetPx == 0`
+     * covering 100% of the underlying shell (never during open animation, user drag, or dismiss).
+     */
+    val isFullyOpaqueCover: Boolean
+        get() = isExpanded && !isDragging && !isDismissing && offsetPx <= 0.5f
 
     private var activeAnimationJob: Job? = null
 
@@ -91,6 +101,7 @@ internal class NowPlayingSheetController(
     ): Float {
         if (maxOffsetPx <= 0f) return 0f
         stopAnimation()
+        isDismissing = false
         val old = offsetPx
         val updated = (old + deltaPx).coerceIn(0f, maxOffsetPx)
         offsetPx = updated
@@ -102,6 +113,7 @@ internal class NowPlayingSheetController(
         stopAnimation()
         offsetPx = 0f
         isDragging = false
+        isDismissing = false
     }
 
     fun snapToOffset(targetPx: Float) {

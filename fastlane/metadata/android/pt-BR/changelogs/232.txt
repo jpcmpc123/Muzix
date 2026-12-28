@@ -1,0 +1,1 @@
+• Otimização pesada do Liquid Glass no Android (visual 100% idêntico): captura única por tela, blur interno em 0.5x com lente/bordas 1:1, isolamento do MiniPlayer/progresso/marquee, pausa automática sob o player em tela cheia e zero alocação por frame.

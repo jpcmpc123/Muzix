@@ -54,7 +54,8 @@ import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
-import com.maxrave.simpmusic.extension.ultraThinBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -216,10 +217,19 @@ fun LibraryDynamicPlaylistScreen(
                 ?: emptyList()
     }
 
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(MaterialTheme.colorScheme.background)
     val listState = rememberLazyListState()
     LazyColumn(
         state = listState,
-        modifier = Modifier.glassHazeSource(hazeState),
+        modifier =
+            Modifier.layerBackdrop(
+                contentBackdrop,
+                enabled =
+                    com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                        !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+            ),
         contentPadding = innerPadding,
     ) {
         item {
@@ -722,7 +732,7 @@ fun LibraryDynamicPlaylistScreen(
                 },
                 modifier =
                     Modifier
-                        .ultraThinBarBlur(hazeState),
+                        .ultraThinBackdropBarBlur(contentBackdrop),
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,

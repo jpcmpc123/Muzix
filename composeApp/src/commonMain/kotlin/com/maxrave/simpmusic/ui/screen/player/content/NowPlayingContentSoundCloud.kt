@@ -344,8 +344,44 @@ private fun NowPlayingSoundCloudLayout(
     val surface = colors.surface
     val scrim = colors.scrim
     val glassBackdropModifier = Modifier.layerBackdrop(backdrop, enabled = glassOn)
+    val scrimBrushCache =
+        remember {
+            object {
+                var height: Float = -1f
+                var lineY: Float = -1f
+                var scrimColor: Color = Color.Unspecified
+                var fadeBrush: Brush? = null
+                var bottomBrush: Brush? = null
+
+                fun ensure(
+                    h: Float,
+                    ly: Float,
+                    fadeTop: Float,
+                    scrimCol: Color,
+                ) {
+                    if (height != h || lineY != ly || scrimColor != scrimCol) {
+                        height = h
+                        lineY = ly
+                        scrimColor = scrimCol
+                        val atLine = scrimCol.copy(alpha = LOWER_SCRIM_AT_LINE)
+                        fadeBrush = smoothScrimBrush(from = scrimCol.copy(alpha = 0f), to = atLine, startY = fadeTop, endY = ly)
+                        bottomBrush =
+                            if (h > ly) {
+                                smoothScrimBrush(
+                                    from = atLine,
+                                    to = scrimCol.copy(alpha = LOWER_SCRIM_AT_BOTTOM),
+                                    startY = ly,
+                                    endY = h,
+                                )
+                            } else {
+                                null
+                            }
+                    }
+                }
+            }
+        }
     val artworkModifier =
-        remember(glassBackdropModifier, pausedBlur, surface, scrim, lowerBlockHeight) {
+        remember(glassBackdropModifier, pausedBlur, surface, scrim, lowerBlockHeight, scrimBrushCache) {
             Modifier
                 // The glass source while glass is on: the artwork as it is shown, dim and scrim
                 // included. The glass buttons are its siblings, never inside it.
@@ -360,33 +396,41 @@ private fun NowPlayingSoundCloudLayout(
                     drawRect(color = surface, alpha = PAUSED_DIM * pausedProgress.value)
                     val lineY = lyricLineY(lowerBlockHeight.intValue)
                     val fadeTop = lineY - LOWER_FADE_BAND.toPx()
-                    val atLine = scrim.copy(alpha = LOWER_SCRIM_AT_LINE)
-                    drawRect(
-                        brush = smoothScrimBrush(from = scrim.copy(alpha = 0f), to = atLine, startY = fadeTop, endY = lineY),
-                        topLeft = Offset(0f, fadeTop),
-                        size = Size(size.width, lineY - fadeTop),
-                    )
-                    if (size.height > lineY) {
+                    scrimBrushCache.ensure(size.height, lineY, fadeTop, scrim)
+                    scrimBrushCache.fadeBrush?.let { brush ->
                         drawRect(
-                            brush =
-                                smoothScrimBrush(
-                                    from = atLine,
-                                    to = scrim.copy(alpha = LOWER_SCRIM_AT_BOTTOM),
-                                    startY = lineY,
-                                    endY = size.height,
-                                ),
-                            topLeft = Offset(0f, lineY),
-                            size = Size(size.width, size.height - lineY),
+                            brush = brush,
+                            topLeft = Offset(0f, fadeTop),
+                            size = Size(size.width, lineY - fadeTop),
                         )
+                    }
+                    scrimBrushCache.bottomBrush?.let { brush ->
+                        if (size.height > lineY) {
+                            drawRect(
+                                brush = brush,
+                                topLeft = Offset(0f, lineY),
+                                size = Size(size.width, size.height - lineY),
+                            )
+                        }
                     }
                 }
         }
 
     val timedComments = remember(trackComments) { trackComments.comments.mapNotNull { it.toTimedComment() } }
-    val shownComment by remember(timedComments) {
-        derivedStateOf {
+    var shownComment by remember(timedComments) { mutableStateOf<TimedComment?>(null) }
+    LaunchedEffect(timedComments, isPlaying, scrubbing, pendingSeekMs) {
+        if (timedComments.isEmpty()) {
+            shownComment = null
+            return@LaunchedEffect
+        }
+        while (true) {
             val now = position()
-            timedComments.lastOrNull { now in it.positionMs until it.positionMs + COMMENT_SHOWN_MS }
+            val match = timedComments.lastOrNull { now in it.positionMs until it.positionMs + COMMENT_SHOWN_MS }
+            if (shownComment != match) {
+                shownComment = match
+            }
+            if (!isPlaying && !scrubbing && pendingSeekMs == null) break
+            delay(250L)
         }
     }
 

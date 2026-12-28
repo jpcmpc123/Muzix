@@ -99,7 +99,7 @@ import com.kmpalette.rememberPaletteState
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
@@ -542,7 +542,9 @@ fun PlaylistScreen(
             revealState.canMountContent -> PlaylistLoadPhase.Success
             else -> PlaylistLoadPhase.Loading
         }
-    val headerBackdrop = rememberBackdrop(Color.Black)
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) {
@@ -573,14 +575,17 @@ fun PlaylistScreen(
                     lastStableDurationLabel = computedDurationLabel
                 }
                 val playlistDurationLabel = if (data.isRadio) null else (computedDurationLabel ?: lastStableDurationLabel)
-                val hazeState =
-                    rememberHazeState()
                 LazyColumn(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
-                            .glassHazeSource(hazeState),
+                            .layerBackdrop(
+                                contentBackdrop,
+                                enabled =
+                                    com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                                        !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                            ),
                     state = lazyState,
                 ) {
                     if (!showSearchBar) {
@@ -612,7 +617,6 @@ fun PlaylistScreen(
                                     isThisPlaying = isThisPlaying,
                                     downloadState = downloadState,
                                     bottomFadeColor = mutedPaletteBgState.value,
-                                    headerBackdrop = headerBackdrop,
                                     onArtworkLoaded = { loaded ->
                                         if (bitmap == null) {
                                             bitmap = loaded
@@ -656,18 +660,13 @@ fun PlaylistScreen(
                                         horizontalAlignment = Alignment.Start,
                                     ) {
                                         if (isPortrait) {
-                                            // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
-                                            // Glass buttons MUST be siblings of the backdrop source (not children)
-                                            // to avoid render feedback loop / RuntimeShader crash.
-                                            val artworkBackdrop = headerBackdrop
                                             Box(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .height((screenInfo.hDP / 2).dp),
                                             ) {
-                                                // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                                Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                                Box(modifier = Modifier.fillMaxSize()) {
                                                     val playlistHeroRequest =
                                                         com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                                                             rawUrl = data.thumbnail,
@@ -783,20 +782,11 @@ fun PlaylistScreen(
                                                 }
                                             }
                                         } else {
-                                            // Apple Music desktop header: back and the overlay actions on
-                                            // their own top row, then a square artwork with the text column
-                                            // and the action cluster laid out beside it rather than under it.
-                                            // Built exactly like the portrait branch, which renders correctly on both
-                                            // platforms: the backdrop SOURCE is the content column — artwork included,
-                                            // so the recorded layer holds something to refract — and the glass buttons
-                                            // are SIBLINGS placed with align(), never children of the source (that
-                                            // nesting is the render-feedback loop that kills the RuntimeShader).
                                             Box(modifier = Modifier.fillMaxWidth()) {
                                                 Column(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .layerBackdrop(headerBackdrop)
                                                             .windowInsetsPadding(WindowInsets.statusBars)
                                                             .padding(horizontal = 32.dp, vertical = 16.dp),
                                                 ) {
@@ -1385,7 +1375,7 @@ fun PlaylistScreen(
                         Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { searchBarHeightPx = it.size.height }
-                            .tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
+                            .tintedBackdropBarBlur(contentBackdrop, mutedPaletteBgState.value, 0.55f),
                     ) {
                         Row(
                             modifier =
@@ -1455,7 +1445,7 @@ fun PlaylistScreen(
                         },
                         onOpenActions = { showSelectionSheet = true },
                         modifier =
-                            Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
+                            Modifier.tintedBackdropBarBlur(contentBackdrop, mutedPaletteBgState.value, 0.55f),
                     )
                 }
                 if (showSelectionSheet) {
@@ -1690,7 +1680,6 @@ private fun LikedMusicPlaylistHeader(
     isThisPlaying: Boolean,
     downloadState: Int,
     bottomFadeColor: Color,
-    headerBackdrop: com.maxrave.simpmusic.expect.ui.PlatformBackdrop,
     onArtworkLoaded: (ImageBitmap) -> Unit,
     onSearchClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -1768,12 +1757,10 @@ private fun LikedMusicPlaylistHeader(
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        // Backdrop SOURCE (blurred "like" artwork + scrim + foreground content — NO Liquid Glass here).
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .layerBackdrop(headerBackdrop)
                     .background(headerGradient),
         ) {
             if (initialArtwork == null) {

@@ -143,4 +143,33 @@ class NowPlayingOverlayStateTest {
         assertEquals(0f, sessionState.marqueeStates.title.offsetPx, 0.01f)
         assertEquals(MarqueePhase.INITIAL_DELAY, sessionState.marqueeStates.title.phase)
     }
+
+    @Test
+    fun fullOcclusionOnlyWhenSettledAtTopAndPreservesIsExpanded() {
+        val controller = NowPlayingSheetController(initialOffsetPx = 1000f)
+        // Opening animation (offsetPx > 0.5f) -> never occluded
+        assertFalse(controller.isFullyOpaqueCover)
+
+        // Settled at top -> fully occluded
+        controller.snapToTop()
+        controller.isExpanded = true
+        assertTrue(controller.isFullyOpaqueCover)
+
+        // User starts dragging -> occlusion drops immediately while isExpanded stays true
+        controller.isDragging = true
+        assertFalse(controller.isFullyOpaqueCover)
+        assertTrue(controller.isExpanded)
+
+        // User drags down then snaps back to top -> occluded again
+        controller.dragBy(deltaPx = 80f, maxOffsetPx = 1000f)
+        assertFalse(controller.isFullyOpaqueCover)
+        assertTrue(controller.isExpanded)
+        controller.snapToTop()
+        assertTrue(controller.isFullyOpaqueCover)
+
+        // Programmatic dismiss starts -> occlusion drops immediately while isExpanded stays true until done
+        controller.isDismissing = true
+        assertFalse(controller.isFullyOpaqueCover)
+        assertTrue(controller.isExpanded)
+    }
 }

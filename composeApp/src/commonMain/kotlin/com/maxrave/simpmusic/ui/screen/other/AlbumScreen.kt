@@ -78,7 +78,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
@@ -374,7 +374,9 @@ fun AlbumScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    val headerBackdrop = rememberBackdrop(Color.Black)
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) {
@@ -385,7 +387,12 @@ fun AlbumScreen(
                         Modifier
                             .fillMaxWidth()
                             .drawBehind { drawRect(mutedPaletteBgState.value) }
-                            .glassHazeSource(hazeState),
+                            .layerBackdrop(
+                                contentBackdrop,
+                                enabled =
+                                    com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                                        !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                            ),
                     state = lazyState,
                 ) {
                     item(contentType = "header") {
@@ -404,19 +411,16 @@ fun AlbumScreen(
                                     horizontalAlignment = Alignment.Start,
                                 ) {
                                     if (isPortrait) {
-                                        // Apple Music-style: edge-to-edge artwork (taller than square,
-                                        // ~half screen height) with title overlay + liquid glass buttons.
-                                        // Glass buttons MUST be siblings of the backdrop source (not children)
-                                        // to avoid render feedback loop / RuntimeShader crash.
-                                        val artworkBackdrop = headerBackdrop
+                                        // Apple Music-style: edge-to-edge artwork (~half screen height)
+                                        // with title overlay. Top bar buttons live in CollectionPinnedTopBar
+                                        // as siblings above the LazyColumn.
                                         Box(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .height((screenInfo.hDP / 2).dp),
                                         ) {
-                                            // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                            Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                            Box(modifier = Modifier.fillMaxSize()) {
                                                 val albumHeroRequest =
                                                     com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                                                         rawUrl = uiState.thumbnail,
@@ -528,20 +532,11 @@ fun AlbumScreen(
                                             }
                                         }
                                     } else {
-                                        // Apple Music desktop header: back and the like/more pair on
-                                        // their own top row, then a square artwork with the text column
-                                        // and the action cluster laid out beside it rather than under it.
-                                        // Built exactly like the portrait branch, which renders correctly on both
-                                        // platforms: the backdrop SOURCE is the content column — artwork included,
-                                        // so the recorded layer holds something to refract — and the glass buttons
-                                        // are SIBLINGS placed with align(), never children of the source (that
-                                        // nesting is the render-feedback loop that kills the RuntimeShader).
                                         Box(modifier = Modifier.fillMaxWidth()) {
                                             Column(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .layerBackdrop(headerBackdrop)
                                                         .windowInsetsPadding(WindowInsets.statusBars)
                                                         .padding(horizontal = 32.dp, vertical = 16.dp),
                                             ) {
@@ -1100,7 +1095,7 @@ fun AlbumScreen(
                         },
                         onOpenActions = { showSelectionSheet = true },
                         modifier =
-                            Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
+                            Modifier.tintedBackdropBarBlur(contentBackdrop, mutedPaletteBgState.value, 0.55f),
                     )
                 }
                 if (showSelectionSheet) {

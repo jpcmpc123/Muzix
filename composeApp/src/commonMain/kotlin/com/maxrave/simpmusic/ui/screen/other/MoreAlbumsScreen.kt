@@ -33,7 +33,8 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
-import com.maxrave.simpmusic.extension.ultraThinBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
@@ -64,7 +65,9 @@ fun MoreAlbumsScreen(
     viewModel: MoreAlbumsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val hazeState = rememberHazeState()
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(MaterialTheme.colorScheme.background)
 
     val reloadAlbums: () -> Unit = {
         if (id != null && type != null) {
@@ -103,7 +106,12 @@ fun MoreAlbumsScreen(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .glassHazeSource(hazeState),
+                                    .layerBackdrop(
+                                        contentBackdrop,
+                                        enabled =
+                                            com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                                                !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                                    ),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -168,7 +176,7 @@ fun MoreAlbumsScreen(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
-                    .ultraThinBarBlur(hazeState),
+                    .ultraThinBackdropBarBlur(contentBackdrop),
             title = {
                 Text(
                     text = (uiState as? MoreAlbumsUIState.Success)?.title.orEmpty(),

@@ -50,8 +50,8 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.copy
-import com.maxrave.simpmusic.extension.glassHazeSource
-import com.maxrave.simpmusic.extension.ultraThinBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.ultraThinBackdropBarBlur
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
@@ -164,9 +164,21 @@ fun LibraryHistoryScreen(
         )
     }
 
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(MaterialTheme.colorScheme.background)
     Box(Modifier.fillMaxSize()) {
         val listState = rememberLazyListState()
-        BoxWithConstraints(Modifier.fillMaxSize().glassHazeSource(hazeState)) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(
+                    contentBackdrop,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                ),
+        ) {
             val layoutDirection = LocalLayoutDirection.current
             val innerStart = innerPadding.calculateStartPadding(layoutDirection)
             val innerEnd = innerPadding.calculateEndPadding(layoutDirection)
@@ -275,7 +287,7 @@ fun LibraryHistoryScreen(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .ultraThinBarBlur(hazeState)
+                    .ultraThinBackdropBarBlur(contentBackdrop)
                     .onGloballyPositioned { coordinates ->
                         topAppBarHeight = with(density) { coordinates.size.height.toDp() }
                     },

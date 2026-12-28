@@ -82,8 +82,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
 ) {
     val layer = rememberGraphicsLayer()
     val searchFabInteraction = rememberGlassInteraction()
+    val isRootOccluded = com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current
     // Single on-demand luminance sampler shared by the capsule, search FAB, and MiniPlayer.
-    val luminanceState = rememberGlassLuminanceState(layer, enabled = liquidGlass)
+    val luminanceState = rememberGlassLuminanceState(layer, enabled = liquidGlass && !isRootOccluded)
     val luminance = luminanceState.luminance
 
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()

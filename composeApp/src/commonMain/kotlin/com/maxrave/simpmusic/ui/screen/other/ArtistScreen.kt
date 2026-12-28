@@ -108,7 +108,7 @@ import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.artworkTopScrimBrush
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.mouseDragScroll
@@ -345,13 +345,21 @@ fun ArtistScreen(
 
             is ArtistScreenState.Success -> {
                 // ---- Apple Music style (mobile portrait only) ----
+                val contentBackdrop =
+                    com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+                        ?: rememberBackdrop(Color.Black)
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .background(mutedPaletteBg)
-                                .glassHazeSource(hazeState),
+                                .layerBackdrop(
+                                    contentBackdrop,
+                                    enabled =
+                                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                                ),
                         state = lazyState,
                     ) {
                         item(contentType = "header") {
@@ -361,10 +369,6 @@ fun ArtistScreen(
                                 // (unlike Modifier.offset, which only moves pixels, not layout).
                                 verticalArrangement = Arrangement.spacedBy((-36).dp),
                             ) {
-                                // Edge-to-edge artwork (the artist's video plays on top of it when available).
-                                // Glass back button MUST be a sibling of the backdrop source
-                                // (not a child) to avoid render feedback loop / RuntimeShader crash.
-                                val artworkBackdrop = rememberBackdrop(Color.Black)
                                 // Portrait fills a SQUARE frame, so the URL is clamped to a square
                                 // size there (logic from commit 5e596c5b). Landscape keeps YouTube's
                                 // own wide banner (e.g. w2880-h1200) instead: squaring the source
@@ -391,8 +395,7 @@ fun ArtistScreen(
                                                 },
                                             ),
                                 ) {
-                                    // Inner Box — backdrop SOURCE (artwork + video + overlays, NO glass)
-                                    Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
+                                    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                                         // Media layer (video + artwork). The video draws a black shutter
                                         // until its first frame, so the artwork stays ON TOP of it until
                                         // then and only fades out after — hiding the artwork the moment the
@@ -819,7 +822,7 @@ fun ArtistScreen(
                                     containerColor = Color.Transparent,
                                 ),
                             modifier =
-                                Modifier.tintedBarBlur(hazeState, mutedPaletteBg, 0.55f),
+                                Modifier.tintedBackdropBarBlur(contentBackdrop, mutedPaletteBg, 0.55f),
                         )
                     }
                 }

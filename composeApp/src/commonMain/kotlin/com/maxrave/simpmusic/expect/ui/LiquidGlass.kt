@@ -32,14 +32,22 @@ typealias PlatformBackdrop = LayerBackdrop
 val LocalRootBackdrop = compositionLocalOf<PlatformBackdrop?> { null }
 
 /**
+ * True when an opaque full-screen overlay (such as the fully settled [NowPlayingScreen] sheet
+ * or a fullscreen video/reel destination) completely covers the underlying app shell.
+ * While true, root backdrop recordings, glass shaders, and luminance readbacks pause automatically.
+ */
+val LocalRootBackdropOccluded = compositionLocalOf { false }
+
+/**
  * Marks a composable as the source layer that sibling glass surfaces refract.
- * Automatically no-ops when [enabled] is false (defaulting to [LocalLiquidGlassEnabled]) so
- * screens never pay the offscreen recording cost while Liquid Glass is disabled.
+ * Automatically no-ops when [enabled] is false (defaulting to [LocalLiquidGlassEnabled] and
+ * `!LocalRootBackdropOccluded`) so screens never pay the offscreen recording cost while Liquid
+ * Glass is disabled or completely covered by an opaque full-screen overlay.
  */
 @Composable
 fun Modifier.layerBackdrop(
     backdrop: PlatformBackdrop,
-    enabled: Boolean = LocalLiquidGlassEnabled.current,
+    enabled: Boolean = LocalLiquidGlassEnabled.current && !LocalRootBackdropOccluded.current,
 ): Modifier = if (enabled) this.nativeBackdrop(backdrop) else this
 
 /**

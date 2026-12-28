@@ -68,6 +68,7 @@ import com.maxrave.simpmusic.expect.ui.PlatformWebView
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.createWebViewCookieManager
 import com.maxrave.simpmusic.expect.ui.rememberWebViewState
+import com.maxrave.simpmusic.extension.glassHazeSource
 import com.maxrave.simpmusic.extension.ultraThinBarBlur
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.getPlatform
@@ -252,7 +253,7 @@ fun LoginScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
+    Box(modifier = Modifier.fillMaxSize().glassHazeSource(hazeState)) {
         Column(if (browserViewModel != null) Modifier.fillMaxSize() else Modifier) {
             Spacer(
                 Modifier

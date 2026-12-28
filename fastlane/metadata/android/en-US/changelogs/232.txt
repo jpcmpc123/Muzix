@@ -1,0 +1,1 @@
+• Android Liquid Glass performance optimization (100% identical visuals): single backdrop capture per screen, 0.5x internal blur downsampling with 1:1 lens/rims, isolated MiniPlayer progress/marquee, auto-pause under fullscreen Now Playing, and zero per-frame draw allocations.

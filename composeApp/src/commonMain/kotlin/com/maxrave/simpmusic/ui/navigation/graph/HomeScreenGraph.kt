@@ -26,12 +26,10 @@ fun NavGraphBuilder.homeScreenGraph(
     navController: NavController,
 ) {
     composable<CreditDestination> {
-        RootBackdropSurface {
-            CreditScreen(
-                paddingValues = innerPadding,
-                navController = navController,
-            )
-        }
+        CreditScreen(
+            paddingValues = innerPadding,
+            navController = navController,
+        )
     }
     composable<AppLogDestination> {
         RootBackdropSurface {
@@ -51,34 +49,26 @@ fun NavGraphBuilder.homeScreenGraph(
         }
     }
     composable<ListenTogetherDestination> {
-        RootBackdropSurface {
-            ListenTogetherScreen(
-                navController = navController,
-                innerPadding = innerPadding,
-            )
-        }
+        ListenTogetherScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
     }
     composable<ListenTogetherSettingsDestination> {
-        RootBackdropSurface {
-            ListenTogetherSettingsScreen(
-                navController = navController,
-                innerPadding = innerPadding,
-            )
-        }
+        ListenTogetherSettingsScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
     }
     composable<NotificationDestination> {
-        RootBackdropSurface {
-            NotificationScreen(
-                navController = navController,
-            )
-        }
+        NotificationScreen(
+            navController = navController,
+        )
     }
     composable<SettingsDestination> {
-        RootBackdropSurface {
-            SettingScreen(
-                navController = navController,
-                innerPadding = innerPadding,
-            )
-        }
+        SettingScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
     }
 }

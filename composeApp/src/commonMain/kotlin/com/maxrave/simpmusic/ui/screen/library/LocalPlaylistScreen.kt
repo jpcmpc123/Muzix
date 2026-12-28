@@ -190,7 +190,7 @@ import com.maxrave.simpmusic.viewModel.UIEvent
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import com.maxrave.simpmusic.extension.glassHazeSource
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -532,7 +532,9 @@ fun LocalPlaylistScreen(
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
 
-    val headerBackdrop = rememberBackdrop(Color.Black)
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) {
@@ -568,7 +570,12 @@ fun LocalPlaylistScreen(
             Modifier
                 .fillMaxWidth()
                 .drawBehind { drawRect(mutedPaletteBgState.value) }
-                .glassHazeSource(hazeState)
+                .layerBackdrop(
+                    contentBackdrop,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                )
                 .pointerInput(changingOrder) {
                     if (!changingOrder) return@pointerInput
                     val onDrag: (change: androidx.compose.ui.input.pointer.PointerInputChange, offset: Offset) -> Unit =
@@ -643,18 +650,13 @@ fun LocalPlaylistScreen(
                         horizontalAlignment = Alignment.Start,
                     ) {
                         if (isPortrait) {
-                            // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
-                            // Glass buttons MUST be siblings of the backdrop source (not children)
-                            // to avoid render feedback loop / RuntimeShader crash.
-                            val artworkBackdrop = headerBackdrop
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .height((screenInfo.hDP / 2).dp),
                             ) {
-                                // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
+                                Box(modifier = Modifier.fillMaxSize()) {
                                     val localPlaylistHeroRequest =
                                         com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                                             rawUrl = uiState.thumbnail,
@@ -756,20 +758,11 @@ fun LocalPlaylistScreen(
                                 }
                             }
                         } else {
-                            // Apple Music desktop header: back and the overlay actions on their own
-                            // top row, then a square artwork with the text column and the action
-                            // cluster laid out beside it rather than under it.
-                            // Built exactly like the portrait branch, which renders correctly on both
-                            // platforms: the backdrop SOURCE is the content column — artwork included,
-                            // so the recorded layer holds something to refract — and the glass buttons
-                            // are SIBLINGS placed with align(), never children of the source (that
-                            // nesting is the render-feedback loop that kills the RuntimeShader).
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .layerBackdrop(headerBackdrop)
                                             .windowInsetsPadding(WindowInsets.statusBars)
                                             .padding(horizontal = 32.dp, vertical = 16.dp),
                                 ) {
@@ -1346,7 +1339,7 @@ fun LocalPlaylistScreen(
             },
             onOpenActions = { showSelectionSheet = true },
             modifier =
-                Modifier.tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
+                Modifier.tintedBackdropBarBlur(contentBackdrop, mutedPaletteBgState.value, 0.55f),
         )
     }
     if (showSelectionSheet) {
@@ -1580,7 +1573,7 @@ fun LocalPlaylistScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .tintedBarBlur(hazeState, mutedPaletteBgState.value, 0.55f),
+                    .tintedBackdropBarBlur(contentBackdrop, mutedPaletteBgState.value, 0.55f),
             ) {
                 Row(
                     modifier =

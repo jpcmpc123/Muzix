@@ -101,7 +101,9 @@ fun ListenTogetherSettingsScreen(
 
     var draftUrl by remember(serverUrl) { mutableStateOf(serverUrl) }
 
-    val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val backdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(MaterialTheme.colorScheme.background)
 
     // See ListenTogetherScreen: measure the space actually given, not the window.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

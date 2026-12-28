@@ -201,7 +201,9 @@ fun ListenTogetherScreen(
     // The back button refracts whatever the page has drawn, so the CONTENT is the backdrop source
     // and the button is its SIBLING — the same arrangement Album/Playlist/Analytics use. Nesting the
     // button inside the source is the render-feedback loop that kills the RuntimeShader.
-    val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    val backdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(MaterialTheme.colorScheme.background)
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),

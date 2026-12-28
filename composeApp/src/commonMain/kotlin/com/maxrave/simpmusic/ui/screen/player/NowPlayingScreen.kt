@@ -159,12 +159,17 @@ fun NowPlayingScreen(
     sessionUiState: NowPlayingSessionUiState = remember { NowPlayingSessionUiState() },
     sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
+    onFullOcclusionChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
     // Keep mounted while opening, open, or animating closed; dispose completely once hidden
     // so video surfaces, KeepScreenOn, and background effects consume zero resources when closed.
     var isMounted by remember { mutableStateOf(visible) }
-    if (!visible && !isMounted) return
+    val latestOnFullOcclusionChange by rememberUpdatedState(onFullOcclusionChange)
+    if (!visible && !isMounted) {
+        LaunchedEffect(Unit) { latestOnFullOcclusionChange(false) }
+        return
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -180,9 +185,21 @@ fun NowPlayingScreen(
         // preventing any 1-frame full-screen flash before the slide-up animation begins.
         val sheetController = remember { NowPlayingSheetController(initialOffsetPx = containerHeightPx) }
 
+        LaunchedEffect(sheetController) {
+            snapshotFlow { sheetController.isFullyOpaqueCover }
+                .distinctUntilChanged()
+                .collect { occluded ->
+                    latestOnFullOcclusionChange(occluded)
+                }
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { latestOnFullOcclusionChange(false) }
+        }
+
         val animateDismiss: (Float, (() -> Unit)?) -> Unit = { initialVelocity, onBeforeDismiss ->
             sheetController.launchAnimation(coroutineScope) {
                 sheetController.isDragging = false
+                sheetController.isDismissing = true
                 if (onBeforeDismiss != null) {
                     // Navigate while the opaque player still covers 100% of the screen so NavHost
                     // swaps instantaneously underneath (zero flash of the previous screen) and
@@ -205,6 +222,7 @@ fun NowPlayingScreen(
                     durationMillis = duration,
                     initialVelocityPxPerSec = initialVelocity.coerceAtLeast(0f),
                 )
+                sheetController.isDismissing = false
                 sheetController.isExpanded = false
                 isMounted = false
                 latestOnDismiss()
@@ -214,6 +232,7 @@ fun NowPlayingScreen(
         val animateOpen: (Float) -> Unit = { initialVelocity ->
             sheetController.launchAnimation(coroutineScope) {
                 sheetController.isDragging = false
+                sheetController.isDismissing = false
                 val remaining = sheetController.offsetPx
                 val duration =
                     computeSheetSettleDurationMs(
@@ -255,12 +274,14 @@ fun NowPlayingScreen(
             } else {
                 val targetHeight = latestHeightPx
                 if (sheetController.offsetPx >= targetHeight - 0.5f) {
+                    sheetController.isDismissing = false
                     sheetController.isExpanded = false
                     sheetController.isDragging = false
                     isMounted = false
                 } else {
                     sheetController.launchAnimation(coroutineScope) {
                         sheetController.isDragging = false
+                        sheetController.isDismissing = true
                         val remaining = (targetHeight - sheetController.offsetPx).coerceAtLeast(0f)
                         val duration =
                             computeSheetSettleDurationMs(
@@ -273,6 +294,7 @@ fun NowPlayingScreen(
                             targetPx = targetHeight,
                             durationMillis = duration,
                         )
+                        sheetController.isDismissing = false
                         sheetController.isExpanded = false
                         isMounted = false
                     }
@@ -378,6 +400,7 @@ fun NowPlayingScreen(
                         state = draggableState,
                         onDragStarted = {
                             sheetController.stopAnimation()
+                            sheetController.isDragging = true
                         },
                         onDragStopped = { velocity ->
                             if (sheetController.offsetPx > 0f) {

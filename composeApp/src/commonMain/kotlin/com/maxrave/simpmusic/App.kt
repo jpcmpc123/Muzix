@@ -635,6 +635,13 @@ fun App(
                 .map { it.isPlaying }
                 .distinctUntilChanged()
         }.collectAsStateWithLifecycle(false)
+        var isNowPlayingFullyOpaque by remember { mutableStateOf(false) }
+        LaunchedEffect(isTabletLandscape) {
+            if (isTabletLandscape) {
+                isNowPlayingFullyOpaque = false
+            }
+        }
+        val rootBackdropPaused = isNowPlayingFullyOpaque || isInFullscreen
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
         // Keep system bar icons legible (light) while the dark single-window Now Playing overlay is open
         // even when the app itself is running in Light Theme.
@@ -645,6 +652,7 @@ fun App(
         CompositionLocalProvider(
             com.maxrave.simpmusic.ui.component.LocalIsPlaybackActive provides isPlaybackActive,
             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
+            com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded provides rootBackdropPaused,
         ) {
         Box(
             modifier =
@@ -906,7 +914,7 @@ fun App(
                                             .fillMaxSize()
                                             .layerBackdrop(
                                                 backdrop,
-                                                enabled = effectiveLiquidGlass && !isDesktopShell && isTablet && !isInFullscreen,
+                                                enabled = effectiveLiquidGlass && !isDesktopShell && isTablet && !rootBackdropPaused,
                                             ),
                                     ) {
                                         CompositionLocalProvider(
@@ -1450,16 +1458,21 @@ fun App(
             },
         )
         if (!isTabletLandscape) {
-            ForceDarkContent {
-                NowPlayingScreen(
-                    visible = isShowNowPlaylistScreen,
-                    sessionUiState = nowPlayingSessionUiState,
-                    sharedViewModel = viewModel,
-                    navController = navController,
-                    onDismiss = {
-                        isShowNowPlaylistScreen = false
-                    },
-                )
+            CompositionLocalProvider(
+                com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded provides false,
+            ) {
+                ForceDarkContent {
+                    NowPlayingScreen(
+                        visible = isShowNowPlaylistScreen,
+                        sessionUiState = nowPlayingSessionUiState,
+                        sharedViewModel = viewModel,
+                        navController = navController,
+                        onFullOcclusionChange = { isNowPlayingFullyOpaque = it },
+                        onDismiss = {
+                            isShowNowPlaylistScreen = false
+                        },
+                    )
+                }
             }
         }
         }

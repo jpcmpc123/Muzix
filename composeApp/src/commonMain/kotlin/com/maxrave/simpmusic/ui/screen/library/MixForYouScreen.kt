@@ -42,8 +42,8 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.glassHazeSource
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.getPlatform
@@ -136,12 +136,22 @@ fun MixForYouScreen(
         }
     }
 
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(pageBackground)
     val bottomScrimBrush = remember(pageBackground) { artworkScrimBrush(pageBackground) }
-    Box(Modifier.glassHazeSource(hazeState)) {
+    Box(
+        Modifier.layerBackdrop(
+            contentBackdrop,
+            enabled =
+                com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                    !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+        ),
+    ) {
         // Drawn before the grid, and it SCROLLS AWAY with it like Home's — the draw-phase
         // translation tracks the first row exactly and parks once it has passed; whatever remains
-        // at the hand-off sits deep in the scrim tail, so the switch does not pop. Inside the haze
-        // source on purpose: the blurred top app bar frosts the glow exactly as it frosts artwork.
+        // at the hand-off sits deep in the scrim tail, so the switch does not pop. Inside the
+        // backdrop source on purpose: the blurred top app bar frosts the glow exactly as it frosts artwork.
         Box(
             Modifier
                 .graphicsLayer {
@@ -191,7 +201,7 @@ fun MixForYouScreen(
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = barBgAlpha }
-                    .tintedBarBlur(hazeState, pageBackground, 0.3f),
+                    .tintedBackdropBarBlur(contentBackdrop, pageBackground, 0.3f),
             )
         }
         TopAppBar(

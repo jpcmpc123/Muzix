@@ -57,7 +57,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.colorFilter
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
@@ -211,6 +211,7 @@ fun LiquidGlassTabBar(
                 shape = CapsuleShape,
                 interaction = barInteraction,
                 shouldCaptureLayer = shouldCaptureLayer,
+                attachPointerInput = false,
             ),
         )
 
@@ -234,6 +235,37 @@ fun LiquidGlassTabBar(
                 val isBlobInteractive by remember(dampedDrag) {
                     derivedStateOf { dampedDrag.pressProgress > 0.001f }
                 }
+                val pillFill =
+                    remember(isDark) {
+                        if (isDark) {
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        Color.White.copy(alpha = 0.16f),
+                                        Color.White.copy(alpha = 0.09f),
+                                    ),
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        Color.White.copy(alpha = 0.55f),
+                                        Color.Black.copy(alpha = 0.06f),
+                                    ),
+                            )
+                        }
+                    }
+                val rimBrush =
+                    remember(isDark) {
+                        Brush.linearGradient(
+                            colors =
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.34f else 0.7f),
+                                    Color.White.copy(alpha = if (isDark) 0.10f else 0.2f),
+                                    Color.White.copy(alpha = if (isDark) 0.24f else 0.5f),
+                                ),
+                        )
+                    }
                 val blobModifier =
                     if (isBlobInteractive) {
                         Modifier.drawBackdrop(
@@ -252,11 +284,7 @@ fun LiquidGlassTabBar(
                                         stepDp = 1f,
                                     )
                                 blur(blobBlurDp.dp.toPx())
-                                colorControls(
-                                    brightness = 0.07f,
-                                    contrast = 1.03f,
-                                    saturation = 1.75f,
-                                )
+                                colorFilter(GlassColorFilter)
                                 lens(10f.dp.toPx() * progress, 14f.dp.toPx() * progress, chromaticAberration = true)
                             },
                             innerShadow = {
@@ -278,33 +306,6 @@ fun LiquidGlassTabBar(
                             },
                         )
                     } else {
-                        val pillFill =
-                            if (isDark) {
-                                Brush.verticalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.White.copy(alpha = 0.16f),
-                                            Color.White.copy(alpha = 0.09f),
-                                        ),
-                                )
-                            } else {
-                                Brush.verticalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.White.copy(alpha = 0.55f),
-                                            Color.Black.copy(alpha = 0.06f),
-                                        ),
-                                )
-                            }
-                        val rimBrush =
-                            Brush.linearGradient(
-                                colors =
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDark) 0.34f else 0.7f),
-                                        Color.White.copy(alpha = if (isDark) 0.10f else 0.2f),
-                                        Color.White.copy(alpha = if (isDark) 0.24f else 0.5f),
-                                    ),
-                            )
                         Modifier
                             .graphicsLayer {
                                 scaleX = dampedDrag.scaleX

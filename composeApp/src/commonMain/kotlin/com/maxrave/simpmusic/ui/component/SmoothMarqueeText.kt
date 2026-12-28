@@ -222,6 +222,38 @@ fun SmoothMarqueeText(
         }
     }
 
+    val fadeBrushCache =
+        remember {
+            object {
+                var width: Float = -1f
+                var fade: Float = -1f
+                var leftFull: Brush? = null
+                var rightFull: Brush? = null
+
+                fun ensure(
+                    w: Float,
+                    f: Float,
+                ) {
+                    if (width != w || fade != f) {
+                        width = w
+                        fade = f
+                        leftFull =
+                            Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, Color.Black),
+                                startX = 0f,
+                                endX = f,
+                            )
+                        rightFull =
+                            Brush.horizontalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startX = w - f,
+                                endX = w,
+                            )
+                    }
+                }
+            }
+        }
+
     Layout(
         modifier =
             modifier
@@ -257,9 +289,13 @@ fun SmoothMarqueeText(
                             val leftFadeStrength = if (isRtl) (if (needsEndFade) 1f else 0f) else startFadeStrength
                             val rightFadeStrength = if (isRtl) startFadeStrength else (if (needsEndFade) 1f else 0f)
 
+                            fadeBrushCache.ensure(size.width, fade)
+
                             if (leftFadeStrength > 0.01f) {
-                                drawRect(
-                                    brush =
+                                val leftBrush =
+                                    if (leftFadeStrength >= 0.99f) {
+                                        fadeBrushCache.leftFull!!
+                                    } else {
                                         Brush.horizontalGradient(
                                             colors =
                                                 listOf(
@@ -268,15 +304,20 @@ fun SmoothMarqueeText(
                                                 ),
                                             startX = 0f,
                                             endX = fade,
-                                        ),
+                                        )
+                                    }
+                                drawRect(
+                                    brush = leftBrush,
                                     topLeft = Offset.Zero,
                                     size = Size(fade, size.height),
                                     blendMode = BlendMode.DstIn,
                                 )
                             }
                             if (rightFadeStrength > 0.01f) {
-                                drawRect(
-                                    brush =
+                                val rightBrush =
+                                    if (rightFadeStrength >= 0.99f) {
+                                        fadeBrushCache.rightFull!!
+                                    } else {
                                         Brush.horizontalGradient(
                                             colors =
                                                 listOf(
@@ -285,7 +326,10 @@ fun SmoothMarqueeText(
                                                 ),
                                             startX = size.width - fade,
                                             endX = size.width,
-                                        ),
+                                        )
+                                    }
+                                drawRect(
+                                    brush = rightBrush,
                                     topLeft = Offset(size.width - fade, 0f),
                                     size = Size(fade, size.height),
                                     blendMode = BlendMode.DstIn,

@@ -75,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
@@ -176,11 +177,8 @@ fun MiniPlayer(
     /** Optional shared luminance sampled by the sibling Android bottom bar so MiniPlayer avoids a second GPU readback. */
     sharedLuminance: androidx.compose.runtime.State<Float>? = null,
 ) {
-    val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
-    // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
-    val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
-
-    val layer = rememberGraphicsLayer()
+    val isDesktop = getPlatform() != Platform.Android
+    val ownLayer = if (sharedLuminance == null) rememberGraphicsLayer() else null
 
     val isNowPlayingOpen = LocalNowPlayingOpen.current
     val shouldRunMarquee = isVisible && !isNowPlayingOpen
@@ -190,18 +188,19 @@ fun MiniPlayer(
     // Respects Android 13+ check, battery saver mode, and user preference uniformly via AppTheme.
     val useGlassSurface = com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled.current
     val ownLuminanceState =
-        if (sharedLuminance == null) {
+        if (sharedLuminance == null && ownLayer != null) {
             com.maxrave.simpmusic.ui.component.rememberGlassLuminanceState(
-                source = layer,
+                source = ownLayer,
                 enabled = useGlassSurface && isVisible && !isNowPlayingOpen,
             )
         } else {
             null
         }
     val luminance = sharedLuminance ?: ownLuminanceState!!.luminance
-    val captureLayer = if (sharedLuminance == null) layer else null
+    val captureLayer = if (sharedLuminance == null) ownLayer else null
     val shouldCaptureLayer: () -> Boolean =
         if (ownLuminanceState != null) ownLuminanceState::shouldRecordFrame else ({ false })
+    val glassInteraction = if (useGlassSurface && !isDesktop) com.maxrave.simpmusic.ui.component.rememberGlassInteraction() else null
 
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor by animateColorAsState(
@@ -313,65 +312,76 @@ fun MiniPlayer(
             }
         // The flat (default) card: round artwork and controls sitting in filled circles. Glass keeps its own look.
         val isFlat = !useGlassSurface
-        Card(
-            shape = miniPlayerShape,
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = cardColor,
-                    disabledContainerColor = cardColor,
-                ),
+        Box(
             modifier =
                 modifier
+                    .offset { IntOffset(0, offsetY.value.roundToInt()) }
                     .then(
-                        if (useGlassSurface) {
-                            Modifier.liquidGlass(
-                                backdrop = backdrop,
-                                layer = captureLayer,
-                                luminance = luminance,
-                                shape = miniPlayerShape,
-                                shouldCaptureLayer = shouldCaptureLayer,
-                            )
+                        if (glassInteraction != null) {
+                            Modifier.pointerInput(glassInteraction) { glassInteraction.detectPress(this) }
                         } else {
                             Modifier
                         },
-                    ).then(
-                        Modifier
-                            .clip(miniPlayerShape)
-                            .offset { IntOffset(0, offsetY.value.roundToInt()) }
-                            .clickable(
-                                onClick = onClick,
-                            ).pointerInput(Unit) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                    },
-                                    onVerticalDrag = { change: PointerInputChange, dragAmount: Float ->
-                                        val nextOffsetY = offsetY.value + 2 * dragAmount
-                                        if (offsetY.value + dragAmount > 0 || offsetY.value > 0f) {
-                                            change.consume()
-                                            coroutineScope.launch {
-                                                offsetY.snapTo(nextOffsetY.coerceAtLeast(0f))
-                                            }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        coroutineScope.launch {
-                                            offsetY.animateTo(0f)
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        Logger.w("MiniPlayer", "Drag Ended")
-                                        coroutineScope.launch {
-                                            if (offsetY.value > 70) {
-                                                onClose()
-                                            }
-                                            offsetY.animateTo(0f)
-                                        }
-                                    },
-                                )
+                    ).clip(miniPlayerShape)
+                    .clickable(
+                        onClick = onClick,
+                    ).pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = {
                             },
-                    ),
+                            onVerticalDrag = { change: PointerInputChange, dragAmount: Float ->
+                                val nextOffsetY = offsetY.value + 2 * dragAmount
+                                if (offsetY.value + dragAmount > 0 || offsetY.value > 0f) {
+                                    change.consume()
+                                    coroutineScope.launch {
+                                        offsetY.snapTo(nextOffsetY.coerceAtLeast(0f))
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    offsetY.animateTo(0f)
+                                }
+                            },
+                            onDragEnd = {
+                                Logger.w("MiniPlayer", "Drag Ended")
+                                coroutineScope.launch {
+                                    if (offsetY.value > 70) {
+                                        onClose()
+                                    }
+                                    offsetY.animateTo(0f)
+                                }
+                            },
+                        )
+                    },
         ) {
-            Box(modifier = Modifier.fillMaxHeight()) {
+            // Sibling 1: isolated Liquid Glass surface (zero animated children -> zero backdrop
+            // invalidations from SmoothMarqueeText or MiniPlayerLinearProgress).
+            if (useGlassSurface) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .liquidGlass(
+                            backdrop = backdrop,
+                            layer = captureLayer,
+                            luminance = luminance,
+                            shape = miniPlayerShape,
+                            shouldCaptureLayer = shouldCaptureLayer,
+                            interaction = glassInteraction,
+                            attachPointerInput = false,
+                            active = { isVisible },
+                        ),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(cardColor, miniPlayerShape),
+                )
+            }
+            // Sibling 2: foreground content in its own graphicsLayer so 60/120 FPS marquee and
+            // progress updates stay isolated from the glass backdrop layer below.
+            Box(modifier = Modifier.fillMaxSize().graphicsLayer()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier =
@@ -625,12 +635,16 @@ fun MiniPlayer(
                         MiniPlayerLinearProgress(
                             timelineFlow = sharedViewModel.timeline,
                             color = textColor,
+                            isActive = isVisible && !isNowPlayingOpen,
                         )
                     }
                 }
             }
         }
     } else {
+        val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+        // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
+        val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
         val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
         // Desktop bottom bar surface follows the theme (haze over content), so text and controls
         // use the theme foreground token instead of the artwork-luminance colour.
@@ -1408,37 +1422,47 @@ private fun MiniPlayerCircularProgress(
 private fun MiniPlayerLinearProgress(
     timelineFlow: StateFlow<TimeLine>,
     color: Color,
+    isActive: Boolean = true,
 ) {
-    val rawProgress by remember(timelineFlow) {
-        timelineFlow.map { tl ->
-            when {
-                tl.isLive -> 1f
-                tl.total > 0L && tl.current >= 0L -> (tl.current.toFloat() / tl.total).coerceIn(0f, 1f)
-                else -> 0f
+    val progressAnim = remember { Animatable(0f) }
+    LaunchedEffect(timelineFlow, isActive) {
+        if (!isActive) return@LaunchedEffect
+        timelineFlow.collectLatest { tl ->
+            val target =
+                when {
+                    tl.isLive -> 1f
+                    tl.total > 0L && tl.current >= 0L -> (tl.current.toFloat() / tl.total).coerceIn(0f, 1f)
+                    else -> 0f
+                }
+            if (kotlin.math.abs(target - progressAnim.value) > 0.001f) {
+                progressAnim.animateTo(
+                    targetValue = target,
+                    animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                )
             }
         }
-    }.collectAsStateWithLifecycle(0f)
-    val animatedProgress =
-        animateFloatAsState(
-            targetValue = rawProgress,
-            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-            label = "MiniPlayerLinearProgress",
-        )
+    }
     LeftToRight {
-        LinearProgressIndicator(
-            progress = { animatedProgress.value },
+        androidx.compose.foundation.layout.Spacer(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(
-                        color = Color.Transparent,
-                        shape = RoundedCornerShape(4.dp),
-                    ),
-            color = color,
-            trackColor = Color.Transparent,
-            strokeCap = StrokeCap.Round,
-            drawStopIndicator = {},
+                    .drawBehind {
+                        val fraction = progressAnim.value.coerceIn(0f, 1f)
+                        if (fraction > 0f && size.width > 0f && size.height > 0f) {
+                            val strokeHeight = size.height
+                            val y = strokeHeight / 2f
+                            val endX = (size.width * fraction).coerceIn(0f, size.width)
+                            drawLine(
+                                color = color,
+                                start = androidx.compose.ui.geometry.Offset(0f, y),
+                                end = androidx.compose.ui.geometry.Offset(endX, y),
+                                strokeWidth = strokeHeight,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    },
         )
     }
 }

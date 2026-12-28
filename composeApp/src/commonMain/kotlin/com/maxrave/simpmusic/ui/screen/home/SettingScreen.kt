@@ -121,7 +121,8 @@ import com.maxrave.simpmusic.expect.ui.isWallpaperDynamicColorSupported
 import com.maxrave.simpmusic.expect.ui.openEqResult
 import com.maxrave.simpmusic.expect.ui.rememberLocalNetworkPermission
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.tintedBarBlur
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.extension.tintedBackdropBarBlur
 import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
@@ -720,13 +721,22 @@ fun SettingScreen(
                 },
         )
     }
+    val settingBarTint = MaterialTheme.colorScheme.background
+    val contentBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: com.maxrave.simpmusic.expect.ui.rememberBackdrop(settingBarTint)
     LazyColumn(
         state = settingListState,
         contentPadding = innerPadding,
         modifier =
             Modifier
                 .padding(horizontal = listSidePadding)
-                .glassHazeSource(hazeState),
+                .layerBackdrop(
+                    contentBackdrop,
+                    enabled =
+                        com.maxrave.simpmusic.ui.component.LocalGlassEffectsEnabled.current &&
+                            !com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current,
+                ),
     ) {
         item(key = "user_interface") {
             Column {
@@ -3525,7 +3535,6 @@ fun SettingScreen(
     // where the glow carries its colour.
     // Captured outside the haze scope — HazeEffectScope is not composable (same move as
     // AlbumScreen's mutedPaletteBg capture).
-    val settingBarTint = MaterialTheme.colorScheme.background
     AnimatedVisibility(
         visible = showPinnedBar,
         enter = fadeIn() + slideInVertically(),
@@ -3536,7 +3545,7 @@ fun SettingScreen(
             // The house recipe from AlbumScreen's bars, thinned: ultraThin's built-in tint stacked
             // on this page's dark ground read as a solid lid. 0.3 keeps the blur doing the work and
             // the tint only settling legibility.
-            modifier = Modifier.tintedBarBlur(hazeState, settingBarTint, 0.3f),
+            modifier = Modifier.tintedBackdropBarBlur(contentBackdrop, settingBarTint, 0.3f),
         )
     }
 }

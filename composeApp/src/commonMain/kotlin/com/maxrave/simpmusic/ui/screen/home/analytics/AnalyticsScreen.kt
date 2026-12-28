@@ -296,7 +296,9 @@ fun AnalyticsScreen(
     // The glass buttons refract whatever the list has drawn, so the LIST is the backdrop source
     // and the buttons are its SIBLINGS. Nesting them inside the source is the render-feedback
     // loop that kills the RuntimeShader — see the note in AlbumScreen.
-    val headerBackdrop = rememberBackdrop(Color.Black)
+    val headerBackdrop =
+        com.maxrave.simpmusic.expect.ui.LocalRootBackdrop.current
+            ?: rememberBackdrop(Color.Black)
 
     Box(
         modifier =

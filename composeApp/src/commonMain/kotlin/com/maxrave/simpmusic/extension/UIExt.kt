@@ -68,8 +68,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -876,6 +880,71 @@ fun Modifier.ultraThinBarBlur(hazeState: HazeState): Modifier {
     }
 }
 
+@Composable
+private fun Modifier.downsampledBackdropBarBlur(
+    backdrop: PlatformBackdrop,
+    blurRadiusDp: Dp,
+    tint: Color,
+    tintAlpha: Float,
+    fallbackColor: Color = tint,
+): Modifier {
+    if (!LocalGlassEffectsEnabled.current) {
+        return background(fallbackColor)
+    }
+    val blurLayer = rememberGraphicsLayer()
+    val blurEffectCache = remember { com.maxrave.simpmusic.ui.component.GlassBlurEffectCache() }
+    val isOccluded = com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { RectangleShape },
+        highlight = { null },
+        shadow = { null },
+        effects = {
+            val blurPx = blurRadiusDp.toPx()
+            val spec = com.maxrave.simpmusic.ui.component.computeBlurDownsampleSpec(size.width, size.height, blurPx)
+            if (!spec.isDownsampled) {
+                blur(blurPx)
+            }
+        },
+        onDrawBackdrop = { drawBackdrop ->
+            if (isOccluded) return@drawBackdrop
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@drawBackdrop
+            val blurPx = blurRadiusDp.toPx()
+            val spec = com.maxrave.simpmusic.ui.component.computeBlurDownsampleSpec(w, h, blurPx)
+            if (spec.isDownsampled) {
+                blurLayer.renderEffect = blurEffectCache.obtain(spec.effectiveBlurPx)
+                val sx = spec.layerWidth.toFloat() / w
+                val sy = spec.layerHeight.toFloat() / h
+                blurLayer.record(IntSize(spec.layerWidth, spec.layerHeight)) {
+                    scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
+                        clipRect(0f, 0f, w, h) {
+                            drawBackdrop()
+                        }
+                    }
+                }
+                scale(
+                    scaleX = w / spec.layerWidth.toFloat(),
+                    scaleY = h / spec.layerHeight.toFloat(),
+                    pivot = Offset.Zero,
+                ) {
+                    drawLayer(blurLayer)
+                }
+            } else {
+                clipRect(0f, 0f, w, h) {
+                    drawBackdrop()
+                }
+            }
+        },
+        onDrawSurface = {
+            if (!isOccluded) {
+                drawRect(tint.copy(alpha = tintAlpha))
+            }
+        },
+    )
+}
+
 /**
  * Frosted top bar backed directly by an existing [com.maxrave.simpmusic.expect.ui.PlatformBackdrop]
  * (such as `chipBackdrop` on Home, Library, and Search), eliminating a separate full-screen
@@ -884,23 +953,33 @@ fun Modifier.ultraThinBarBlur(hazeState: HazeState): Modifier {
 @Composable
 fun Modifier.ultraThinBackdropBarBlur(backdrop: PlatformBackdrop): Modifier {
     val surface = MaterialTheme.colorScheme.surface
-    return if (LocalGlassEffectsEnabled.current) {
-        this.drawBackdrop(
-            backdrop = backdrop,
-            shape = { RectangleShape },
-            highlight = { null },
-            shadow = { null },
-            effects = {
-                blur(12f.dp.toPx())
-            },
-            onDrawSurface = {
-                drawRect(surface.copy(alpha = 0.72f))
-            },
-        )
-    } else {
-        background(surface)
-    }
+    return downsampledBackdropBarBlur(
+        backdrop = backdrop,
+        blurRadiusDp = 12.dp,
+        tint = surface,
+        tintAlpha = 0.72f,
+        fallbackColor = surface,
+    )
 }
+
+/**
+ * Tinted frosted top bar backed directly by an existing [PlatformBackdrop] (same 24dp blur and
+ * [tint] / [tintAlpha] wash as [tintedBarBlur]), eliminating a duplicate full-screen `Haze`
+ * offscreen recording pass per frame.
+ */
+@Composable
+fun Modifier.tintedBackdropBarBlur(
+    backdrop: PlatformBackdrop,
+    tint: Color,
+    tintAlpha: Float,
+): Modifier =
+    downsampledBackdropBarBlur(
+        backdrop = backdrop,
+        blurRadiusDp = 24.dp,
+        tint = tint,
+        tintAlpha = tintAlpha,
+        fallbackColor = tint,
+    )
 
 /**
  * The immersive screens' frosted bar, gated the same way as [ultraThinBarBlur]: with glass on,
