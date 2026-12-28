@@ -122,6 +122,8 @@ import com.maxrave.simpmusic.ui.component.AddSongToPlaylistRow
 import com.maxrave.simpmusic.ui.component.AddSongToPlaylistSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.CollectionRevealCurtain
+import com.maxrave.simpmusic.ui.component.rememberCollectionRevealState
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
@@ -214,6 +216,7 @@ fun PlaylistScreen(
     playlistId: String,
     isYourYouTubePlaylist: Boolean,
     navController: NavController,
+    isNavEnterSettled: Boolean = true,
 ) {
     // Home shelves navigate with the browseEndpoint id, which is "VL" + the playlist id
     // (HomeParser reads title.runs[0].navigationEndpoint.browseEndpoint.browseId). Every radio
@@ -513,38 +516,19 @@ fun PlaylistScreen(
         )
     }
 
+    val isDataReady = uiState is PlaylistUIState.Success && heroPrepDone
+    val revealState =
+        rememberCollectionRevealState(
+            key = id,
+            isDataReady = isDataReady,
+            isNavEnterSettled = isNavEnterSettled,
+        )
     val effectiveLoadPhase =
         when {
-            uiState is PlaylistUIState.Success && heroPrepDone -> PlaylistLoadPhase.Success
             uiState is PlaylistUIState.Error -> PlaylistLoadPhase.Error
+            revealState.canMountContent -> PlaylistLoadPhase.Success
             else -> PlaylistLoadPhase.Loading
         }
-    val screenEnteredMark = remember(id) { kotlin.time.TimeSource.Monotonic.markNow() }
-    val revealScrimAlpha = remember(id) { Animatable(1f) }
-    var showRevealCurtain by remember(id) { mutableStateOf(true) }
-    val isReadyToReveal = effectiveLoadPhase == PlaylistLoadPhase.Success
-    LaunchedEffect(id, isReadyToReveal) {
-        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
-        // Let LazyColumn, hero artwork upload, and glass shaders finish their first 2 frames
-        // behind the black curtain so every frame of the fade runs in the draw phase only.
-        withFrameNanos { }
-        withFrameNanos { }
-        // 150ms outgoing screen fade-out + 300ms pure black screen with back arrow so cached
-        // and cold opens feel identical.
-        val remainingHoldMs = 450L - screenEnteredMark.elapsedNow().inWholeMilliseconds
-        if (remainingHoldMs > 0L) {
-            kotlinx.coroutines.delay(remainingHoldMs)
-        }
-        revealScrimAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec =
-                tween(
-                    durationMillis = 260,
-                    easing = LinearOutSlowInEasing,
-                ),
-        )
-        showRevealCurtain = false
-    }
     val headerBackdrop = rememberBackdrop(Color.Black)
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black),
@@ -1764,11 +1748,6 @@ fun PlaylistScreen(
             }
 
             PlaylistLoadPhase.Loading -> {
-                var showSpinner by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(450L)
-                    showSpinner = true
-                }
                 Box(
                     modifier =
                         Modifier
@@ -1776,7 +1755,7 @@ fun PlaylistScreen(
                             .background(Color.Black),
                 ) {
                     AnimatedVisibility(
-                        visible = showSpinner,
+                        visible = revealState.showLoadingSpinner,
                         enter = fadeIn(animationSpec = tween(180)),
                         exit = fadeOut(animationSpec = tween(120)),
                         modifier = Modifier.align(Alignment.Center),
@@ -1797,15 +1776,8 @@ fun PlaylistScreen(
                 }
             }
         }
-        if (isReadyToReveal && showRevealCurtain) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
-                        },
-            )
+        if (revealState.canMountContent && revealState.showRevealCurtain) {
+            CollectionRevealCurtain(scrimAlpha = revealState.scrimAlpha)
         }
         if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && effectiveLoadPhase != PlaylistLoadPhase.Error) {
             IconButton(

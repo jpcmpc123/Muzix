@@ -2,8 +2,8 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.128`** (`versionCode = 228`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` (sem alterações na `v1.0.128`; último commit `fe0744d` da `v1.0.127`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.129`** (`versionCode = 229`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (sem alterações na `v1.0.129`; último commit `fe0744d` da `v1.0.127`).
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.114`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER`, `TVHTML5`/`WEB_CREATOR` em `www.youtube.com` + `Origin`/`SAPISIDHASH(1P/3P)`, `sts` real do Faraday no `WEB_REMIX`, Opção A (`web == OK`), anti-loop `STATE_FAILED` na `LM`, paleta dinâmica descongelada, preview de letra com contraste branco, limpeza/watchdog `> 60 min`, debounce cache-first `550 ms`, cooldown `HTTP 429` e correção de idioma misturado (`syncYouTubeLocale`, metadados localizados no Room preservando campos/downloads, `computeLibraryPlaylistsCacheHash`, `DesktopApp` BCP-47 + `key(selectedLanguage)`).
@@ -12,7 +12,7 @@
 - **`v1.0.115` — P3 Biblioteca Sem `W/Library: continuation` Repetido (`Muzix`):** `LibraryViewModel.youtubeLoggedIn` e `localTrackingEnabled` em `StateFlow`; removido `clearYouTubePlaylist()` de `LibraryScreen`; `syncExistingPlaylistSummaries` compara capas por `artworkIdentityKey`.
 - **`v1.0.116`–`v1.0.124` — UX de Navegação, Player e Topo das Capas (`Muzix`):** transição fade pura YouTube Music em Álbuns/Playlists/Artistas (`AppNavigationGraph.kt`, `ListScreenGraph.kt`, `LibraryScreenGraph.kt`), draw-phase reveal curtain (`260 ms`), seta voltar unificada, `<N> músicas` via `Res.plurals.liked_songs_count`, duração estável em playlists longas, minimização suave sem flash da tela anterior (`suppressTransitions` + `onBeforeDismiss`), degradê escuro `artworkTopScrimBrush` no topo das capas e botões superiores transparentes sem fundo cinza/glass.
 - **`v1.0.125`–`v1.0.127` — Estabilização de Playback, Rede, `getSongInfo`, `InAppUpdater` e `onDestroy` (`core` + `Muzix`):** paridade de probe (`ITAG.AUDIO_PROBE_ORDER` + `preferredItag` + `&cpn=` + `GET Range: bytes=0-1023`), fim do `head=skip` quando `priorStreamRejected`, corte de cascata `403` e offline/blackhole (`OfflineStreamException` em `isBackgroundPreResolve` e `precacheRetryListener`, limpeza no Play manual de `ERROR`), `updateCatalog`/`playNext` local-only + `SongInfoHealthGuard`, `InAppUpdater` com `.part` versionado + HTTP `Range` resume, `SearchViewModel` sem `LogLevel.ERROR` em sugestões e cancelamento limpo de jobs por faixa em `onServiceDestroyed()`.
-- **`v1.0.128` — Pausa Consistente de `300 ms` no Preto em Álbuns e Playlists (`Muzix`):** `PlaylistScreen.kt`, `AlbumScreen.kt` e `LocalPlaylistScreen.kt` seguram a cortina preta com a seta voltar por `450 ms` desde a entrada (`150 ms` do `fadeOut` anterior + `300 ms` reais no preto puro) e adiam o spinner de carregamento para `450 ms`. Release: `gradle/libs.versions.toml`, `changelogs/1.0.128/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/228.txt`.
+- **`v1.0.128`–`v1.0.129` — Cortina Determinística de `200 ms` no Preto em Álbuns e Playlists (`Muzix`):** `CollectionRevealCurtain.kt` sincroniza a montagem de `LazyColumn`/capas/shaders com o término real da transição de entrada do `NavHost` (`AnimatedContentScope.transition` via `ListScreenGraph.kt` + `collectionEnterTransition()` de `30 + 130 ms` alinhada ao `fadeOut` de `140 ms` em `AppNavigationGraph.kt`), trava o estado contra `PostExit` ao voltar, e garante `200 ms` monotônicos no preto puro + seta voltar (com `2 frames` de warm-up invisível + fade de `240 ms` na fase de desenho, e spinner somente após `280 ms`) em `PlaylistScreen.kt`, `AlbumScreen.kt` e `LocalPlaylistScreen.kt`, coberto por `CollectionRevealCurtainTest.kt`. Release: `gradle/libs.versions.toml`, `changelogs/1.0.129/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/229.txt`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
@@ -25,9 +25,9 @@
 - **Gradle local (`/tmp/mb`):** manter `/tmp/mb-core` com `core-optimizations.patch` aplicado e `/home/antigravity/jpcmpc123/core` limpo.
 
 ## Bugs ou pendências em aberto
-- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.128`.
+- Workflows **Muzix Android Release** e **Muzix Windows Release** disparados pela tag `v1.0.129`.
 - Falha pré-existente não relacionada em `:data:jvmTest`: `BrowserCookieTest.selectsHeaderCookiesByHostPathAndExpiry`.
 
 ## Próximo passo exato
-1. Validar publicação dos assets da `v1.0.125` no GitHub Releases.
-2. Confirmar em uso real no Android e Desktop: cooldown do `VISIONOS`, fim dos loops `403` no `TrackCachePreloader` e no `WEB_CREATOR`, abertura rápida de álbuns com OMV e comportamento de `TrimMemory`.
+1. Acompanhar os workflows de release da `v1.0.129` e confirmar os 10 artefatos publicados no GitHub Releases.
+2. Validar no Android a consistência da pausa de `200 ms` no preto + seta voltar em aberturas repetidas de álbuns e playlists.

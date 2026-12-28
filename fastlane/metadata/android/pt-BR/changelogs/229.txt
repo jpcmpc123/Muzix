@@ -1,0 +1,2 @@
+- Pausa de 200 ms no preto + seta voltar sincronizada com a transição real do NavHost em álbuns e playlists (igual na 1ª abertura e nas aberturas em cache, sem travar o fade-out).
+- Montagem do conteúdo e shaders ocorre invisível atrás da cortina preta antes do fade suave de 240 ms.

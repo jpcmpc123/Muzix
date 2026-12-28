@@ -1,0 +1,2 @@
+- Deterministic 200 ms pure-black + back-arrow hold synced to the actual NavHost enter transition in albums and playlists (identical on cold and cached opens, with zero jank during fade-out).
+- Content composition and shader warmup run hidden behind the opaque black curtain before the smooth 240 ms draw-phase reveal.

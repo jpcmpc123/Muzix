@@ -41,9 +41,11 @@ import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 
-private const val COLLECTION_FADE_OUT_MS = 150
+private const val COLLECTION_FADE_OUT_MS = 140
+private const val COLLECTION_ENTER_DELAY_MS = 30
+private const val COLLECTION_ENTER_MS = 130
 private const val COLLECTION_FADE_IN_DELAY_MS = 40
-private const val COLLECTION_FADE_IN_MS = 220
+private const val COLLECTION_FADE_IN_MS = 200
 
 internal fun NavDestination.isCollectionDestination(): Boolean =
     hasRoute<AlbumDestination>() ||
@@ -51,6 +53,16 @@ internal fun NavDestination.isCollectionDestination(): Boolean =
         hasRoute<PlaylistDestination>() ||
         hasRoute<LocalPlaylistDestination>() ||
         hasRoute<LibraryDynamicPlaylistDestination>()
+
+internal fun collectionEnterTransition(): EnterTransition =
+    fadeIn(
+        animationSpec =
+            tween(
+                durationMillis = COLLECTION_ENTER_MS,
+                delayMillis = COLLECTION_ENTER_DELAY_MS,
+                easing = LinearOutSlowInEasing,
+            ),
+    )
 
 internal fun collectionFadeInTransition(): EnterTransition =
     fadeIn(

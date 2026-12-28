@@ -139,6 +139,8 @@ import com.maxrave.simpmusic.ui.component.AddSongToPlaylistRow
 import com.maxrave.simpmusic.ui.component.AddSongToPlaylistSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.CollectionRevealCurtain
+import com.maxrave.simpmusic.ui.component.rememberCollectionRevealState
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.DraggableItem
 import com.maxrave.simpmusic.ui.component.EndOfPage
@@ -240,6 +242,7 @@ fun LocalPlaylistScreen(
     sharedViewModel: SharedViewModel = koinInject(),
     viewModel: LocalPlaylistViewModel = koinViewModel(),
     navController: NavController,
+    isNavEnterSettled: Boolean = true,
 ) {
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -502,44 +505,24 @@ fun LocalPlaylistScreen(
         uiState.trackCount == 0 ||
             trackPagingItems.itemCount > 0 ||
             trackPagingItems.loadState.refresh !is LoadState.Loading
+    val isDataReady =
+        uiState.id == id &&
+            uiState.loadState == LocalPlaylistState.PlaylistLoadState.Success &&
+            isPagingReady &&
+            heroPrepDone
+    val revealState =
+        rememberCollectionRevealState(
+            key = id,
+            isDataReady = isDataReady,
+            isNavEnterSettled = isNavEnterSettled,
+        )
     val localEffectiveLoadState =
         when {
             uiState.id == id && uiState.loadState == LocalPlaylistState.PlaylistLoadState.Error ->
                 LocalPlaylistState.PlaylistLoadState.Error
-            uiState.id == id &&
-                uiState.loadState == LocalPlaylistState.PlaylistLoadState.Success &&
-                isPagingReady &&
-                heroPrepDone ->
-                LocalPlaylistState.PlaylistLoadState.Success
+            revealState.canMountContent -> LocalPlaylistState.PlaylistLoadState.Success
             else -> LocalPlaylistState.PlaylistLoadState.Loading
         }
-
-    val screenEnteredMark = remember(id) { kotlin.time.TimeSource.Monotonic.markNow() }
-    val revealScrimAlpha = remember(id) { Animatable(1f) }
-    var showRevealCurtain by remember(id) { mutableStateOf(true) }
-    val isReadyToReveal = localEffectiveLoadState == LocalPlaylistState.PlaylistLoadState.Success
-    LaunchedEffect(id, isReadyToReveal) {
-        if (!isReadyToReveal || !showRevealCurtain) return@LaunchedEffect
-        // Let LazyColumn, hero artwork upload, and glass shaders finish their first 2 frames
-        // behind the black curtain so every frame of the fade runs in the draw phase only.
-        withFrameNanos { }
-        withFrameNanos { }
-        // 150ms outgoing screen fade-out + 300ms pure black screen with back arrow so cached
-        // and cold opens feel identical.
-        val remainingHoldMs = 450L - screenEnteredMark.elapsedNow().inWholeMilliseconds
-        if (remainingHoldMs > 0L) {
-            delay(remainingHoldMs)
-        }
-        revealScrimAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec =
-                tween(
-                    durationMillis = 260,
-                    easing = LinearOutSlowInEasing,
-                ),
-        )
-        showRevealCurtain = false
-    }
 
     val headerBackdrop = rememberBackdrop(Color.Black)
     Box(
@@ -551,11 +534,6 @@ fun LocalPlaylistScreen(
             }
 
             LocalPlaylistState.PlaylistLoadState.Loading -> {
-                var showSpinner by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(450L)
-                    showSpinner = true
-                }
                 Box(
                     modifier =
                         Modifier
@@ -563,7 +541,7 @@ fun LocalPlaylistScreen(
                             .background(Color.Black),
                 ) {
                     AnimatedVisibility(
-                        visible = showSpinner,
+                        visible = revealState.showLoadingSpinner,
                         enter = fadeIn(animationSpec = tween(180)),
                         exit = fadeOut(animationSpec = tween(120)),
                         modifier = Modifier.align(Alignment.Center),
@@ -1822,15 +1800,8 @@ fun LocalPlaylistScreen(
     }
             }
         }
-        if (isReadyToReveal && showRevealCurtain) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            drawRect(Color.Black.copy(alpha = revealScrimAlpha.value))
-                        },
-            )
+        if (revealState.canMountContent && revealState.showRevealCurtain) {
+            CollectionRevealCurtain(scrimAlpha = revealState.scrimAlpha)
         }
         if (!shouldHideTopBar && !showSearchBar && !selectionState.isActive && localEffectiveLoadState != LocalPlaylistState.PlaylistLoadState.Error) {
             IconButton(

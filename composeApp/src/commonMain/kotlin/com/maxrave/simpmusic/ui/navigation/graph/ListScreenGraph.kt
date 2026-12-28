@@ -23,7 +23,9 @@ import com.maxrave.simpmusic.ui.screen.other.BrowseScreen
 import com.maxrave.simpmusic.ui.screen.other.MoreAlbumsScreen
 import com.maxrave.simpmusic.ui.screen.other.PlaylistScreen
 import com.maxrave.simpmusic.ui.screen.other.PodcastScreen
+import androidx.compose.runtime.getValue
 import com.maxrave.simpmusic.expect.ui.RootBackdropSurface
+import com.maxrave.simpmusic.ui.component.rememberIsNavEnterSettled
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 
 @ExperimentalMaterial3Api
@@ -34,25 +36,27 @@ fun NavGraphBuilder.listScreenGraph(
     suppressTransitions: () -> Boolean = { false },
 ) {
     composable<AlbumDestination>(
-        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
-        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<AlbumDestination>()
+        val isNavEnterSettled by rememberIsNavEnterSettled(transition)
         RootBackdropSurface {
             ForceDarkContent {
                 AlbumScreen(
                     browseId = data.browseId,
                     navController = navController,
+                    isNavEnterSettled = isNavEnterSettled,
                 )
             }
         }
     }
     composable<ArtistDestination>(
-        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
-        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<ArtistDestination>()
@@ -66,17 +70,19 @@ fun NavGraphBuilder.listScreenGraph(
         }
     }
     composable<LocalPlaylistDestination>(
-        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
-        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
+        val isNavEnterSettled by rememberIsNavEnterSettled(transition)
         RootBackdropSurface {
             ForceDarkContent {
                 LocalPlaylistScreen(
                     id = data.id,
                     navController = navController,
+                    isNavEnterSettled = isNavEnterSettled,
                 )
             }
         }
@@ -105,18 +111,20 @@ fun NavGraphBuilder.listScreenGraph(
         }
     }
     composable<PlaylistDestination>(
-        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        enterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         exitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
-        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionFadeInTransition() },
+        popEnterTransition = { if (suppressTransitions()) EnterTransition.None else collectionEnterTransition() },
         popExitTransition = { if (suppressTransitions()) ExitTransition.None else collectionFadeOutTransition() },
     ) { entry ->
         val data = entry.toRoute<PlaylistDestination>()
+        val isNavEnterSettled by rememberIsNavEnterSettled(transition)
         RootBackdropSurface {
             ForceDarkContent {
                 PlaylistScreen(
                     playlistId = data.playlistId,
                     isYourYouTubePlaylist = data.isYourYouTubePlaylist,
                     navController = navController,
+                    isNavEnterSettled = isNavEnterSettled,
                 )
             }
         }
