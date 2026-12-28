@@ -141,9 +141,9 @@ internal fun rememberCollectionRevealState(
     var contentWarmedUp by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key, canMountContent) {
         if (!canMountContent || contentWarmedUp) return@LaunchedEffect
-        // Let LazyColumn, hero artwork upload, and glass shaders finish 2 real frames behind
-        // the opaque black curtain so every frame of the reveal runs in the draw phase only.
-        withFrameNanos { }
+        // Let LazyColumn, hero artwork upload, and glass shaders finish their first full frame
+        // behind the opaque black curtain; the reveal effect below aligns the next vsync frame
+        // (2 frames total instead of 3, avoiding extra lag on cold first opens).
         withFrameNanos { }
         contentWarmedUp = true
     }
@@ -152,7 +152,7 @@ internal fun rememberCollectionRevealState(
     var showRevealCurtain by remember(key) { mutableStateOf(true) }
     LaunchedEffect(key, contentWarmedUp, blackHoldElapsed) {
         if (!contentWarmedUp || !blackHoldElapsed || !showRevealCurtain) return@LaunchedEffect
-        // Align reveal start to a clean vsync boundary.
+        // Align reveal start to a clean vsync boundary (2nd frame after content mount on cold opens).
         withFrameNanos { }
         scrimAlpha.animateTo(
             targetValue = 0f,

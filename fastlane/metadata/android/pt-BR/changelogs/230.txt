@@ -1,0 +1,1 @@
+- Removido frame redundante (withFrameNanos) na cortina de abertura de álbuns e playlists, mantendo os 200 ms exatos no preto e deixando a primeira abertura mais ágil e consistente.

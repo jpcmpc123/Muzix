@@ -1,0 +1,1 @@
+- Removed redundant third withFrameNanos wait in album and playlist reveal curtain, keeping the exact 200 ms pure-black hold while making cold first opens snappier and closer to warm opens.
