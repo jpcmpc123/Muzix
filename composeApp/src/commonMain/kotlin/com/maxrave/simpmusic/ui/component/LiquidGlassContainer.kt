@@ -29,16 +29,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -167,6 +170,7 @@ internal class GlassBlurEffectCache {
 internal class GlassRimDrawCache {
     internal data class CachedRim(
         val outline: Outline,
+        val clipPath: Path,
         val brush: Brush,
         val stroke: Stroke,
     )
@@ -200,6 +204,14 @@ internal class GlassRimDrawCache {
             return current
         }
         val outline = shape.createOutline(size, layoutDirection, density)
+        val clipPath =
+            Path().apply {
+                when (outline) {
+                    is Outline.Rectangle -> addRect(outline.rect)
+                    is Outline.Rounded -> addRoundRect(outline.roundRect)
+                    is Outline.Generic -> addPath(outline.path)
+                }
+            }
         val topColor = Color.White.copy(alpha = 0.44f * rimAlpha)
         val midColor = (if (isDark) Color.White else Color.Black).copy(alpha = (if (isDark) 0.12f else 0.08f) * rimAlpha)
         val bottomColor = Color.White.copy(alpha = 0.32f * rimAlpha)
@@ -216,7 +228,7 @@ internal class GlassRimDrawCache {
                 end = Offset(size.width, size.height),
             )
         val stroke = Stroke(width = strokePx)
-        val created = CachedRim(outline = outline, brush = brush, stroke = stroke)
+        val created = CachedRim(outline = outline, clipPath = clipPath, brush = brush, stroke = stroke)
         lastSize = size
         lastLayoutDirection = layoutDirection
         lastShape = shape
@@ -480,16 +492,19 @@ fun rememberGlassInteraction(): GlassInteraction {
  * radial glow follows the pointer. Pass `interaction = null` for a static surface.
  *
  * GPU optimization notes (zero visual design changes):
- * - Blur runs at `0.5x` resolution inside a remembered [blurLayer] when `blurPx >= 12f` (4× lower
- *   GPU fill-rate), then upsamples bilinearly into `1:1` where [GlassColorFilter], AGSL [lens]
- *   refraction, specular rim, rounded corners, and child icons/labels stay at native `1:1`.
- * - [layer] luminance sampling reuses the pre-colorFilter [blurLayer] without replaying
- *   `drawBackdrop()` twice or shifting luminance by the `+7%` brightness / `1.03x` contrast matrix.
- * - `clipRect` on [onDrawBackdrop] enables HWUI `quickReject` for out-of-band backdrop display-list items.
- * - When [LocalRootBackdropOccluded] is true or [active] returns false, backdrop replay and blur
- *   recording pause immediately with zero layer churn.
+ * - Blur is computed ONCE per frame at `0.5x` inside [com.maxrave.simpmusic.expect.ui.SharedGlassBackdrop],
+ *   so interactive glass surfaces never replay the full-screen display list or allocate a nested
+ *   per-widget `blurLayer` FBO.
+ * - Surfaces with [refractAtRest] `== false` (e.g. `ChipGroup` filter chips) use a Zero-FBO fast
+ *   path sampling the pre-tinted `0.5x` texture directly with cached `clipPath(outline)` and 45° rim.
+ * - Lens surfaces (`MiniPlayer`, `LiquidGlassTabBar`, `Search` FAB) run a single FBO applying only
+ *   [GlassColorFilter] + 1:1 AGSL [lens] refraction over the already-blurred GPU texture.
+ * - [layer] luminance sampling records the pre-[GlassColorFilter] `drawBackdrop()` slice on demand
+ *   without shifting luminance by the `+7%` brightness / `1.03x` contrast matrix.
+ * - When [LocalRootBackdropOccluded] is true or [active] returns false, backdrop sampling and
+ *   luminance recording pause immediately.
  * - [GlassColorFilter], [GlassRimDrawCache], and [GlassTouchGlowCache] eliminate per-frame
- *   `FloatArray(20)`, `Outline`, `Brush`, and `Stroke` allocations.
+ *   `FloatArray(20)`, `Outline`, `Path`, `Brush`, and `Stroke` allocations.
  */
 @Composable
 fun Modifier.drawInteractiveGlass(
@@ -509,11 +524,87 @@ fun Modifier.drawInteractiveGlass(
     attachPointerInput: Boolean = true,
     active: () -> Boolean = { true },
 ): Modifier {
-    val blurLayer = rememberGraphicsLayer()
-    val blurEffectCache = remember { GlassBlurEffectCache() }
     val rimCache = remember { GlassRimDrawCache() }
     val glowCache = remember { GlassTouchGlowCache() }
     val isOccluded = LocalRootBackdropOccluded.current
+    val pointerModifier =
+        if (interaction != null && attachPointerInput) {
+            Modifier.pointerInput(interaction) { interaction.detectPress(this) }
+        } else {
+            Modifier
+        }
+
+    // Zero-FBO fast path for dense controls that do not refract at rest (e.g. ChipGroup chips):
+    // draws the shared 0.5x pre-blurred + GlassColorFilter texture directly, clipped to the exact
+    // cached shape Path, with adaptive scrim, optional press scale + radial glow, and 45° rim.
+    if (!refractAtRest && layer == null) {
+        val coordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
+        val scaleModifier =
+            if (interaction != null) {
+                Modifier.graphicsLayer {
+                    val s = lerp(1f, pressedScale, interaction.pressProgress)
+                    scaleX = s
+                    scaleY = s
+                }
+            } else {
+                Modifier
+            }
+        return this
+            .then(scaleModifier)
+            .onGloballyPositioned { coords -> coordsRef[0] = coords }
+            .drawWithContent {
+                val w = size.width
+                val h = size.height
+                if (!isOccluded && active() && w > 0f && h > 0f) {
+                    val press = interaction?.pressProgress ?: 0f
+                    val currentScale = if (interaction != null) lerp(1f, pressedScale, press) else 1f
+                    val rimAlpha = highlight.alpha
+                    val strokePx = if (highlight.width > 0.dp) highlight.width.toPx().coerceAtLeast(1f) else 1f
+                    val rim =
+                        rimCache.obtain(
+                            size = size,
+                            layoutDirection = layoutDirection,
+                            density = this,
+                            shape = shape,
+                            isDark = isDark,
+                            rimAlpha = rimAlpha,
+                            strokePx = strokePx,
+                        )
+                    val darken = lerp(minScrim, maxScrim, ((luminance() - 0.3f) / 0.5f).coerceIn(0f, 1f))
+                    clipPath(rim.clipPath) {
+                        with(backdrop) {
+                            drawTintedBlurredSlice(
+                                coordinates = coordsRef[0],
+                                pressedScale = currentScale,
+                            )
+                        }
+                        drawRect((if (isDark) Color.Black else Color.White).copy(alpha = darken))
+                        if (press > 0f) {
+                            val center = interaction?.touchPosition ?: Offset(w / 2f, h / 2f)
+                            val radius = size.minDimension * 1.2f
+                            drawRect(
+                                brush = glowCache.obtain(center = center, radius = radius, press = press),
+                                blendMode = BlendMode.Plus,
+                            )
+                        }
+                    }
+                    drawContent()
+                    if (rimAlpha > 0.001f && highlight.width > 0.dp) {
+                        drawOutline(
+                            outline = rim.outline,
+                            brush = rim.brush,
+                            style = rim.stroke,
+                        )
+                    }
+                } else {
+                    drawContent()
+                }
+            }.then(pointerModifier)
+    }
+
+    // Single-FBO lens path (`MiniPlayer`, `LiquidGlassTabBar`, `Search` FAB, `CreateActions`, etc.):
+    // samples the shared pre-blurred 0.5x GPU texture directly (no nested blurLayer FBO, no per-widget
+    // Gaussian blur, no full-screen display-list replay) and applies GlassColorFilter + 1:1 AGSL lens.
     return this
         .drawBackdrop(
             backdrop = backdrop,
@@ -522,25 +613,10 @@ fun Modifier.drawInteractiveGlass(
             shadow = { null },
             effects = {
                 val press = interaction?.pressProgress ?: 0f
-                val blurDp =
-                    quantizedGlassBlurDp(
-                        luminance = luminance(),
-                        blurScale = blurScale,
-                        extraDp = 2f * press,
-                        maxDp = 24f,
-                        stepDp = 1f,
-                    )
-                val blurPx = blurDp.dp.toPx()
-                val spec = computeBlurDownsampleSpec(size.width, size.height, blurPx)
-                if (!spec.isDownsampled) {
-                    // Blur FIRST while renderEffect == null so BlurKt keeps padding = 0f.
-                    blur(blurPx)
-                }
                 // Precomputed fused ColorMatrix pass (zero FloatArray(20) allocation).
                 colorFilter(GlassColorFilter)
                 // refractionHeight stays below the stadium inradius (minDimension / 2) so the
-                // top and bottom refraction never meet at the medial axis. Small dense controls
-                // (refractAtRest = false) run the AGSL lens shader only when pressed.
+                // top and bottom refraction never meet at the medial axis.
                 if (refractAtRest || press > 0.001f) {
                     lens(size.minDimension / 4f + 2f.dp.toPx() * press, size.minDimension / 2f, false)
                 }
@@ -550,47 +626,15 @@ fun Modifier.drawInteractiveGlass(
                 val w = size.width
                 val h = size.height
                 if (w <= 0f || h <= 0f) return@drawBackdrop
-                val press = interaction?.pressProgress ?: 0f
-                val blurDp =
-                    quantizedGlassBlurDp(
-                        luminance = luminance(),
-                        blurScale = blurScale,
-                        extraDp = 2f * press,
-                        maxDp = 24f,
-                        stepDp = 1f,
-                    )
-                val blurPx = blurDp.dp.toPx()
-                val spec = computeBlurDownsampleSpec(w, h, blurPx)
-                if (spec.isDownsampled) {
-                    blurLayer.renderEffect = blurEffectCache.obtain(spec.effectiveBlurPx)
-                    val sx = spec.layerWidth.toFloat() / w
-                    val sy = spec.layerHeight.toFloat() / h
-                    blurLayer.record(IntSize(spec.layerWidth, spec.layerHeight)) {
-                        scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
-                            clipRect(0f, 0f, w, h) {
-                                drawBackdrop()
-                            }
-                        }
-                    }
-                    scale(scaleX = w / spec.layerWidth.toFloat(), scaleY = h / spec.layerHeight.toFloat(), pivot = Offset.Zero) {
-                        drawLayer(blurLayer)
-                    }
-                    if (layer != null && shouldCaptureLayer()) {
-                        // Reuse the pre-colorFilter blurLayer so luminance sampling avoids a 2nd
-                        // drawBackdrop() replay and is unaffected by the +7% brightness / 1.03x contrast filter.
-                        layer.record(IntSize(spec.layerWidth, spec.layerHeight)) {
-                            drawLayer(blurLayer)
-                        }
-                    }
-                } else {
-                    clipRect(0f, 0f, w, h) {
-                        drawBackdrop()
-                    }
-                    if (layer != null && shouldCaptureLayer()) {
-                        layer.record {
-                            clipRect(0f, 0f, w, h) {
-                                drawBackdrop()
-                            }
+                clipRect(0f, 0f, w, h) {
+                    drawBackdrop()
+                }
+                if (layer != null && shouldCaptureLayer()) {
+                    // Samples the pre-GlassColorFilter shared blurred texture so luminance is
+                    // unaffected by the +7% brightness / 1.03x contrast matrix.
+                    layer.record {
+                        clipRect(0f, 0f, w, h) {
+                            drawBackdrop()
                         }
                     }
                 }
@@ -643,13 +687,7 @@ fun Modifier.drawInteractiveGlass(
                 } else {
                     null
                 },
-        ).then(
-            if (interaction != null && attachPointerInput) {
-                Modifier.pointerInput(interaction) { interaction.detectPress(this) }
-            } else {
-                Modifier
-            },
-        )
+        ).then(pointerModifier)
 }
 
 /**

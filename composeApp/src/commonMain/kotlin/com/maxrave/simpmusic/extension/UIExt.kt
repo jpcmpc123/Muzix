@@ -891,58 +891,25 @@ private fun Modifier.downsampledBackdropBarBlur(
     if (!LocalGlassEffectsEnabled.current) {
         return background(fallbackColor)
     }
-    val blurLayer = rememberGraphicsLayer()
-    val blurEffectCache = remember { com.maxrave.simpmusic.ui.component.GlassBlurEffectCache() }
     val isOccluded = com.maxrave.simpmusic.expect.ui.LocalRootBackdropOccluded.current
-    return this.drawBackdrop(
-        backdrop = backdrop,
-        shape = { RectangleShape },
-        highlight = { null },
-        shadow = { null },
-        effects = {
-            val blurPx = blurRadiusDp.toPx()
-            val spec = com.maxrave.simpmusic.ui.component.computeBlurDownsampleSpec(size.width, size.height, blurPx)
-            if (!spec.isDownsampled) {
-                blur(blurPx)
-            }
-        },
-        onDrawBackdrop = { drawBackdrop ->
-            if (isOccluded) return@drawBackdrop
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@drawBackdrop
-            val blurPx = blurRadiusDp.toPx()
-            val spec = com.maxrave.simpmusic.ui.component.computeBlurDownsampleSpec(w, h, blurPx)
-            if (spec.isDownsampled) {
-                blurLayer.renderEffect = blurEffectCache.obtain(spec.effectiveBlurPx)
-                val sx = spec.layerWidth.toFloat() / w
-                val sy = spec.layerHeight.toFloat() / h
-                blurLayer.record(IntSize(spec.layerWidth, spec.layerHeight)) {
-                    scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
-                        clipRect(0f, 0f, w, h) {
-                            drawBackdrop()
-                        }
+    val heavyBlur = blurRadiusDp >= 18.dp
+    val coordsRef = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    return this
+        .onGloballyPositioned { coords -> coordsRef[0] = coords }
+        .drawWithContent {
+            if (!isOccluded && size.width > 0f && size.height > 0f) {
+                clipRect {
+                    with(backdrop) {
+                        drawBlurredSlice(
+                            coordinates = coordsRef[0],
+                            heavyBlur = heavyBlur,
+                        )
                     }
-                }
-                scale(
-                    scaleX = w / spec.layerWidth.toFloat(),
-                    scaleY = h / spec.layerHeight.toFloat(),
-                    pivot = Offset.Zero,
-                ) {
-                    drawLayer(blurLayer)
-                }
-            } else {
-                clipRect(0f, 0f, w, h) {
-                    drawBackdrop()
+                    drawRect(tint.copy(alpha = tintAlpha))
                 }
             }
-        },
-        onDrawSurface = {
-            if (!isOccluded) {
-                drawRect(tint.copy(alpha = tintAlpha))
-            }
-        },
-    )
+            drawContent()
+        }
 }
 
 /**

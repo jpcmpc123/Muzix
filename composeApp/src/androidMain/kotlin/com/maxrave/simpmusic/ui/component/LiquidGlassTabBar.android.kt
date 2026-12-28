@@ -275,15 +275,6 @@ fun LiquidGlassTabBar(
                             shadow = { null },
                             effects = {
                                 val progress = dampedDrag.pressProgress
-                                // Blur FIRST so BlurKt keeps padding = 0f and avoids extra FBO.
-                                val blobBlurDp =
-                                    quantizedGlassBlurDp(
-                                        luminance = luminance.value,
-                                        extraDp = 6f,
-                                        maxDp = 16f,
-                                        stepDp = 1f,
-                                    )
-                                blur(blobBlurDp.dp.toPx())
                                 colorFilter(GlassColorFilter)
                                 lens(10f.dp.toPx() * progress, 14f.dp.toPx() * progress, chromaticAberration = true)
                             },

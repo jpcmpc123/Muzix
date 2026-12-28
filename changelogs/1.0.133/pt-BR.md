@@ -1,0 +1,6 @@
+## Reestruturação `SharedGlassBackdrop` do Liquid Glass no Android (v1.0.133)
+
+### Performance & GPU (`Muzix`)
+- **`SharedGlassBackdrop` com captura única e blur compartilhado (`0.5x`):** substitui o `LayerBackdrop` nativo da biblioteca `backdrop`, eliminando a 2ª travessia de CPU da lista (`2× → 1×`) e os ~10 replays da tela inteira na GPU por frame. O conteúdo é gravado 1× em `contentLayer` (`CompositingStrategy.Auto`, 100% compatível com `SurfaceView`/`MediaPlayerView`) e rasterizado 1× por frame em textura offscreen `0.5x` (`CompositingStrategy.Offscreen`) já desfocada.
+- **Caminho Zero-FBO para barras superiores e chips em repouso:** `ultraThinBackdropBarBlur` (`12.dp`), `tintedBackdropBarBlur` (`24.dp`, com camada `0.25x` em cascata sob demanda) e os chips da `ChipGroup` (`refractAtRest = false`, com `GlassColorFilter` aplicado 1× na textura compartilhada e recorte `clipPath` cacheado) desenham direto da textura pronta na GPU com **0 FBOs** por widget.
+- **1 FBO único sem aninhamento nos elementos com lente:** removido o `blurLayer` interno aninhado de `drawInteractiveGlass` e o blur duplicado do blob da `LiquidGlassTabBar`, mantendo `GlassColorFilter`, refração AGSL `lens` 1:1, borda especular 45°, `GlassLuminance` pré-filtro e pausa por oclusão (`LocalRootBackdropOccluded`), além de liberação explícita de VRAM (`releaseGraphicsLayer`).

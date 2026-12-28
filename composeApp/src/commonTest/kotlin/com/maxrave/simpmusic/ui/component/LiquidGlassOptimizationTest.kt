@@ -5,7 +5,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.maxrave.simpmusic.expect.ui.SHARED_GLASS_BLUR_SCALE
+import com.maxrave.simpmusic.expect.ui.SHARED_GLASS_HEAVY_BLUR_DP
+import com.maxrave.simpmusic.expect.ui.SHARED_GLASS_HEAVY_BLUR_SCALE
+import com.maxrave.simpmusic.expect.ui.SHARED_GLASS_STANDARD_BLUR_DP
+import com.maxrave.simpmusic.expect.ui.computeCascadedResidualBlurPx
+import com.maxrave.simpmusic.expect.ui.computeSharedBlurLayerSpec
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -103,5 +110,55 @@ class LiquidGlassOptimizationTest {
 
         val moved = cache.obtain(Offset(80f, 25f), radius = 100f, press = 0.5f)
         assertNotSame(first, moved)
+    }
+
+    @Test
+    fun sharedGlassBlurSpecUsesHalfScaleForStandardAndQuarterScaleForHeavyBlur() {
+        val standard =
+            computeSharedBlurLayerSpec(
+                sourceWidth = 1080f,
+                sourceHeight = 2400f,
+                scale = SHARED_GLASS_BLUR_SCALE,
+                targetBlurPx = SHARED_GLASS_STANDARD_BLUR_DP * 3f,
+            )
+        assertEquals(0.5f, standard.scale)
+        assertEquals(540, standard.layerWidth)
+        assertEquals(1200, standard.layerHeight)
+        assertEquals(18f, standard.effectiveBlurPx)
+
+        val residualPx =
+            computeCascadedResidualBlurPx(
+                baseBlurPx = SHARED_GLASS_STANDARD_BLUR_DP * 3f,
+                targetBlurPx = SHARED_GLASS_HEAVY_BLUR_DP * 3f,
+            )
+        val expectedResidual = sqrt(72f * 72f - 36f * 36f)
+        assertTrue(abs(expectedResidual - residualPx) < 1e-4f)
+
+        val heavy =
+            computeSharedBlurLayerSpec(
+                sourceWidth = 1080f,
+                sourceHeight = 2400f,
+                scale = SHARED_GLASS_HEAVY_BLUR_SCALE,
+                targetBlurPx = residualPx,
+            )
+        assertEquals(0.25f, heavy.scale)
+        assertEquals(270, heavy.layerWidth)
+        assertEquals(600, heavy.layerHeight)
+        assertTrue(abs(expectedResidual * 0.25f - heavy.effectiveBlurPx) < 1e-4f)
+    }
+
+    @Test
+    fun cascadedResidualBlurClampsToZeroWhenTargetNotGreaterThanBase() {
+        assertEquals(0f, computeCascadedResidualBlurPx(baseBlurPx = 36f, targetBlurPx = 36f))
+        assertEquals(0f, computeCascadedResidualBlurPx(baseBlurPx = 40f, targetBlurPx = 20f))
+    }
+
+    @Test
+    fun rimDrawCacheReusesClipPathAcrossIdenticalFrames() {
+        val cache = GlassRimDrawCache()
+        val density = Density(3f)
+        val first = cache.obtain(Size(180f, 96f), LayoutDirection.Ltr, density, CircleShape, isDark = true, rimAlpha = 1f, strokePx = 3f)
+        val second = cache.obtain(Size(180f, 96f), LayoutDirection.Ltr, density, CircleShape, isDark = true, rimAlpha = 1f, strokePx = 3f)
+        assertSame(first.clipPath, second.clipPath)
     }
 }

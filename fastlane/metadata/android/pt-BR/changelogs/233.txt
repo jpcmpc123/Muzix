@@ -1,0 +1,1 @@
+• Reestruturação SharedGlassBackdrop no Android (visual 100% idêntico): 1× travessia de CPU, 1× blur compartilhado em 0.5x na GPU, caminho Zero-FBO para barras superiores e chips, e 1 FBO único sem aninhamento no MiniPlayer e na barra inferior.

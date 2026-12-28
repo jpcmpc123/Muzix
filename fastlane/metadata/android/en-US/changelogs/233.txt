@@ -1,0 +1,1 @@
+• Android SharedGlassBackdrop overhaul (100% identical visuals): single CPU traversal, shared 0.5x offscreen GPU blur, Zero-FBO path for frosted top bars and chips, and single non-nested FBO for MiniPlayer and LiquidGlassTabBar.
