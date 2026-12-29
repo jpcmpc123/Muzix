@@ -588,10 +588,10 @@ fun NowPlayingContentSpotify(
                                                     .fillMaxSize()
                                                     .background(
                                                         smoothScrimBrush(
-                                                            from = Color.Black.copy(alpha = 0f),
-                                                            to = Color.Black,
-                                                            startFraction = 0.72f,
-                                                            endFraction = 0.98f,
+                                                            from = Color.Black.copy(alpha = 0.36f),
+                                                            to = Color.Black.copy(alpha = 0f),
+                                                            startFraction = 0f,
+                                                            endFraction = 0.22f,
                                                         ),
                                                     ),
                                         )
@@ -1652,11 +1652,11 @@ fun NowPlayingContentSpotify(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            smoothScrimBrush(
-                                from = Color.Black.copy(alpha = 0f),
-                                to = Color.Black,
-                                startFraction = 0f,
-                                endFraction = 0.82f,
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.45f to Color.Black.copy(alpha = 0.50f),
+                                0.78f to Color.Black.copy(alpha = 0.80f),
+                                1f to Color.Black.copy(alpha = 0.92f),
                             ),
                         ).clickable(
                             onClick = {
@@ -1677,8 +1677,8 @@ fun NowPlayingContentSpotify(
                         Modifier
                             .fillMaxWidth()
                             .padding(
-                                top = 40.dp,
-                                bottom = navBarBottomDp + 20.dp,
+                                top = 64.dp,
+                                bottom = navBarBottomDp + 24.dp,
                             ).animateContentSize(),
                 ) {
                     AnimatedVisibility(
@@ -1698,7 +1698,7 @@ fun NowPlayingContentSpotify(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(bottom = 14.dp),
+                                        .padding(bottom = 20.dp),
                             ) {
                                 LyricText(
                                     modifier =
@@ -1769,7 +1769,7 @@ fun NowPlayingContentSpotify(
                         actions = actions,
                         marqueeActive = state.isMarqueeActive && !state.showControlLayout,
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     SpotifyCanvasMinimizedProgressBar(
                         state = state,
                         actions = actions,
@@ -1952,24 +1952,23 @@ internal fun NowPlayingTrackInfoRow(
                     crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_FAST_MS,
                 )
             val miniHolder = rememberHolderPainter(square = true)
-            AsyncImage(
-                model = miniThumbRequest,
-                transform =
-                    com.maxrave.simpmusic.utils.rememberRamFirstTransform(
-                        fallbackPlaceholder = miniHolder,
-                        error = miniHolder,
-                    ),
-                contentDescription = null,
-                contentScale = ContentScale.FillWidth,
-                modifier =
-                    Modifier
-                        .heightIn(0.dp, 55.dp)
-                        .width(55.dp)
-                        .padding(end = 10.dp)
-                        .clip(
-                            ArtworkShape,
-                        ).align(Alignment.CenterVertically),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(
+                    model = miniThumbRequest,
+                    transform =
+                        com.maxrave.simpmusic.utils.rememberRamFirstTransform(
+                            fallbackPlaceholder = miniHolder,
+                            error = miniHolder,
+                        ),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(ArtworkShape),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
         }
 
         Column(Modifier.weight(1f)) {
@@ -2324,7 +2323,7 @@ internal fun SpotifyCanvasMinimizedProgressBar(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
+                        .height(2.5.dp)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(Color.White),
             )
@@ -2344,7 +2343,7 @@ internal fun SpotifyCanvasMinimizedProgressBar(
                     modifier = Modifier.fillMaxWidth(),
                     track = { sliderState ->
                         SliderDefaults.Track(
-                            modifier = Modifier.height(3.dp),
+                            modifier = Modifier.height(2.5.dp),
                             enabled = true,
                             sliderState = sliderState,
                             colors =
@@ -2360,8 +2359,8 @@ internal fun SpotifyCanvasMinimizedProgressBar(
                     },
                     thumb = {
                         SliderDefaults.Thumb(
-                            modifier = Modifier.size(10.dp),
-                            thumbSize = DpSize(10.dp, 10.dp),
+                            modifier = Modifier.size(9.dp),
+                            thumbSize = DpSize(9.dp, 9.dp),
                             interactionSource = remember { MutableInteractionSource() },
                             colors =
                                 SliderDefaults.colors().copy(

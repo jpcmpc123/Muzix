@@ -1,0 +1,2 @@
+- Fixed Spotify Canvas pausing/freezing during track switches and memory pressure (session-scoped attach/detach, removed open-player warmup race, automatic player surface rebinding, and transient/STATE_ENDED loop recovery).
+- Refined minimized Canvas overlay with a smoother bottom gradient, subtle top header scrim, crisp 48dp square thumbnail, thinner progress bar, and balanced vertical spacing while preserving Muzix's signature look and buttons.

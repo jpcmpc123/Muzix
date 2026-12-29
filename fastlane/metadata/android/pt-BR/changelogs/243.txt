@@ -1,0 +1,2 @@
+- Corrige pausas/congelamentos no Spotify Canvas durante trocas de faixa e sob pressão de memória (sessão protegida no attach/detach, fim da corrida do warmup com o player aberto e recuperação automática de loop).
+- Refina o modo Canvas minimizado com degradê mais suave, scrim sutil no topo, miniatura 48dp mais nítida, barra de progresso mais fina e melhor espaçamento — preservando os botões e o visual característico do Muzix.

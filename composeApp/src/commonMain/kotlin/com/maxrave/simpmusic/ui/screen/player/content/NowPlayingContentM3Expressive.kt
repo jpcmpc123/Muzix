@@ -616,11 +616,11 @@ private fun NowPlayingM3ExpressiveLayout(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            smoothScrimBrush(
-                                from = Color.Black.copy(alpha = 0f),
-                                to = Color.Black,
-                                startFraction = 0f,
-                                endFraction = 0.82f,
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.45f to Color.Black.copy(alpha = 0.50f),
+                                0.78f to Color.Black.copy(alpha = 0.80f),
+                                1f to Color.Black.copy(alpha = 0.92f),
                             ),
                         ).clickable(
                             onClick = {
@@ -641,8 +641,8 @@ private fun NowPlayingM3ExpressiveLayout(
                         Modifier
                             .fillMaxWidth()
                             .padding(
-                                top = 40.dp,
-                                bottom = navBarBottomDp + 20.dp,
+                                top = 64.dp,
+                                bottom = navBarBottomDp + 24.dp,
                             ).animateContentSize(),
                 ) {
                     AnimatedVisibility(
@@ -662,7 +662,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(bottom = 14.dp),
+                                        .padding(bottom = 20.dp),
                             ) {
                                 LyricText(
                                     modifier =
@@ -733,7 +733,7 @@ private fun NowPlayingM3ExpressiveLayout(
                         actions = actions,
                         marqueeActive = state.isMarqueeActive && !state.showControlLayout,
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     SpotifyCanvasMinimizedProgressBar(
                         state = state,
                         actions = actions,
