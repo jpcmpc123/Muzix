@@ -1,0 +1,5 @@
+Playback latency and battery refinements:
+- Eliminated ~1.4-1.9s pre-extractor stall on Video tracks: OMV -> ATV lookup now runs asynchronously in the background for active tracks while keeping 0ms cached positive upgrades.
+- Switching to a different track after a long pause no longer reloads the old paused track first.
+- Aligned BravePipe HEAD probe with preferredItag/language/&cpn= and added per-track tier rejection skip after post-HEAD 403s.
+- True software DSP AudioProcessor bypass when neutral/off, on-demand WaveformAudioSink, and safe conditional Android Audio Offload.

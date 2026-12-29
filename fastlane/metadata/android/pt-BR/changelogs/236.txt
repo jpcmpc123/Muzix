@@ -1,0 +1,5 @@
+Refinamentos de reprodução e economia de bateria:
+- Fim do atraso de ~1,4–1,9s em faixas de vídeo: busca OMV → ATV agora roda em background na faixa ativa mantendo cache positivo em 0ms.
+- Trocar de música após pausa longa não recarrega mais a faixa antiga antes de iniciar a nova.
+- Paridade de itag/idioma/&cpn= no probe do BravePipe e skip por faixa após rejeição pós-HEAD.
+- Bypass real dos AudioProcessors em software quando neutros/desligados, WaveformAudioSink sob demanda e Audio Offload condicional seguro no Android.
