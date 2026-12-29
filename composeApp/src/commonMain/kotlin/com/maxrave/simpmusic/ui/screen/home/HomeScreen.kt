@@ -1416,22 +1416,14 @@ private fun AccountAvatar(
 // column stretched across the whole screen, so every row there is capped instead.
 private val LandscapeGridItemMaxWidth = AndroidHomeLayoutMetrics.QuickPicksLandscapeMaxWidth
 
-// A card shelf of songs ("Your daily discover" / "Suas descobertas diárias"). Native Daily
-// Discover shelves keep the hero carousel even if YouTube mixes 16:9 clips or sends a More endpoint;
-// untitled song card shelves fall back to the >= 75% square-art threshold while excluding Quick picks,
-// Heard in Shorts (itemsPerColumn), albums/playlists, and 16:9 video shelves.
+// Only the native "Your daily discover" / "Suas descobertas diárias" shelf uses the hero carousel.
+// Native Daily Discover shelves keep the hero carousel even if YouTube mixes 16:9 clips or sends a
+// More endpoint, while other song shelves (such as "Apresentações ao vivo" / "Live performances")
+// stay on the standard HomeItem layout even when they have square art and no More endpoint.
 internal fun HomeItem.isDiscoverCarouselShelf(): Boolean {
-    if (isQuickPicksShelf()) return false
-    val nonNull = contents.filterNotNull()
-    if (nonNull.isEmpty()) return false
-    val playableSongs = nonNull.filter { !it.videoId.isNullOrBlank() }
-    if (playableSongs.isEmpty()) return false
-    if (isDailyDiscoverShelf()) {
-        return playableSongs.any { it.homeCardAspectRatio() == 1f }
-    }
-    if (itemsPerColumn != null || moreEndpoint != null) return false
-    val squareSongCount = playableSongs.count { it.homeCardAspectRatio() == 1f }
-    return squareSongCount > 0 && squareSongCount * 4 >= nonNull.size * 3
+    if (isQuickPicksShelf() || !isDailyDiscoverShelf()) return false
+    val playableSongs = contents.asSequence().filterNotNull().filter { !it.videoId.isNullOrBlank() }
+    return playableSongs.any { it.homeCardAspectRatio() == 1f }
 }
 
 @ExperimentalFoundationApi

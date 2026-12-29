@@ -51,19 +51,16 @@ class HomeDiscoverShelfTest {
         )
 
     @Test
-    fun matchesPureNativeSongCardShelfWithoutMoreOrItemsPerColumn() {
-        val pureDiscover =
+    fun matchesNativeDailyDiscoverEvenWithMixedWideVideosOrMoreEndpoint() {
+        val ptPureDaily =
             HomeItem(
                 contents = List(6) { squareSong("s$it") },
-                title = "New music for you",
+                title = "Suas descobertas diárias",
                 itemsPerColumn = null,
                 moreEndpoint = null,
             )
-        assertTrue(pureDiscover.isDiscoverCarouselShelf())
-    }
+        assertTrue(ptPureDaily.isDiscoverCarouselShelf())
 
-    @Test
-    fun matchesNativeDailyDiscoverEvenWithMixedWideVideosOrMoreEndpoint() {
         val ptMixedWithVideoAndMore =
             HomeItem(
                 contents =
@@ -95,8 +92,35 @@ class HomeDiscoverShelfTest {
     }
 
     @Test
-    fun enforces75PercentSquareThresholdForGenericSongShelvesAndRejectsOtherShelves() {
-        val eightyPercentSquare =
+    fun rejectsNonDailyDiscoverShelvesIncludingLivePerformancesAndGenericSongShelves() {
+        val livePerformancesPt =
+            HomeItem(
+                contents = List(6) { squareSong("live$it") },
+                title = "Apresentações ao vivo",
+                itemsPerColumn = null,
+                moreEndpoint = null,
+            )
+        assertFalse(livePerformancesPt.isDiscoverCarouselShelf())
+
+        val livePerformancesEn =
+            HomeItem(
+                contents = List(6) { squareSong("liveEn$it") },
+                title = "Live performances",
+                itemsPerColumn = null,
+                moreEndpoint = null,
+            )
+        assertFalse(livePerformancesEn.isDiscoverCarouselShelf())
+
+        val genericSquareSongShelf =
+            HomeItem(
+                contents = List(6) { squareSong("s$it") },
+                title = "New music for you",
+                itemsPerColumn = null,
+                moreEndpoint = null,
+            )
+        assertFalse(genericSquareSongShelf.isDiscoverCarouselShelf())
+
+        val curatedTracks =
             HomeItem(
                 contents =
                     listOf(
@@ -108,20 +132,7 @@ class HomeDiscoverShelfTest {
                     ),
                 title = "Curated Tracks",
             )
-        assertTrue(eightyPercentSquare.isDiscoverCarouselShelf())
-
-        val fiftyPercentSquare =
-            HomeItem(
-                contents =
-                    listOf(
-                        squareSong("s1"),
-                        squareSong("s2"),
-                        wideVideo("v1"),
-                        wideVideo("v2"),
-                    ),
-                title = "Mixed Curated Shelf",
-            )
-        assertFalse(fiftyPercentSquare.isDiscoverCarouselShelf())
+        assertFalse(curatedTracks.isDiscoverCarouselShelf())
 
         val musicVideos =
             HomeItem(
