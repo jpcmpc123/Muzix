@@ -1188,14 +1188,27 @@ class SharedViewModel(
     }
 
     /**
-     * Reads already-cached Apple Music animated artwork metadata from Room for an adjacent queue
-     * track so `NowPlayingScreen` can pre-warm its still poster + mesh in RAM before a swipe.
+     * Reads already-cached animated artwork / Spotify Canvas metadata from Room for an adjacent
+     * queue track so `NowPlayingScreen` can pre-warm its still poster in RAM before a swipe.
      */
-    suspend fun getCachedAnimatedArtwork(videoId: String): Pair<String, String?>? {
-        if (!cachedAmAnimatedArtworkEnabled || videoId.isBlank() || isLocalDeviceAudioId(videoId)) return null
+    suspend fun getCachedCanvasArtwork(videoId: String): NowPlayingScreenData.CanvasData? {
+        if (videoId.isBlank() || isLocalDeviceAudioId(videoId)) return null
+        if (!cachedAmAnimatedArtworkEnabled && !cachedSpotifyCanvasEnabled) return null
         val song = runCatching { songRepository.getSongById(videoId).firstOrNull() }.getOrNull() ?: return null
-        val canvasUrl = song.canvasUrl?.takeIf { it.contains(".m3u8", ignoreCase = true) } ?: return null
-        return canvasUrl to song.canvasThumbUrl
+        val canvasUrl =
+            song.canvasUrl?.takeIf { url ->
+                url.isNotBlank() &&
+                    com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy.isCachedUrlAllowedForPreferences(
+                        cachedUrl = url,
+                        amAnimatedArtworkEnabled = cachedAmAnimatedArtworkEnabled,
+                        spotifyCanvasEnabled = cachedSpotifyCanvasEnabled,
+                    )
+            } ?: return null
+        return NowPlayingScreenData.CanvasData(
+            isVideo = canvasUrl.isCanvasVideoUrl(),
+            url = canvasUrl,
+            thumbUrl = song.canvasThumbUrl,
+        )
     }
 
     fun getString(key: String): String? = runBlocking { dataStoreManager.getString(key).first() }

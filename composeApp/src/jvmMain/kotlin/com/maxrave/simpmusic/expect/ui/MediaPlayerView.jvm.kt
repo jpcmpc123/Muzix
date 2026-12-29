@@ -41,6 +41,8 @@ actual fun suspendAnimatedArtworkHost() = Unit
 
 actual fun isAnimatedArtworkReady(url: String?): Boolean = false
 
+actual fun extractSpotifyCanvasStillFrame(url: String): androidx.compose.ui.graphics.ImageBitmap? = null
+
 @Composable
 actual fun rememberVideoAspectRatio(playerName: String): Float? = rememberVideoAspectRatioJvm()
 

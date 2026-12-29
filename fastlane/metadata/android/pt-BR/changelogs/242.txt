@@ -1,0 +1,3 @@
+- Spotify Canvas agora mantém o pôster/1º frame em tela cheia na faixa atual e nas faixas vizinhas ao deslizar pro lado, sem voltar para a capa quadrada normal.
+- Novo modo minimizado do Canvas estilo Spotify: ancorado acima da barra de navegação sem cortes, mantendo os botões do Muzix (+ e coração) e adicionando a barra de progresso fina interativa abaixo da faixa.
+- Removido log espúrio de erro em cancelamento de busca do Canvas durante trocas rápidas.

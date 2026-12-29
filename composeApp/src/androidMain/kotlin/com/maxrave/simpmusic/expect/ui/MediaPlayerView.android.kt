@@ -63,6 +63,9 @@ actual fun suspendAnimatedArtworkHost() {
 actual fun isAnimatedArtworkReady(url: String?): Boolean =
     com.maxrave.media3.ui.isAnimatedArtworkHostReady(url)
 
+actual fun extractSpotifyCanvasStillFrame(url: String): androidx.compose.ui.graphics.ImageBitmap? =
+    com.maxrave.media3.ui.extractSpotifyCanvasStillFrame(url)
+
 // Fully qualified: the media3-ui helper shares this function's name and signature.
 @Composable
 actual fun rememberVideoAspectRatio(playerName: String): Float? = com.maxrave.media3.ui.rememberVideoAspectRatio(playerName)

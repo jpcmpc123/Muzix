@@ -178,50 +178,94 @@ fun NowPlayingScreen(
         isOpen = visible,
         url = activeCanvasVideoUrl,
     )
-    // Pre-warm the Apple Music still poster + mesh in RAM even while NowPlayingScreen is closed,
-    // so both the first open and subsequent reopens render full-bleed on Frame 1 without flashing
-    // the square static cover underneath.
+    // Pre-warm both Apple Music animated artwork (still + mesh) and Spotify Canvas (still/1st frame)
+    // in RAM even while NowPlayingScreen is closed, so opening, reopening, and swiping never flash
+    // the small square cover underneath.
     val warmupPlatformContext = coil3.compose.LocalPlatformContext.current
-    LaunchedEffect(activeCanvasTrackId, activeCanvasData?.url, activeCanvasData?.thumbUrl) {
+    LaunchedEffect(activeCanvasTrackId, activeCanvasData?.url, activeCanvasData?.thumbUrl, activeCanvasData?.isVideo) {
         val canvas = activeCanvasData ?: return@LaunchedEffect
-        if (!canvas.url.contains(".m3u8", ignoreCase = true)) return@LaunchedEffect
-        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
-            .putTrackCanvasUrl(activeCanvasTrackId, canvas.url)
-        val thumbUrl = canvas.thumbUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        if (com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.getVisual(canvas.url) != null) {
-            return@LaunchedEffect
-        }
-        val request =
-            com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
-                platformContext = warmupPlatformContext,
-                rawUrl = thumbUrl,
-                targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
-                crossfadeMs = 0,
-                preserveAspectRatio = true,
-                reuseExistingRamPlaceholder = false,
-            ) ?: return@LaunchedEffect
-        val result =
-            withContext(Dispatchers.IO) {
-                runCatching { coil3.SingletonImageLoader.get(warmupPlatformContext).execute(request) }.getOrNull()
+        val loader = coil3.SingletonImageLoader.get(warmupPlatformContext)
+        if (canvas.url.contains(".m3u8", ignoreCase = true)) {
+            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                .putTrackCanvasUrl(activeCanvasTrackId, canvas.url)
+            val thumbUrl = canvas.thumbUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+            if (com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.getVisual(canvas.url) != null) {
+                return@LaunchedEffect
             }
-        if (result is coil3.request.SuccessResult) {
-            val image = result.image
-            if (image.width > 0 && image.height > 0) {
-                val aspect = image.width.toFloat() / image.height
-                val bitmap = image.toImageBitmap()
-                val mesh =
-                    withContext(Dispatchers.Default) {
-                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.computeAppleMusicMesh(
-                            artwork = bitmap,
-                            seed = canvas.url.hashCode(),
-                        )
+            val request =
+                com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
+                    platformContext = warmupPlatformContext,
+                    rawUrl = thumbUrl,
+                    targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                    crossfadeMs = 0,
+                    preserveAspectRatio = true,
+                    reuseExistingRamPlaceholder = false,
+                ) ?: return@LaunchedEffect
+            val result =
+                withContext(Dispatchers.IO) {
+                    runCatching { loader.execute(request) }.getOrNull()
+                }
+            if (result is coil3.request.SuccessResult) {
+                val image = result.image
+                if (image.width > 0 && image.height > 0) {
+                    val aspect = image.width.toFloat() / image.height
+                    val bitmap = image.toImageBitmap()
+                    val mesh =
+                        withContext(Dispatchers.Default) {
+                            com.maxrave.simpmusic.ui.screen.player.content.applemusic.computeAppleMusicMesh(
+                                artwork = bitmap,
+                                seed = canvas.url.hashCode(),
+                            )
+                        }
+                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.putVisual(
+                        canvasUrl = canvas.url,
+                        aspect = aspect,
+                        still = bitmap,
+                        mesh = mesh,
+                    )
+                }
+            }
+        } else {
+            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                .putTrackFullscreenCanvasUrl(activeCanvasTrackId, canvas.url)
+            if (com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .getSpotifyCanvasStill(canvas.url) != null
+            ) {
+                return@LaunchedEffect
+            }
+            val imageUrl =
+                if (!canvas.isVideo) {
+                    canvas.url
+                } else {
+                    canvas.thumbUrl?.takeIf { it.isNotBlank() }
+                }
+            var stillBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+            if (imageUrl != null) {
+                val request =
+                    com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
+                        platformContext = warmupPlatformContext,
+                        rawUrl = imageUrl,
+                        targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                        crossfadeMs = 0,
+                        preserveAspectRatio = true,
+                        reuseExistingRamPlaceholder = false,
+                    )
+                if (request != null) {
+                    val result = withContext(Dispatchers.IO) { runCatching { loader.execute(request) }.getOrNull() }
+                    if (result is coil3.request.SuccessResult) {
+                        stillBitmap = result.image.toImageBitmap()
                     }
-                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.putVisual(
-                    canvasUrl = canvas.url,
-                    aspect = aspect,
-                    still = bitmap,
-                    mesh = mesh,
-                )
+                }
+            }
+            if (stillBitmap == null && canvas.isVideo) {
+                stillBitmap =
+                    withContext(Dispatchers.IO) {
+                        com.maxrave.simpmusic.expect.ui.extractSpotifyCanvasStillFrame(canvas.url)
+                    }
+            }
+            if (stillBitmap != null) {
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .putSpotifyCanvasStill(canvas.url, stillBitmap)
             }
         }
     }
@@ -617,49 +661,80 @@ fun NowPlayingScreenContent(
                         ).build(),
                 )
                 val neighborId = artworkQueue[idx].videoId
+                val visualCache = com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
                 if (neighborId.isNotBlank() &&
-                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
-                        .getVisualForTrack(neighborId) == null
+                    visualCache.getVisualForTrack(neighborId) == null &&
+                    visualCache.getSpotifyCanvasStillForTrack(neighborId) == null
                 ) {
                     launch(Dispatchers.IO) {
-                        val cached = sharedViewModel.getCachedAnimatedArtwork(neighborId) ?: return@launch
-                        val (canvasUrl, thumbUrl) = cached
-                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
-                            .putTrackCanvasUrl(neighborId, canvasUrl)
-                        if (com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
-                                .getVisual(canvasUrl) != null
-                        ) {
-                            return@launch
-                        }
-                        val validThumb = thumbUrl?.takeIf { it.isNotBlank() } ?: return@launch
-                        val stillReq =
-                            com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
-                                platformContext = platformContext,
-                                rawUrl = validThumb,
-                                targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
-                                crossfadeMs = 0,
-                                preserveAspectRatio = true,
-                                reuseExistingRamPlaceholder = false,
-                            ) ?: return@launch
-                        val result = runCatching { loader.execute(stillReq) }.getOrNull()
-                        if (result is coil3.request.SuccessResult) {
-                            val image = result.image
-                            if (image.width > 0 && image.height > 0) {
-                                val aspect = image.width.toFloat() / image.height
-                                val bitmap = image.toImageBitmap()
-                                val mesh =
-                                    withContext(Dispatchers.Default) {
-                                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.computeAppleMusicMesh(
-                                            artwork = bitmap,
-                                            seed = canvasUrl.hashCode(),
-                                        )
+                        val cached = sharedViewModel.getCachedCanvasArtwork(neighborId) ?: return@launch
+                        val canvasUrl = cached.url
+                        if (canvasUrl.contains(".m3u8", ignoreCase = true)) {
+                            visualCache.putTrackCanvasUrl(neighborId, canvasUrl)
+                            if (visualCache.getVisual(canvasUrl) != null) return@launch
+                            val validThumb = cached.thumbUrl?.takeIf { it.isNotBlank() } ?: return@launch
+                            val stillReq =
+                                com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
+                                    platformContext = platformContext,
+                                    rawUrl = validThumb,
+                                    targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                                    crossfadeMs = 0,
+                                    preserveAspectRatio = true,
+                                    reuseExistingRamPlaceholder = false,
+                                ) ?: return@launch
+                            val result = runCatching { loader.execute(stillReq) }.getOrNull()
+                            if (result is coil3.request.SuccessResult) {
+                                val image = result.image
+                                if (image.width > 0 && image.height > 0) {
+                                    val aspect = image.width.toFloat() / image.height
+                                    val bitmap = image.toImageBitmap()
+                                    val mesh =
+                                        withContext(Dispatchers.Default) {
+                                            com.maxrave.simpmusic.ui.screen.player.content.applemusic.computeAppleMusicMesh(
+                                                artwork = bitmap,
+                                                seed = canvasUrl.hashCode(),
+                                            )
+                                        }
+                                    visualCache.putVisual(
+                                        canvasUrl = canvasUrl,
+                                        aspect = aspect,
+                                        still = bitmap,
+                                        mesh = mesh,
+                                    )
+                                }
+                            }
+                        } else {
+                            visualCache.putTrackFullscreenCanvasUrl(neighborId, canvasUrl)
+                            if (visualCache.getSpotifyCanvasStill(canvasUrl) != null) return@launch
+                            val imageUrl =
+                                if (!cached.isVideo) {
+                                    canvasUrl
+                                } else {
+                                    cached.thumbUrl?.takeIf { it.isNotBlank() }
+                                }
+                            var stillBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+                            if (imageUrl != null) {
+                                val stillReq =
+                                    com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
+                                        platformContext = platformContext,
+                                        rawUrl = imageUrl,
+                                        targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                                        crossfadeMs = 0,
+                                        preserveAspectRatio = true,
+                                        reuseExistingRamPlaceholder = false,
+                                    )
+                                if (stillReq != null) {
+                                    val result = runCatching { loader.execute(stillReq) }.getOrNull()
+                                    if (result is coil3.request.SuccessResult) {
+                                        stillBitmap = result.image.toImageBitmap()
                                     }
-                                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.putVisual(
-                                    canvasUrl = canvasUrl,
-                                    aspect = aspect,
-                                    still = bitmap,
-                                    mesh = mesh,
-                                )
+                                }
+                            }
+                            if (stillBitmap == null && cached.isVideo) {
+                                stillBitmap = com.maxrave.simpmusic.expect.ui.extractSpotifyCanvasStillFrame(canvasUrl)
+                            }
+                            if (stillBitmap != null) {
+                                visualCache.putSpotifyCanvasStill(canvasUrl, stillBitmap)
                             }
                         }
                     }

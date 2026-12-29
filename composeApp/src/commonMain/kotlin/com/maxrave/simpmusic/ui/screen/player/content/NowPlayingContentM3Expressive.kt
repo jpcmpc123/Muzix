@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
@@ -76,9 +77,11 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -590,132 +593,151 @@ private fun NowPlayingM3ExpressiveLayout(
                                     onOpenOutput = { showOutputSheet = true },
                                 )
                             }
-                            // Canvas-unfocused overlay — Classic verbatim: covers the info
-                            // area, a tap re-shows the controls, and the metadata row (plus
-                            // the current lyric line) sits over a black-fading scrim.
-                            this@Column.AnimatedVisibility(
-                                visible = !state.showControlLayout,
-                                enter = fadeIn(),
-                                exit = fadeOut(),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .height(
-                                                infoLayoutHeightDp.dp,
-                                            ).fillMaxWidth()
-                                            .clickable(
-                                                onClick = {
-                                                    if (state.mainScrollState.value == 0) {
-                                                        actions.onToggleControls()
-                                                    }
-                                                },
-                                                indication = null,
-                                                interactionSource =
-                                                    remember {
-                                                        MutableInteractionSource()
-                                                    },
-                                            ),
-                                    contentAlignment = Alignment.BottomStart,
-                                ) {
-                                    // Gradient backdrop — transparent at top so the canvas
-                                    // shows through, fading to dark under the metadata row.
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    smoothScrimBrush(
-                                                        from = Color.Black.copy(alpha = 0f),
-                                                        to = Color.Black.copy(alpha = 0.85f),
-                                                    ),
-                                                ),
-                                    )
-
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .animateContentSize(),
-                                    ) {
-                                        this@Column.AnimatedVisibility(
-                                            visible = state.currentLyricLineIndex > -1,
-                                            enter = fadeIn() + expandVertically(),
-                                            exit = fadeOut() + shrinkVertically(),
-                                        ) {
-                                            // Canvas subtitle — lyric line above the metadata
-                                            // row. White/yellow kept from Classic: the backdrop
-                                            // is black in both styles.
-                                            val lineText =
-                                                state.screenData.lyricsData
-                                                    ?.lyrics
-                                                    ?.lines
-                                                    ?.getOrNull(state.currentLyricLineIndex)
-                                                    ?.words
-                                                    ?.stripRichSyncTimestamps()
-                                            if (!lineText.isNullOrBlank()) {
-                                                Column(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                ) {
-                                                    LyricText(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(horizontal = 20.dp)
-                                                                .padding(bottom = 4.dp)
-                                                                .basicMarquee(
-                                                                    iterations = Int.MAX_VALUE,
-                                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                                ),
-                                                        text = lineText,
-                                                        style = typo().bodyMedium,
-                                                        color = Color.White,
-                                                        maxLines = 1,
-                                                    )
-                                                    val lyricsPayload = state.screenData.lyricsData
-                                                    val isSynced =
-                                                        lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
-                                                            lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
-                                                    val translatedLineText =
-                                                        com.maxrave.simpmusic.ui.component.LyricsUiPrep.resolveTranslatedLineAt(
-                                                            originalLines = lyricsPayload?.lyrics?.lines,
-                                                            translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
-                                                            lineIndex = state.currentLyricLineIndex,
-                                                            isSynced = isSynced,
-                                                        )
-                                                    if (!translatedLineText.isNullOrBlank()) {
-                                                        LyricText(
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(horizontal = 20.dp)
-                                                                    .padding(bottom = 8.dp)
-                                                                    .basicMarquee(
-                                                                        iterations = Int.MAX_VALUE,
-                                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                                    ),
-                                                            text = translatedLineText,
-                                                            alignmentText = lineText,
-                                                            style = typo().bodyMedium,
-                                                            color = Color.Yellow,
-                                                            maxLines = 1,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        ExpressiveTrackInfoRow(
-                                            state = state,
-                                            actions = actions,
-                                            marqueeActive = state.isMarqueeActive && !state.showControlLayout,
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                     // === 7. Below the fold ===
                     ExpressiveBelowTheFold(state = state, actions = actions)
+                }
+            }
+        }
+        // Spotify-style minimized Canvas overlay anchored above system navigation bars.
+        AnimatedVisibility(
+            visible = !state.showControlLayout && state.screenData.fullscreenCanvas() != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+        ) {
+            val navBarBottomDp = with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            smoothScrimBrush(
+                                from = Color.Black.copy(alpha = 0f),
+                                to = Color.Black,
+                                startFraction = 0f,
+                                endFraction = 0.82f,
+                            ),
+                        ).clickable(
+                            onClick = {
+                                if (state.mainScrollState.value == 0) {
+                                    actions.onToggleControls()
+                                }
+                            },
+                            indication = null,
+                            interactionSource =
+                                remember {
+                                    MutableInteractionSource()
+                                },
+                        ),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = 40.dp,
+                                bottom = navBarBottomDp + 20.dp,
+                            ).animateContentSize(),
+                ) {
+                    AnimatedVisibility(
+                        visible = state.currentLyricLineIndex > -1,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        val lineText =
+                            state.screenData.lyricsData
+                                ?.lyrics
+                                ?.lines
+                                ?.getOrNull(state.currentLyricLineIndex)
+                                ?.words
+                                ?.stripRichSyncTimestamps()
+                        if (!lineText.isNullOrBlank()) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 14.dp),
+                            ) {
+                                LyricText(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ),
+                                    text = lineText,
+                                    style =
+                                        typo().titleMedium.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            shadow =
+                                                Shadow(
+                                                    color = Color.Black.copy(alpha = 0.65f),
+                                                    offset = Offset(0f, 1f),
+                                                    blurRadius = 6f,
+                                                ),
+                                        ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                )
+                                val lyricsPayload = state.screenData.lyricsData
+                                val isSynced =
+                                    lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
+                                        lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
+                                val translatedLineText =
+                                    com.maxrave.simpmusic.ui.component.LyricsUiPrep.resolveTranslatedLineAt(
+                                        originalLines = lyricsPayload?.lyrics?.lines,
+                                        translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
+                                        lineIndex = state.currentLyricLineIndex,
+                                        isSynced = isSynced,
+                                    )
+                                if (!translatedLineText.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    LyricText(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp)
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    animationMode = MarqueeAnimationMode.Immediately,
+                                                ),
+                                        text = translatedLineText,
+                                        alignmentText = lineText,
+                                        style =
+                                            typo().bodyMedium.copy(
+                                                shadow =
+                                                    Shadow(
+                                                        color = Color.Black.copy(alpha = 0.65f),
+                                                        offset = Offset(0f, 1f),
+                                                        blurRadius = 6f,
+                                                    ),
+                                            ),
+                                        color = Color.Yellow,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveTrackInfoRow(
+                        state = state,
+                        actions = actions,
+                        marqueeActive = state.isMarqueeActive && !state.showControlLayout,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SpotifyCanvasMinimizedProgressBar(
+                        state = state,
+                        actions = actions,
+                    )
                 }
             }
         }

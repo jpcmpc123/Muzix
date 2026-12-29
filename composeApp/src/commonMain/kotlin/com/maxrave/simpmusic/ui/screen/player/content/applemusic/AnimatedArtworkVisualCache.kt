@@ -55,6 +55,8 @@ internal object AnimatedArtworkVisualCache {
     private val visuals = BoundedLruCache<String, AnimatedArtworkVisualSnapshot>(MAX_VISUAL_ENTRIES)
     private val meshes = BoundedLruCache<Int, AppleMusicMesh>(MAX_MESH_ENTRIES)
     private val trackCanvasUrls = BoundedLruCache<String, String>(MAX_TRACK_URL_ENTRIES)
+    private val spotifyCanvasStills = BoundedLruCache<String, ImageBitmap>(MAX_VISUAL_ENTRIES)
+    private val trackFullscreenCanvasUrls = BoundedLruCache<String, String>(MAX_TRACK_URL_ENTRIES)
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
@@ -89,6 +91,50 @@ internal object AnimatedArtworkVisualCache {
             val url = trackCanvasUrls.get(id) ?: return@synchronized null
             visuals.get(url)
         }
+    }
+
+    fun putTrackFullscreenCanvasUrl(
+        trackId: String?,
+        canvasUrl: String?,
+    ) {
+        val id = trackId?.takeIf { it.isNotBlank() } ?: return
+        val url = canvasUrl?.takeIf { it.isNotBlank() } ?: return
+        val changed =
+            synchronized(this) {
+                val previous = trackFullscreenCanvasUrls.get(id)
+                trackFullscreenCanvasUrls.put(id, url)
+                previous != url
+            }
+        if (changed) _revision.value = _revision.value + 1
+    }
+
+    fun hasFullscreenCanvasForTrack(trackId: String?): Boolean {
+        val id = trackId?.takeIf { it.isNotBlank() } ?: return false
+        return synchronized(this) { trackFullscreenCanvasUrls.get(id) != null }
+    }
+
+    fun getSpotifyCanvasStill(canvasUrl: String?): ImageBitmap? {
+        val key = canvasUrl?.takeIf { it.isNotBlank() } ?: return null
+        return synchronized(this) { spotifyCanvasStills.get(key) }
+    }
+
+    fun getSpotifyCanvasStillForTrack(trackId: String?): ImageBitmap? {
+        val id = trackId?.takeIf { it.isNotBlank() } ?: return null
+        return synchronized(this) {
+            val url = trackFullscreenCanvasUrls.get(id) ?: return@synchronized null
+            spotifyCanvasStills.get(url)
+        }
+    }
+
+    fun putSpotifyCanvasStill(
+        canvasUrl: String,
+        still: ImageBitmap,
+    ) {
+        if (canvasUrl.isBlank()) return
+        synchronized(this) {
+            spotifyCanvasStills.put(canvasUrl, still)
+        }
+        _revision.value = _revision.value + 1
     }
 
     fun putVisual(

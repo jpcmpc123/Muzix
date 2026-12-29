@@ -396,6 +396,31 @@ fun NowPlayingContentSpotify(
                             } else {
                                 null
                             }
+                        val pageCachedSpotifyStill =
+                            if (pageHasCanvas) {
+                                remember(state.screenData.canvasData?.url, visualCacheRevision) {
+                                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                                        .getSpotifyCanvasStill(state.screenData.canvasData?.url)
+                                }
+                            } else if (pageAnimatedArtwork == null && pageTrack != null) {
+                                remember(pageTrack.videoId, visualCacheRevision) {
+                                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                                        .getSpotifyCanvasStillForTrack(pageTrack.videoId)
+                                }
+                            } else {
+                                null
+                            }
+                        val pageHasNeighborSpotifyCanvas =
+                            !pageHasCanvas &&
+                                pageAnimatedArtwork == null &&
+                                pageTrack != null &&
+                                (
+                                    pageCachedSpotifyStill != null ||
+                                        remember(pageTrack.videoId, visualCacheRevision) {
+                                            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                                                .hasFullscreenCanvasForTrack(pageTrack.videoId)
+                                        }
+                                )
 
                         // Per-page palette state for the gradient backdrop.
                         // The bitmap is fed in by Layer 2's adjacent-thumbnail AsyncImage
@@ -447,6 +472,7 @@ fun NowPlayingContentSpotify(
                             // The CURRENT page deliberately skips this layer so the existing
                             // gradient / canvas on the Column stays visible.
                             if (!isCurrentArtworkPage &&
+                                !pageHasNeighborSpotifyCanvas &&
                                 pageTrack != null &&
                                 (page != state.artworkPagerState.currentPage || state.artworkPagerState.isScrollInProgress)
                             ) {
@@ -471,7 +497,7 @@ fun NowPlayingContentSpotify(
                                 )
                             }
 
-                            // ── Layer 1: fullscreen canvas backdrop (current track + canvas data) ──
+                            // ── Layer 1: fullscreen canvas backdrop (current track or cached neighbor Spotify Canvas) ──
                             if (pageHasCanvas) {
                                 val canvasUrl = state.screenData.canvasData?.url
                                 val initiallyReady =
@@ -487,11 +513,22 @@ fun NowPlayingContentSpotify(
                                     animationSpec = tween(durationMillis = revealDurationMs),
                                     label = "spotifyCanvasReveal",
                                 )
+                                // Frame-0 static poster behind the TextureView so switching or
+                                // returning from background never flashes black or the square cover.
+                                pageCachedSpotifyStill?.let { still ->
+                                    androidx.compose.foundation.Image(
+                                        bitmap = still,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                                 when (state.screenData.canvasData?.isVideo) {
                                     true -> {
                                         canvasUrl?.let { url ->
                                             MediaPlayerView(
                                                 url = url,
+                                                cropToBounds = true,
                                                 useSharedHost = true,
                                                 showBlackShutter = false,
                                                 onFirstFrame = { canvasFirstFrame = true },
@@ -499,17 +536,8 @@ fun NowPlayingContentSpotify(
                                                 onSurfaceReset = { canvasFirstFrame = false },
                                                 modifier =
                                                     Modifier
-                                                        .fillMaxHeight()
-                                                        .alpha(canvasRevealAlpha)
-                                                        .then(
-                                                            if (getPlatform() == Platform.Desktop) {
-                                                                Modifier
-                                                            } else {
-                                                                Modifier
-                                                                    .wrapContentWidth(unbounded = true, align = Alignment.CenterHorizontally)
-                                                                    .align(Alignment.Center)
-                                                            },
-                                                        ),
+                                                        .fillMaxSize()
+                                                        .alpha(canvasRevealAlpha),
                                             )
                                         }
                                     }
@@ -524,6 +552,7 @@ fun NowPlayingContentSpotify(
                                         AsyncImage(
                                             model = canvasRequest,
                                             contentDescription = null,
+                                            contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
@@ -531,8 +560,7 @@ fun NowPlayingContentSpotify(
                                 }
                                 // Bottom gradient overlay — different intensity per state:
                                 // - Focus: original full-height heavy gradient (controls readability)
-                                // - Unfocus: 50% height + 50% lighter colors (just enough for metadata,
-                                //   lets more canvas show through)
+                                // - Unfocus: subtle top & bottom readability scrim while keeping canvas clear
                                 Crossfade(
                                     targetState = state.showControlLayout,
                                     modifier =
@@ -554,18 +582,6 @@ fun NowPlayingContentSpotify(
                                                     ),
                                         )
                                     } else {
-                                        // Box fullscreen — gradient stops control where darkening starts.
-                                        // Note: pager content can extend past visible viewport bottom due
-                                        // to parent offsets. We span the FULL pager height (instead of a
-                                        // fixed 120.dp BottomCenter Box) so the colorStops are anchored
-                                        // to pager height — guaranteeing the visible viewport bottom
-                                        // always falls inside the held-Black region (>=0.85f).
-                                        // Unfocused gradient — compact dark coverage at the very bottom only:
-                                        //   - 0%-92%: fully Transparent (canvas clear)
-                                        //   - 92%-97%: quick fade to Black
-                                        //   - 97%-100%: held solid Black (avoids canvas bleed-through
-                                        //     at visible viewport bottom — alpha must reach 0xFF before
-                                        //     the visible bottom, which sits at ~94-95% of pager).
                                         Box(
                                             modifier =
                                                 Modifier
@@ -574,12 +590,40 @@ fun NowPlayingContentSpotify(
                                                         smoothScrimBrush(
                                                             from = Color.Black.copy(alpha = 0f),
                                                             to = Color.Black,
-                                                            startFraction = 0.92f,
-                                                            endFraction = 0.97f,
+                                                            startFraction = 0.72f,
+                                                            endFraction = 0.98f,
                                                         ),
                                                     ),
                                         )
                                     }
+                                }
+                            } else if (pageHasNeighborSpotifyCanvas) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(Color.Black),
+                                ) {
+                                    pageCachedSpotifyStill?.let { still ->
+                                        androidx.compose.foundation.Image(
+                                            bitmap = still,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    smoothScrimBrush(
+                                                        from = overlay,
+                                                        to = Color.Black,
+                                                        startFraction = 0.2f,
+                                                    ),
+                                                ),
+                                    )
                                 }
                             }
 
@@ -602,7 +646,7 @@ fun NowPlayingContentSpotify(
                                         Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 20.dp)
-                                            .alpha(if (pageHasCanvas) 0f else 1f)
+                                            .alpha(if (pageHasCanvas || pageHasNeighborSpotifyCanvas) 0f else 1f)
                                             .aspectRatio(1f),
                                 ) {
                                     if (isCurrentArtworkPage) {
@@ -1279,124 +1323,6 @@ fun NowPlayingContentSpotify(
                                         }
                                     }
                                 }
-                                this@Column.AnimatedVisibility(
-                                    visible = !state.showControlLayout,
-                                    enter = fadeIn(),
-                                    exit = fadeOut(),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .height(
-                                                    infoLayoutHeightDp.dp,
-                                                ).fillMaxWidth()
-                                                .clickable(
-                                                    onClick = {
-                                                        if (state.mainScrollState.value == 0) {
-                                                            actions.onToggleControls()
-                                                        }
-                                                    },
-                                                    indication = null,
-                                                    interactionSource =
-                                                        remember {
-                                                            MutableInteractionSource()
-                                                        },
-                                                ),
-                                        contentAlignment = Alignment.BottomStart,
-                                    ) {
-                                        // Gradient backdrop — transparent at top so Canvas shows
-                                        // through, fading to dark at the bottom for a Spotify-like
-                                        // backdrop under the metadata row.
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        smoothScrimBrush(
-                                                            from = Color.Black.copy(alpha = 0f),
-                                                            to = Color.Black.copy(alpha = 0.85f),
-                                                        ),
-                                                    ),
-                                        )
-
-                                        Column(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .animateContentSize(),
-                                        ) {
-                                            this@Column.AnimatedVisibility(
-                                                visible = state.currentLyricLineIndex > -1,
-                                                enter = fadeIn() + expandVertically(),
-                                                exit = fadeOut() + shrinkVertically(),
-                                            ) {
-                                                // Canvas subtitle - Spotify-style: lyrics line above metadata row
-                                                val lineText =
-                                                    state.screenData.lyricsData
-                                                        ?.lyrics
-                                                        ?.lines
-                                                        ?.getOrNull(state.currentLyricLineIndex)
-                                                        ?.words
-                                                        ?.stripRichSyncTimestamps()
-                                                if (!lineText.isNullOrBlank()) {
-                                                    Column(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                    ) {
-                                                        LyricText(
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(horizontal = 20.dp)
-                                                                    .padding(bottom = 4.dp)
-                                                                    .basicMarquee(
-                                                                        iterations = Int.MAX_VALUE,
-                                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                                    ),
-                                                            text = lineText,
-                                                            style = typo().bodyMedium,
-                                                            color = Color.White,
-                                                            maxLines = 1,
-                                                        )
-                                                        val lyricsPayload = state.screenData.lyricsData
-                                                        val isSynced =
-                                                            lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
-                                                                lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
-                                                        val translatedLineText =
-                                                            com.maxrave.simpmusic.ui.component.LyricsUiPrep.resolveTranslatedLineAt(
-                                                                originalLines = lyricsPayload?.lyrics?.lines,
-                                                                translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
-                                                                lineIndex = state.currentLyricLineIndex,
-                                                                isSynced = isSynced,
-                                                            )
-                                                        if (!translatedLineText.isNullOrBlank()) {
-                                                            LyricText(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .fillMaxWidth()
-                                                                        .padding(horizontal = 20.dp)
-                                                                        .padding(bottom = 8.dp)
-                                                                        .basicMarquee(
-                                                                            iterations = Int.MAX_VALUE,
-                                                                            animationMode = MarqueeAnimationMode.Immediately,
-                                                                        ),
-                                                                text = translatedLineText,
-                                                                alignmentText = lineText,
-                                                                style = typo().bodyMedium,
-                                                                color = Color.Yellow,
-                                                                maxLines = 1,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            NowPlayingTrackInfoRow(
-                                                state = state,
-                                                actions = actions,
-                                                marqueeActive = state.isMarqueeActive && !state.showControlLayout,
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
                         // The original Touch Area overlay was removed: tap-to-toggle is now
@@ -1705,6 +1631,149 @@ fun NowPlayingContentSpotify(
                                 ),
                         )
                     }
+                }
+            }
+        }
+        // Spotify-style minimized Canvas overlay: anchored to the real bottom of the screen above
+        // the system navigation bar so the artist line and thin progress bar are never clipped
+        // behind the 3-button nav bar and below-the-fold cards never bleed through.
+        AnimatedVisibility(
+            visible = !state.showControlLayout && state.screenData.fullscreenCanvas() != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+        ) {
+            val navBarBottomDp = with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            smoothScrimBrush(
+                                from = Color.Black.copy(alpha = 0f),
+                                to = Color.Black,
+                                startFraction = 0f,
+                                endFraction = 0.82f,
+                            ),
+                        ).clickable(
+                            onClick = {
+                                if (state.mainScrollState.value == 0) {
+                                    actions.onToggleControls()
+                                }
+                            },
+                            indication = null,
+                            interactionSource =
+                                remember {
+                                    MutableInteractionSource()
+                                },
+                        ),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = 40.dp,
+                                bottom = navBarBottomDp + 20.dp,
+                            ).animateContentSize(),
+                ) {
+                    AnimatedVisibility(
+                        visible = state.currentLyricLineIndex > -1,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        val lineText =
+                            state.screenData.lyricsData
+                                ?.lyrics
+                                ?.lines
+                                ?.getOrNull(state.currentLyricLineIndex)
+                                ?.words
+                                ?.stripRichSyncTimestamps()
+                        if (!lineText.isNullOrBlank()) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 14.dp),
+                            ) {
+                                LyricText(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ),
+                                    text = lineText,
+                                    style =
+                                        typo().titleMedium.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            shadow =
+                                                Shadow(
+                                                    color = Color.Black.copy(alpha = 0.65f),
+                                                    offset = Offset(0f, 1f),
+                                                    blurRadius = 6f,
+                                                ),
+                                        ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                )
+                                val lyricsPayload = state.screenData.lyricsData
+                                val isSynced =
+                                    lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
+                                        lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
+                                val translatedLineText =
+                                    com.maxrave.simpmusic.ui.component.LyricsUiPrep.resolveTranslatedLineAt(
+                                        originalLines = lyricsPayload?.lyrics?.lines,
+                                        translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
+                                        lineIndex = state.currentLyricLineIndex,
+                                        isSynced = isSynced,
+                                    )
+                                if (!translatedLineText.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    LyricText(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp)
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    animationMode = MarqueeAnimationMode.Immediately,
+                                                ),
+                                        text = translatedLineText,
+                                        alignmentText = lineText,
+                                        style =
+                                            typo().bodyMedium.copy(
+                                                shadow =
+                                                    Shadow(
+                                                        color = Color.Black.copy(alpha = 0.65f),
+                                                        offset = Offset(0f, 1f),
+                                                        blurRadius = 6f,
+                                                    ),
+                                            ),
+                                        color = Color.Yellow,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    NowPlayingTrackInfoRow(
+                        state = state,
+                        actions = actions,
+                        marqueeActive = state.isMarqueeActive && !state.showControlLayout,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SpotifyCanvasMinimizedProgressBar(
+                        state = state,
+                        actions = actions,
+                    )
                 }
             }
         }
@@ -2220,5 +2289,91 @@ internal fun ColumnScope.SpotifyPlaybackControls(
         state.controllerState,
     ) {
         actions.onUIEvent(it)
+    }
+}
+
+/**
+ * Thin, Spotify-style progress bar shown beneath the track info row when fullscreen Canvas
+ * controls are minimized. Collects [NowPlayingContentState.timelineFlow] locally so ticks never
+ * recompose the parent Now Playing layout.
+ */
+@Composable
+internal fun SpotifyCanvasMinimizedProgressBar(
+    state: NowPlayingContentState,
+    actions: NowPlayingContentActions,
+    modifier: Modifier = Modifier,
+) = LeftToRight {
+    val liveTimeline by state.timelineFlow.collectAsStateWithLifecycle()
+    var sliding by remember { mutableStateOf(false) }
+    var sliderPosition by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(liveTimeline, sliding) {
+        if (!sliding && liveTimeline.total > 0L) {
+            sliderPosition = (liveTimeline.current.toFloat() * 100f / liveTimeline.total.toFloat()).coerceIn(0f, 100f)
+        }
+    }
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .height(18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (liveTimeline.isLive) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(Color.White),
+            )
+        } else {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Slider(
+                    value = (sliderPosition / 100f).coerceIn(0f, 1f),
+                    onValueChangeFinished = {
+                        sliding = false
+                        actions.onSliderChangeFinished()
+                    },
+                    onValueChange = {
+                        sliding = true
+                        sliderPosition = it * 100f
+                        actions.onSliderChange(it * 100f)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            modifier = Modifier.height(3.dp),
+                            enabled = true,
+                            sliderState = sliderState,
+                            colors =
+                                SliderDefaults.colors().copy(
+                                    thumbColor = state.sliderTrackColor,
+                                    activeTrackColor = state.sliderTrackColor,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                                ),
+                            thumbTrackGapSize = 0.dp,
+                            drawTick = { _, _ -> },
+                            drawStopIndicator = null,
+                        )
+                    },
+                    thumb = {
+                        SliderDefaults.Thumb(
+                            modifier = Modifier.size(10.dp),
+                            thumbSize = DpSize(10.dp, 10.dp),
+                            interactionSource = remember { MutableInteractionSource() },
+                            colors =
+                                SliderDefaults.colors().copy(
+                                    thumbColor = state.sliderTrackColor,
+                                    activeTrackColor = state.sliderTrackColor,
+                                    inactiveTrackColor = Color.Transparent,
+                                ),
+                            enabled = true,
+                        )
+                    },
+                )
+            }
+        }
     }
 }

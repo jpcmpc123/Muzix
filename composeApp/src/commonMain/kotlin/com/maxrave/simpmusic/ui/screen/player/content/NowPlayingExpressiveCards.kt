@@ -183,6 +183,31 @@ internal fun ExpressiveArtworkCardPage(
         } else {
             null
         }
+    val pageCachedSpotifyStill =
+        if (pageHasCanvas) {
+            remember(state.screenData.canvasData?.url, visualCacheRevision) {
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .getSpotifyCanvasStill(state.screenData.canvasData?.url)
+            }
+        } else if (pageAnimatedArtwork == null && pageTrack != null) {
+            remember(pageTrack.videoId, visualCacheRevision) {
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .getSpotifyCanvasStillForTrack(pageTrack.videoId)
+            }
+        } else {
+            null
+        }
+    val pageHasNeighborSpotifyCanvas =
+        !pageHasCanvas &&
+            pageAnimatedArtwork == null &&
+            pageTrack != null &&
+            (
+                pageCachedSpotifyStill != null ||
+                    remember(pageTrack.videoId, visualCacheRevision) {
+                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                            .hasFullscreenCanvasForTrack(pageTrack.videoId)
+                    }
+            )
     // While a video plays, the card itself takes the video's shape — no letterbox bands inside a
     // square card — fitted into a slot no taller than the square card a song gets, so a tall video
     // narrows the card instead of pushing the page past the fold. Every page shares the slot so the
@@ -213,9 +238,7 @@ internal fun ExpressiveArtworkCardPage(
                         },
                 ),
     ) {
-        // ── Fullscreen canvas backdrop (current track + canvas data) — Classic verbatim ──
-        // The canvas is the bottom layer of the page: a 9:16 video keeps its full height and
-        // is center-cropped by the page clip on mobile; Desktop keeps the plain modifier.
+        // ── Fullscreen canvas backdrop (current track or cached neighbor Spotify Canvas) ──
         if (pageHasCanvas) {
             val canvasUrl = state.screenData.canvasData?.url
             val initiallyReady =
@@ -231,11 +254,20 @@ internal fun ExpressiveArtworkCardPage(
                 animationSpec = tween(durationMillis = revealDurationMs),
                 label = "expressiveCanvasReveal",
             )
+            pageCachedSpotifyStill?.let { still ->
+                androidx.compose.foundation.Image(
+                    bitmap = still,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             when (state.screenData.canvasData?.isVideo) {
                 true -> {
                     canvasUrl?.let { url ->
                         MediaPlayerView(
                             url = url,
+                            cropToBounds = true,
                             useSharedHost = true,
                             showBlackShutter = false,
                             onFirstFrame = { canvasFirstFrame = true },
@@ -243,17 +275,8 @@ internal fun ExpressiveArtworkCardPage(
                             onSurfaceReset = { canvasFirstFrame = false },
                             modifier =
                                 Modifier
-                                    .fillMaxHeight()
-                                    .alpha(canvasRevealAlpha)
-                                    .then(
-                                        if (getPlatform() == Platform.Desktop) {
-                                            Modifier
-                                        } else {
-                                            Modifier
-                                                .wrapContentWidth(unbounded = true, align = Alignment.CenterHorizontally)
-                                                .align(Alignment.Center)
-                                        },
-                                    ),
+                                    .fillMaxSize()
+                                    .alpha(canvasRevealAlpha),
                         )
                     }
                 }
@@ -268,15 +291,12 @@ internal fun ExpressiveArtworkCardPage(
                     AsyncImage(
                         model = canvasRequest,
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
                 null -> Unit
             }
-            // Bottom gradient overlay — different intensity per state (Classic verbatim):
-            // - Focus: full-height heavy gradient (controls readability)
-            // - Unfocus: compact dark coverage at the very bottom only, just enough for
-            //   the metadata overlay, letting more canvas show through.
             Crossfade(
                 targetState = state.showControlLayout,
                 modifier =
@@ -306,12 +326,40 @@ internal fun ExpressiveArtworkCardPage(
                                     smoothScrimBrush(
                                         from = Color.Black.copy(alpha = 0f),
                                         to = Color.Black,
-                                        startFraction = 0.92f,
-                                        endFraction = 0.97f,
+                                        startFraction = 0.72f,
+                                        endFraction = 0.98f,
                                     ),
                                 ),
                     )
                 }
+            }
+        } else if (pageHasNeighborSpotifyCanvas) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black),
+            ) {
+                pageCachedSpotifyStill?.let { still ->
+                    androidx.compose.foundation.Image(
+                        bitmap = still,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                smoothScrimBrush(
+                                    from = overlay,
+                                    to = Color.Black,
+                                    startFraction = 0.2f,
+                                ),
+                            ),
+                )
             }
         }
 
@@ -331,7 +379,7 @@ internal fun ExpressiveArtworkCardPage(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .alpha(if (pageHasCanvas) 0f else 1f)
+                        .alpha(if (pageHasCanvas || pageHasNeighborSpotifyCanvas) 0f else 1f)
                         .aspectRatio(state.expressiveCardSlotRatio())
                         .wrapContentSize()
                         .aspectRatio(cardAspectRatio)

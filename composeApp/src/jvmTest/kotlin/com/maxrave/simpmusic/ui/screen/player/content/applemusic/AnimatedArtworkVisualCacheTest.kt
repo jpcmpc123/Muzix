@@ -66,4 +66,21 @@ class AnimatedArtworkVisualCacheTest {
         assert(AnimatedArtworkVisualCache.revision.value > revBefore)
         assertNull(AnimatedArtworkVisualCache.getVisualForTrack("unknown_track"))
     }
+
+    @Test
+    fun spotifyCanvasStillCacheTracksFullscreenUrlAndStill() {
+        val url = "https://canvaz.scdn.co/upload/artist/test_canvas.mp4"
+        val bmp = ImageBitmap(4, 8)
+        val revBefore = AnimatedArtworkVisualCache.revision.value
+
+        AnimatedArtworkVisualCache.putTrackFullscreenCanvasUrl("vid_spotify_1", url)
+        assert(AnimatedArtworkVisualCache.hasFullscreenCanvasForTrack("vid_spotify_1"))
+        assertNull(AnimatedArtworkVisualCache.getSpotifyCanvasStillForTrack("vid_spotify_1"))
+
+        AnimatedArtworkVisualCache.putSpotifyCanvasStill(url, bmp)
+        assertSame(bmp, AnimatedArtworkVisualCache.getSpotifyCanvasStill(url))
+        assertSame(bmp, AnimatedArtworkVisualCache.getSpotifyCanvasStillForTrack("vid_spotify_1"))
+        assert(AnimatedArtworkVisualCache.revision.value > revBefore)
+        assert(!AnimatedArtworkVisualCache.hasFullscreenCanvasForTrack("unknown_spotify"))
+    }
 }

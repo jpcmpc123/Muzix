@@ -1,0 +1,3 @@
+- Spotify Canvas now pre-warms its first frame / poster in RAM for active and adjacent pager pages, preventing fallback to the small square cover during swipes or track switches.
+- Spotify-style minimized Canvas overlay anchored safely above the system navigation bar (no clipping or below-the-fold bleed), keeping Muzix's own action buttons and adding a thin interactive progress bar beneath the track row.
+- Fixed spurious error.log entries when cancelling in-flight Spotify Canvas lookups on rapid skips.

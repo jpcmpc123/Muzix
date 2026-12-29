@@ -35,6 +35,8 @@ expect fun suspendAnimatedArtworkHost()
 
 expect fun isAnimatedArtworkReady(url: String?): Boolean
 
+expect fun extractSpotifyCanvasStillFrame(url: String): androidx.compose.ui.graphics.ImageBitmap?
+
 @Composable
 expect fun MediaPlayerViewWithSubtitle(
     modifier: Modifier,

@@ -801,6 +801,11 @@ private fun AppleMusicMainView(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 AppleMusicHeaderActions(state = state, actions = actions)
                             }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            SpotifyCanvasMinimizedProgressBar(
+                                state = state,
+                                actions = actions,
+                            )
                         }
                     }
                 }
@@ -1239,6 +1244,22 @@ private fun AppleMusicArtworkPage(
                         }
                     }
                 } else {
+                    val visualCacheRevision by
+                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.revision
+                            .collectAsStateWithLifecycle()
+                    val cachedSpotifyStill =
+                        remember(canvasUrl, visualCacheRevision) {
+                            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                                .getSpotifyCanvasStill(canvasUrl)
+                        }
+                    cachedSpotifyStill?.let { still ->
+                        androidx.compose.foundation.Image(
+                            bitmap = still,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     when (state.screenData.canvasData?.isVideo) {
                         true -> {
                             canvasUrl?.let { url ->
@@ -1294,34 +1315,51 @@ private fun AppleMusicArtworkPage(
                 }
             }
         } else if (pageTrack != null) {
-            val staticThumb = pageTrack.thumbnails?.maxByOrNull { it.width * it.height }?.url
-            val thumbRequest =
-                com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
-                    rawUrl = staticThumb,
-                    targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
-                    crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
-                )
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = topInset)
-                        .fillMaxWidth()
-                        .height(artworkHeight),
-            ) {
-                val adjacentHolder = rememberHolderPainter()
-                AsyncImage(
-                    model = thumbRequest,
+            val visualCacheRevision by
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.revision
+                    .collectAsStateWithLifecycle()
+            val neighborSpotifyStill =
+                remember(pageTrack.videoId, visualCacheRevision) {
+                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                        .getSpotifyCanvasStillForTrack(pageTrack.videoId)
+                }
+            if (neighborSpotifyStill != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = neighborSpotifyStill,
                     contentDescription = pageTrack.title,
                     contentScale = ContentScale.Crop,
-                    transform =
-                        com.maxrave.simpmusic.utils.rememberRamFirstTransform(
-                            fallbackPlaceholder = adjacentHolder,
-                            error = adjacentHolder,
-                        ),
-                    // Faded like the current page's, or its top edge would turn sharp mid-swipe.
-                    modifier = Modifier.fillMaxSize().appleMusicVerticalFadeEdges(topFade = topFade, bottomFade = artworkFade),
+                    modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                val staticThumb = pageTrack.thumbnails?.maxByOrNull { it.width * it.height }?.url
+                val thumbRequest =
+                    com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
+                        rawUrl = staticThumb,
+                        targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                        crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
+                    )
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topInset)
+                            .fillMaxWidth()
+                            .height(artworkHeight),
+                ) {
+                    val adjacentHolder = rememberHolderPainter()
+                    AsyncImage(
+                        model = thumbRequest,
+                        contentDescription = pageTrack.title,
+                        contentScale = ContentScale.Crop,
+                        transform =
+                            com.maxrave.simpmusic.utils.rememberRamFirstTransform(
+                                fallbackPlaceholder = adjacentHolder,
+                                error = adjacentHolder,
+                            ),
+                        // Faded like the current page's, or its top edge would turn sharp mid-swipe.
+                        modifier = Modifier.fillMaxSize().appleMusicVerticalFadeEdges(topFade = topFade, bottomFade = artworkFade),
+                    )
+                }
             }
         }
     }
