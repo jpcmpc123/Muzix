@@ -1,0 +1,2 @@
+- Mantém a barra inferior do Canvas minimizado 100% estática quando a letra aparece ou some (slot fixo com fade suave, sem empurrar a barra).
+- Oculta o card de letra abaixo da dobra quando o Canvas está maximizado, evitando que a borda superior do card vaze embaixo da barra de progresso.

@@ -302,7 +302,7 @@ fun NowPlayingContentSpotify(
             Modifier
                 .verticalScroll(
                     state.mainScrollState,
-                    enabled = state.isExpanded,
+                    enabled = state.isExpanded && (state.showControlLayout || state.screenData.fullscreenCanvas() == null),
                 )
                 // Horizontal swipe is handled by the unified ArtworkPager below.
                 // Spacers in this Column have no pointer input and don't block hits, so
@@ -1330,7 +1330,11 @@ fun NowPlayingContentSpotify(
                         // drag gestures reach HorizontalPager without competing with a
                         // sibling clickable.
                     }
-                    Column(Modifier.padding(horizontal = 20.dp)) {
+                    Column(
+                        Modifier
+                            .padding(horizontal = 20.dp)
+                            .alpha(if (state.screenData.fullscreenCanvas() != null) state.controlLayoutAlpha else 1f),
+                    ) {
                         // Lyrics Layout (only shown once lyrics are available)
                         val lyricsCardColor = state.startColor.value.toReadableLyricsCardColor(maxLuminance = 0.15f)
                         AnimatedVisibility(
@@ -1677,66 +1681,63 @@ fun NowPlayingContentSpotify(
                         Modifier
                             .fillMaxWidth()
                             .padding(
-                                top = 64.dp,
+                                top = 24.dp,
                                 bottom = navBarBottomDp + 48.dp,
-                            ).animateContentSize(),
+                            ),
                 ) {
-                    AnimatedVisibility(
-                        visible = state.currentLyricLineIndex > -1,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        val lineText =
-                            state.screenData.lyricsData
+                    val lyricsPayload = state.screenData.lyricsData
+                    val isSynced =
+                        lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
+                            lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
+                    val currentLineText =
+                        if (isSynced && state.currentLyricLineIndex > -1) {
+                            lyricsPayload
                                 ?.lyrics
                                 ?.lines
                                 ?.getOrNull(state.currentLyricLineIndex)
                                 ?.words
                                 ?.stripRichSyncTimestamps()
-                        if (!lineText.isNullOrBlank()) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 20.dp),
-                            ) {
-                                LyricText(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp)
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ),
-                                    text = lineText,
-                                    style =
-                                        typo().titleMedium.copy(
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            shadow =
-                                                Shadow(
-                                                    color = Color.Black.copy(alpha = 0.65f),
-                                                    offset = Offset(0f, 1f),
-                                                    blurRadius = 6f,
-                                                ),
-                                        ),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                )
-                                val lyricsPayload = state.screenData.lyricsData
-                                val isSynced =
-                                    lyricsPayload?.lyrics?.syncType == "LINE_SYNCED" ||
-                                        lyricsPayload?.lyrics?.syncType == "RICH_SYNCED"
-                                val translatedLineText =
-                                    com.maxrave.simpmusic.ui.component.LyricsUiPrep.resolveTranslatedLineAt(
-                                        originalLines = lyricsPayload?.lyrics?.lines,
-                                        translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
-                                        lineIndex = state.currentLyricLineIndex,
-                                        isSynced = isSynced,
-                                    )
-                                if (!translatedLineText.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                ?.trim()
+                                ?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        }
+                    val currentTranslatedText =
+                        if (currentLineText != null) {
+                            com.maxrave.simpmusic.ui.component.LyricsUiPrep
+                                .resolveTranslatedLineAt(
+                                    originalLines = lyricsPayload?.lyrics?.lines,
+                                    translatedLines = lyricsPayload?.translatedLyrics?.first?.lines,
+                                    lineIndex = state.currentLyricLineIndex,
+                                    isSynced = true,
+                                )?.trim()
+                                ?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        }
+                    var renderedLyric by remember(state.videoId) { mutableStateOf<Pair<String, String?>?>(null) }
+                    if (currentLineText != null) {
+                        renderedLyric = currentLineText to currentTranslatedText
+                    }
+                    // Fixed-height slot anchored to BottomStart so the track row and progress bar
+                    // below never shift vertically when lyrics appear, change, or disappear.
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .padding(bottom = 18.dp),
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = currentLineText != null,
+                            enter = fadeIn(animationSpec = tween(durationMillis = 180)),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 180)),
+                        ) {
+                            val displayPair = renderedLyric
+                            if (displayPair != null) {
+                                val (lineText, translatedLineText) = displayPair
+                                Column(modifier = Modifier.fillMaxWidth()) {
                                     LyricText(
                                         modifier =
                                             Modifier
@@ -1746,10 +1747,11 @@ fun NowPlayingContentSpotify(
                                                     iterations = Int.MAX_VALUE,
                                                     animationMode = MarqueeAnimationMode.Immediately,
                                                 ),
-                                        text = translatedLineText,
-                                        alignmentText = lineText,
+                                        text = lineText,
                                         style =
-                                            typo().bodyMedium.copy(
+                                            typo().titleMedium.copy(
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                                 shadow =
                                                     Shadow(
                                                         color = Color.Black.copy(alpha = 0.65f),
@@ -1757,9 +1759,35 @@ fun NowPlayingContentSpotify(
                                                         blurRadius = 6f,
                                                     ),
                                             ),
-                                        color = Color.Yellow,
+                                        color = Color.White,
                                         maxLines = 1,
                                     )
+                                    if (!translatedLineText.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        LyricText(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .basicMarquee(
+                                                        iterations = Int.MAX_VALUE,
+                                                        animationMode = MarqueeAnimationMode.Immediately,
+                                                    ),
+                                            text = translatedLineText,
+                                            alignmentText = lineText,
+                                            style =
+                                                typo().bodyMedium.copy(
+                                                    shadow =
+                                                        Shadow(
+                                                            color = Color.Black.copy(alpha = 0.65f),
+                                                            offset = Offset(0f, 1f),
+                                                            blurRadius = 6f,
+                                                        ),
+                                                ),
+                                            color = Color.Yellow,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                         }

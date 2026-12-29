@@ -1,0 +1,2 @@
+- Kept the minimized Canvas bottom bar strictly static when lyrics appear or disappear (fixed-height fade slot with no vertical jump).
+- Hid the below-the-fold lyrics card while Canvas is maximized so its top edge never peeks behind the bottom progress bar.
