@@ -276,6 +276,8 @@ class SharedViewModel(
     private var lyricsRequestedFor: String? = null
     private var nextTrackCanvasPrefetchJob: Job? = null
     private val canvasInvalidationRetriedIds = mutableSetOf<String>()
+    private var cachedAmAnimatedArtworkEnabled: Boolean = false
+    private var cachedSpotifyCanvasEnabled: Boolean = false
 
     private val upgradedVideoIds = mutableSetOf<String>()
     private val userProtectedSignatures = LinkedHashSet<Int>()
@@ -417,6 +419,16 @@ class SharedViewModel(
             }
             dataStoreManager.openApp()
             launch { ensureUserProtectedSignaturesLoaded() }
+            launch {
+                dataStoreManager.amAnimatedArtwork.collect { value ->
+                    cachedAmAnimatedArtworkEnabled = value == TRUE
+                }
+            }
+            launch {
+                dataStoreManager.spotifyCanvas.collect { value ->
+                    cachedSpotifyCanvasEnabled = value == TRUE
+                }
+            }
             val timeLineJob =
                 launch {
                     nowPlayingState
@@ -450,7 +462,6 @@ class SharedViewModel(
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId) &&
                                     nowPlaying.mediaItem.isSong() &&
                                     !LiveStreamRegistry.isLive(nowPlaying.mediaItem.mediaId) &&
-                                    nowPlayingScreenData.value.canvasData == null &&
                                     canvasRequestedFor != currentMediaId
                                 ) {
                                     canvasRequestedFor = currentMediaId
@@ -695,6 +706,8 @@ class SharedViewModel(
                             isVideo = now.isVideo(),
                             playlistName = queueData?.playlistName ?: "",
                             isRadioQueue = queueData?.playlistId?.isEndlessQueueId() == true,
+                            amAnimatedArtworkEnabled = cachedAmAnimatedArtworkEnabled,
+                            spotifyCanvasEnabled = cachedSpotifyCanvasEnabled,
                         )
                     }
                     if (!isLocalDeviceTrack) {
@@ -703,7 +716,6 @@ class SharedViewModel(
                             if (song.videoId == currentMediaId &&
                                 now.isSong() &&
                                 !LiveStreamRegistry.isLive(song.videoId) &&
-                                nowPlayingScreenData.value.canvasData == null &&
                                 canvasRequestedFor != currentMediaId
                             ) {
                                 canvasRequestedFor = currentMediaId
@@ -1173,6 +1185,17 @@ class SharedViewModel(
                     if (found) break
                 }
             }
+    }
+
+    /**
+     * Reads already-cached Apple Music animated artwork metadata from Room for an adjacent queue
+     * track so `NowPlayingScreen` can pre-warm its still poster + mesh in RAM before a swipe.
+     */
+    suspend fun getCachedAnimatedArtwork(videoId: String): Pair<String, String?>? {
+        if (!cachedAmAnimatedArtworkEnabled || videoId.isBlank() || isLocalDeviceAudioId(videoId)) return null
+        val song = runCatching { songRepository.getSongById(videoId).firstOrNull() }.getOrNull() ?: return null
+        val canvasUrl = song.canvasUrl?.takeIf { it.contains(".m3u8", ignoreCase = true) } ?: return null
+        return canvasUrl to song.canvasThumbUrl
     }
 
     fun getString(key: String): String? = runBlocking { dataStoreManager.getString(key).first() }
@@ -3569,17 +3592,41 @@ internal fun reduceNowPlayingScreenData(
     isVideo: Boolean,
     playlistName: String,
     isRadioQueue: Boolean,
+    amAnimatedArtworkEnabled: Boolean = false,
+    spotifyCanvasEnabled: Boolean = false,
 ): NowPlayingScreenData {
     val isSameTrack = prev.trackId != null && trackId != null && prev.trackId == trackId
     return if (songEntity != null) {
         val keepBitmap = isSameTrack && prev.thumbnailURL == resolvedThumbnail
+        val seededCanvasData =
+            if (isSameTrack && prev.canvasData != null) {
+                prev.canvasData
+            } else if (!isVideo && !isLocalDeviceAudioId(trackId)) {
+                songEntity.canvasUrl
+                    ?.takeIf { url ->
+                        url.isNotBlank() &&
+                            com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy.isCachedUrlAllowedForPreferences(
+                                cachedUrl = url,
+                                amAnimatedArtworkEnabled = amAnimatedArtworkEnabled,
+                                spotifyCanvasEnabled = spotifyCanvasEnabled,
+                            )
+                    }?.let { url ->
+                        NowPlayingScreenData.CanvasData(
+                            isVideo = url.isCanvasVideoUrl(),
+                            url = url,
+                            thumbUrl = songEntity.canvasThumbUrl,
+                        )
+                    }
+            } else {
+                null
+            }
         NowPlayingScreenData(
             trackId = trackId,
             nowPlayingTitle = songEntity.title,
             artistName = songEntity.artistName?.joinToString(", ") ?: "",
             isVideo = isVideo,
             thumbnailURL = resolvedThumbnail,
-            canvasData = if (isSameTrack) prev.canvasData else null,
+            canvasData = seededCanvasData,
             lyricsData = if (isSameTrack) prev.lyricsData else null,
             songInfoData = if (isSameTrack) prev.songInfoData else null,
             playlistName = playlistName,

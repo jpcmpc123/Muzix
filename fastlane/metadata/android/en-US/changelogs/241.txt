@@ -1,0 +1,3 @@
+- Fixed black screen/animation on animated artwork after leaving and returning to the app (`TextureView` + clean surface unmount/remount across `ON_STOP`/`ON_START`).
+- Fixed ~1s missing animated artwork when switching back to a track with cached animated artwork by seeding `canvasData` synchronously on Frame 0.
+- Fixed small square cover flashing during horizontal swipes on animated artwork tracks by rendering cached full-bleed still previews on adjacent pager pages.

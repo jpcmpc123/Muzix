@@ -863,6 +863,7 @@ private fun SoundCloudArtwork(
                 useSharedHost = true,
                 showBlackShutter = false,
                 onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                onSurfaceReset = { canvasReady = false },
             )
         }
         val initiallyReady =

@@ -20,6 +20,7 @@ expect fun MediaPlayerView(
     useSharedHost: Boolean = false,
     showBlackShutter: Boolean = true,
     onDefinitiveUrlFailure: (String) -> Unit = {},
+    onSurfaceReset: () -> Unit = {},
 )
 
 @Composable

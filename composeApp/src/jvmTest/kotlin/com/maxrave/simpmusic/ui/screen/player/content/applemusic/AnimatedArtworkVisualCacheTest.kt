@@ -49,4 +49,21 @@ class AnimatedArtworkVisualCacheTest {
         AnimatedArtworkVisualCache.putVisual("https://mvod.itunes.apple.com/bad.m3u8", aspect = 0f, still = bmp)
         assertNull(AnimatedArtworkVisualCache.getVisual("https://mvod.itunes.apple.com/bad.m3u8"))
     }
+
+    @Test
+    fun trackIdLookupReturnsCachedVisualAndBumpsRevision() {
+        val url = "https://mvod.itunes.apple.com/track-lookup/prog.m3u8"
+        val bmp = ImageBitmap(4, 4)
+        val revBefore = AnimatedArtworkVisualCache.revision.value
+
+        AnimatedArtworkVisualCache.putVisual(url, aspect = 0.75f, still = bmp)
+        AnimatedArtworkVisualCache.putTrackCanvasUrl("vid_neighbor_1", url)
+
+        val visual = AnimatedArtworkVisualCache.getVisualForTrack("vid_neighbor_1")
+        assertSame(bmp, visual?.still)
+        assertEquals(0.75f, visual?.aspect)
+        assertEquals(url, AnimatedArtworkVisualCache.getCanvasUrlForTrack("vid_neighbor_1"))
+        assert(AnimatedArtworkVisualCache.revision.value > revBefore)
+        assertNull(AnimatedArtworkVisualCache.getVisualForTrack("unknown_track"))
+    }
 }

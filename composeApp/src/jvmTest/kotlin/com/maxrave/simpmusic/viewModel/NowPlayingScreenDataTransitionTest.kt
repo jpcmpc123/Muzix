@@ -162,4 +162,58 @@ class NowPlayingScreenDataTransitionTest {
             )
         assertSame(bitmapB, afterValid.bitmap)
     }
+
+    @Test
+    fun transitionSeedsCachedCanvasDataSynchronouslyWhenAllowedByPreferences() {
+        val prevA =
+            NowPlayingScreenData(
+                trackId = "trackA",
+                playlistName = "Mix",
+                nowPlayingTitle = "Song A",
+                artistName = "Artist A",
+                isVideo = false,
+                thumbnailURL = "https://img/a.jpg",
+            )
+        val songWithAnimatedArtwork =
+            songEntity("trackB", "Song B", "Artist B", "https://img/b.jpg").copy(
+                canvasUrl = "https://mvod.itunes.apple.com/trackB/prog.m3u8",
+                canvasThumbUrl = "https://is1-ssl.mzstatic.com/trackB/still.jpg",
+            )
+
+        val enabled =
+            reduceNowPlayingScreenData(
+                prev = prevA,
+                trackId = "trackB",
+                songEntity = songWithAnimatedArtwork,
+                queueTrack = null,
+                mediaTitle = null,
+                mediaArtist = null,
+                resolvedThumbnail = "https://img/b.jpg",
+                isVideo = false,
+                playlistName = "Mix",
+                isRadioQueue = false,
+                amAnimatedArtworkEnabled = true,
+                spotifyCanvasEnabled = false,
+            )
+        assertEquals("https://mvod.itunes.apple.com/trackB/prog.m3u8", enabled.canvasData?.url)
+        assertEquals("https://is1-ssl.mzstatic.com/trackB/still.jpg", enabled.canvasData?.thumbUrl)
+        assertEquals(true, enabled.canvasData?.isVideo)
+
+        val disabled =
+            reduceNowPlayingScreenData(
+                prev = prevA,
+                trackId = "trackB",
+                songEntity = songWithAnimatedArtwork,
+                queueTrack = null,
+                mediaTitle = null,
+                mediaArtist = null,
+                resolvedThumbnail = "https://img/b.jpg",
+                isVideo = false,
+                playlistName = "Mix",
+                isRadioQueue = false,
+                amAnimatedArtworkEnabled = false,
+                spotifyCanvasEnabled = false,
+            )
+        assertNull(disabled.canvasData)
+    }
 }

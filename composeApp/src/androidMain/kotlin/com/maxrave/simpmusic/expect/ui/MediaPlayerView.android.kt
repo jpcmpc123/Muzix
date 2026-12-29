@@ -24,6 +24,7 @@ actual fun MediaPlayerView(
     useSharedHost: Boolean,
     showBlackShutter: Boolean,
     onDefinitiveUrlFailure: (String) -> Unit,
+    onSurfaceReset: () -> Unit,
 ) {
     MediaPlayerView(
         modifier = modifier,
@@ -36,6 +37,7 @@ actual fun MediaPlayerView(
         useSharedHost = useSharedHost,
         showBlackShutter = showBlackShutter,
         onDefinitiveUrlFailure = onDefinitiveUrlFailure,
+        onSurfaceReset = onSurfaceReset,
     )
 }
 

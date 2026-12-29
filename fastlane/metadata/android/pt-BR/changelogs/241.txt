@@ -1,0 +1,3 @@
+- Corrigida tela/animação preta na capa animada ao sair e voltar do aplicativo (`TextureView` + remontagem limpa da superfície em `ON_STOP`/`ON_START`).
+- Corrigido o atraso de ~1s ao abrir ou voltar para uma música com capa animada, pré-carregando os dados da capa sincronamente no primeiro frame.
+- Corrigida a exibição da capa quadrada pequena ao deslizar pro lado em músicas com capa animada, mantendo o pôster em tela cheia nas páginas vizinhas.

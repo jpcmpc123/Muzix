@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -170,6 +171,18 @@ internal fun ExpressiveArtworkCardPage(
     // A canvas that fills the page; Apple Music's animated artwork is drawn separately, last.
     val pageHasCanvas = isCurrentArtworkPage && state.screenData.fullscreenCanvas() != null
     val pageAnimatedArtwork = state.screenData.canvasData?.takeIf { isCurrentArtworkPage && it.isAnimatedArtwork() }
+    val visualCacheRevision by
+        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.revision
+            .collectAsStateWithLifecycle()
+    val pageCachedAnimatedStill =
+        if (pageAnimatedArtwork == null && !pageHasCanvas && pageTrack != null) {
+            remember(pageTrack.videoId, visualCacheRevision) {
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .getVisualForTrack(pageTrack.videoId)
+            }
+        } else {
+            null
+        }
     // While a video plays, the card itself takes the video's shape — no letterbox bands inside a
     // square card — fitted into a slot no taller than the square card a song gets, so a tall video
     // narrows the card instead of pushing the page past the fold. Every page shares the slot so the
@@ -227,6 +240,7 @@ internal fun ExpressiveArtworkCardPage(
                             showBlackShutter = false,
                             onFirstFrame = { canvasFirstFrame = true },
                             onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                            onSurfaceReset = { canvasFirstFrame = false },
                             modifier =
                                 Modifier
                                     .fillMaxHeight()
@@ -575,8 +589,8 @@ internal fun ExpressiveArtworkCardPage(
             }
         }
 
-        // Apple Music's animated artwork (current track) — Classic's Layer 3: edge to edge at the
-        // top of the page under controls that never hide, covering the card once its still is up.
+        // Apple Music's animated artwork (current track or cached neighbor still) — Classic's Layer 3:
+        // edge to edge at the top of the page under controls that never hide, covering the card once its still is up.
         if (pageAnimatedArtwork != null) {
             AppleMusicAnimatedArtworkPage(
                 canvas = pageAnimatedArtwork,
@@ -584,6 +598,12 @@ internal fun ExpressiveArtworkCardPage(
                 topChrome = topAppBarHeightDp.dp,
                 pageColor = colorScheme.surface,
                 onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+            )
+        } else if (pageCachedAnimatedStill != null) {
+            AppleMusicAnimatedArtworkStillPreview(
+                visual = pageCachedAnimatedStill,
+                topChrome = topAppBarHeightDp.dp,
+                pageColor = colorScheme.surface,
             )
         }
     }

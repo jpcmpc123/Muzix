@@ -1254,6 +1254,7 @@ private fun AppleMusicArtworkPage(
                                     showBlackShutter = false,
                                     onFirstFrame = { canvasFirstFrame = true },
                                     onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                                    onSurfaceReset = { canvasFirstFrame = false },
                                     modifier = Modifier.fillMaxSize().alpha(canvasRevealAlpha),
                                 )
                             }
@@ -1443,6 +1444,86 @@ internal fun AppleMusicAnimatedArtworkPage(
 }
 
 /**
+ * Lightweight full-bleed static preview of an Apple Music animated artwork for adjacent or
+ * outgoing `HorizontalPager` pages (no `ExoPlayer`, no video surface, zero network). Keeps the
+ * full-bleed visual continuous while swiping away from or into a track with animated artwork so
+ * the cover never shrinks back to the small square card mid-swipe.
+ */
+@Composable
+internal fun AppleMusicAnimatedArtworkStillPreview(
+    visual: com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualSnapshot,
+    topChrome: Dp,
+    pageColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val mesh = visual.mesh
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val heightLimit = maxHeight * ANIMATED_ARTWORK_MAX_HEIGHT_FRACTION
+        val frameHeight =
+            if (visual.aspect > 0f) {
+                (maxWidth / visual.aspect).coerceAtMost(heightLimit)
+            } else {
+                (maxWidth / DEFAULT_ANIMATED_ARTWORK_ASPECT).coerceAtMost(heightLimit)
+            }
+        val artworkFade = minOf(maxWidth, maxHeight * ARTWORK_MAX_HEIGHT_FRACTION) * ARTWORK_FADE_FRACTION
+        val topBand = topChrome + TOP_BAND_STRIP
+        Box(modifier = Modifier.fillMaxSize()) {
+            AppleMusicMeshBackdrop(mesh = mesh, seam = frameHeight)
+            androidx.compose.foundation.Image(
+                bitmap = visual.still,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(frameHeight),
+            )
+            if (frameHeight > 0.dp) {
+                AppleMusicMeshBackdrop(
+                    mesh = mesh,
+                    seam = frameHeight,
+                    modifier =
+                        Modifier.appleMusicFadeBetween(
+                            transparentAt = frameHeight - artworkFade,
+                            opaqueAt = frameHeight,
+                        ),
+                )
+            }
+            val washAlpha = TOP_WASH_MIN_ALPHA + (TOP_WASH_MAX_ALPHA - TOP_WASH_MIN_ALPHA) * (mesh?.topLuminance ?: 1f)
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(topBand)
+                        .background(
+                            smoothScrimBrush(
+                                from = Color.Black.copy(alpha = washAlpha),
+                                to = Color.Black.copy(alpha = 0f),
+                                startFraction = statusBarHeight / topBand,
+                            ),
+                        ),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            smoothScrimBrush(
+                                from = pageColor.copy(alpha = 0f),
+                                to = pageColor,
+                                startFraction = PAGE_COLOR_FADE_START,
+                            ),
+                        ),
+            )
+        }
+    }
+}
+
+/**
  * Apple Music's animated artwork in a frame of its own shape, full width and top-aligned, so none
  * of it is cropped. The clip's still sits under it: it sizes the frame (its proportions ARE the
  * clip's) and shows while the clip loads, so the frame never opens as a black box. [onStill] hands
@@ -1540,6 +1621,7 @@ private fun BoxScope.AnimatedArtworkFrame(
                 showBlackShutter = false,
                 onFirstFrame = { videoFirstFrame = true },
                 onDefinitiveUrlFailure = onDefinitiveUrlFailure,
+                onSurfaceReset = { videoFirstFrame = false },
                 modifier = Modifier.fillMaxSize().alpha(videoAlpha),
             )
             // Nothing can blur the video surface itself, so its band is the still's, blurred: at 32dp

@@ -365,6 +365,9 @@ fun NowPlayingContentSpotify(
                 // centered square thumbnail. Both layers slide together as a single page
                 // so when the user swipes during canvas mode, they see the next track's
                 // thumbnail enter and the canvas exit in lockstep.
+                val visualCacheRevision by
+                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.revision
+                        .collectAsStateWithLifecycle()
                 LeftToRight {
                     HorizontalPager(
                         state = state.artworkPagerState,
@@ -384,6 +387,15 @@ fun NowPlayingContentSpotify(
                         // A canvas that fills the page; Apple Music's animated artwork is drawn separately (Layer 3).
                         val pageHasCanvas = isCurrentArtworkPage && state.screenData.fullscreenCanvas() != null
                         val pageAnimatedArtwork = state.screenData.canvasData?.takeIf { isCurrentArtworkPage && it.isAnimatedArtwork() }
+                        val pageCachedAnimatedStill =
+                            if (pageAnimatedArtwork == null && !pageHasCanvas && pageTrack != null) {
+                                remember(pageTrack.videoId, visualCacheRevision) {
+                                    com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                                        .getVisualForTrack(pageTrack.videoId)
+                                }
+                            } else {
+                                null
+                            }
 
                         // Per-page palette state for the gradient backdrop.
                         // The bitmap is fed in by Layer 2's adjacent-thumbnail AsyncImage
@@ -484,6 +496,7 @@ fun NowPlayingContentSpotify(
                                                 showBlackShutter = false,
                                                 onFirstFrame = { canvasFirstFrame = true },
                                                 onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                                                onSurfaceReset = { canvasFirstFrame = false },
                                                 modifier =
                                                     Modifier
                                                         .fillMaxHeight()
@@ -902,7 +915,7 @@ fun NowPlayingContentSpotify(
                                 }
                             }
 
-                            // ── Layer 3: Apple Music's animated artwork (current track) ──
+                            // ── Layer 3: Apple Music's animated artwork (current track or cached neighbor still) ──
                             // Not a canvas: it plays the Apple Music style's way, edge to edge at the
                             // top of the page and dissolving into a mesh of its own colours, under
                             // controls that never hide. Covers Layers 0–2 once its still is up.
@@ -913,6 +926,12 @@ fun NowPlayingContentSpotify(
                                     topChrome = topAppBarHeightDp.dp,
                                     pageColor = spotifyBackdropColor,
                                     onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                                )
+                            } else if (pageCachedAnimatedStill != null) {
+                                AppleMusicAnimatedArtworkStillPreview(
+                                    visual = pageCachedAnimatedStill,
+                                    topChrome = topAppBarHeightDp.dp,
+                                    pageColor = spotifyBackdropColor,
                                 )
                             }
                         }

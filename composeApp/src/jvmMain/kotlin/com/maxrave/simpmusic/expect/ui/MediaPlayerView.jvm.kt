@@ -19,6 +19,7 @@ actual fun MediaPlayerView(
     useSharedHost: Boolean,
     showBlackShutter: Boolean,
     onDefinitiveUrlFailure: (String) -> Unit,
+    onSurfaceReset: () -> Unit,
 ) {
     MediaPlayerViewWithUrl(
         url = url,
