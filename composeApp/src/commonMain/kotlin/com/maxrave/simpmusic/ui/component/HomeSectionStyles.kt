@@ -186,8 +186,9 @@ fun HomeDiscoverSection(
             val carouselModifier =
                 Modifier
                     .fillMaxWidth()
-                    // The gap other shelves get from their cards' own 10dp top padding.
-                    .padding(top = 10.dp)
+                    // Match the top gap from regular cards' 10dp padding, plus bottom breathing
+                    // room on Android where there is no desktop HorizontalScrollBar underneath.
+                    .padding(top = 10.dp, bottom = if (isDesktop) 0.dp else 12.dp)
                     .height(320.dp)
                     .let { if (isDesktop) it.mouseDragScroll(state, flingBehavior) else it }
             HorizontalCenteredHeroCarousel(

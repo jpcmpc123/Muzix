@@ -1,0 +1,3 @@
+Ajuste de espaçamento na tela inicial:
+- Adicionado respiro inferior (12dp) ao carrossel hero "Suas descobertas diárias" no Android para não colar na prateleira seguinte (ex.: "ESTAÇÃO / Para ouvir junto").
+- Adicionado espaçamento superior (4dp) e entre subtítulo e título (2dp) em cabeçalhos de prateleira com strapline.

@@ -1,0 +1,3 @@
+Home screen shelf spacing polish:
+- Added 12dp bottom spacing to the Android "Your daily discover" hero carousel so the following shelf header (e.g. "STATION / Listen together") is no longer cramped against the carousel edge.
+- Added 4dp top padding and 2dp subtitle-to-title spacing in shelf headers that display a strapline.

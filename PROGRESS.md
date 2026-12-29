@@ -2,8 +2,8 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.134`** (`versionCode = 234`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` (sem alterações na `v1.0.134`; último commit `fe0744d` da `v1.0.127`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.135`** (`versionCode = 235`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (sem alterações na `v1.0.135`; último commit `fe0744d` da `v1.0.127`).
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.114`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER`, `TVHTML5`/`WEB_CREATOR` em `www.youtube.com` + `Origin`/`SAPISIDHASH(1P/3P)`, `sts` real do Faraday no `WEB_REMIX`, Opção A (`web == OK`), anti-loop `STATE_FAILED` na `LM`, paleta dinâmica descongelada, preview de letra com contraste branco, limpeza/watchdog `> 60 min`, debounce cache-first `550 ms`, cooldown `HTTP 429` e correção de idioma misturado (`syncYouTubeLocale`, metadados localizados no Room preservando campos/downloads, `computeLibraryPlaylistsCacheHash`, `DesktopApp` BCP-47 + `key(selectedLanguage)`).
@@ -17,6 +17,7 @@
 - **`v1.0.132` — Otimização de Performance do Liquid Glass no Android (`Muzix`):** captura única compartilhada (`LocalRootBackdrop` + `tintedBackdropBarBlur`/`ultraThinBackdropBarBlur`) em 16 telas, isolamento do `MiniPlayer` em 2 irmãos + `MiniPlayerLinearProgress` draw-only, pausa automática sob `NowPlayingScreen` assentado e fullscreen via `LocalRootBackdropOccluded` + `NowPlayingSheetController.isFullyOpaqueCover`, zero alocação por frame via `GlassColorFilter`, `GlassRimDrawCache` e `GlassTouchGlowCache`.
 - **`v1.0.133` — Reestruturação `SharedGlassBackdrop` no Android (`Muzix`):** zero mudança visual; substituído `LayerBackdrop` nativo da biblioteca `kyant0:backdrop` por `SharedGlassBackdrop` em `LiquidGlass.kt` (`1×` travessia de CPU em `contentLayer` com `CompositingStrategy.Auto` compatível com `SurfaceView`/`MediaPlayerView`, `1×` blur compartilhado `0.5x` em `CompositingStrategy.Offscreen`, camadas sob demanda `tintedBlurredLayer` com `GlassColorFilter` e `heavyBlurredLayer` `0.25x` em cascata para `24.dp`, e liberação explícita via `releaseGraphicsLayer`); caminho Zero-FBO em `ultraThinBackdropBarBlur`, `tintedBackdropBarBlur` (`UIExt.kt`) e chips `refractAtRest = false` (`LiquidGlassContainer.kt`) com `clipPath` cacheado; removido `blurLayer` aninhado de `drawInteractiveGlass` (1 FBO único nos elementos com `lens` + `GlassLuminance` pré-filtro) e blur duplicado do blob em `LiquidGlassTabBar.android.kt`, coberto por `LiquidGlassOptimizationTest.kt`.
 - **`v1.0.134` — Carrossel Hero Restrito a "Suas descobertas diárias" (`Muzix`):** restringido `HomeItem.isDiscoverCarouselShelf()` em `HomeScreen.kt` estritamente a `isDailyDiscoverShelf()` (impedindo que "Apresentações ao vivo" / "Live performances" e prateleiras genéricas de músicas caiam no carrossel hero `HomeDiscoverSection`), validado por `HomeDiscoverShelfTest.kt` (`96c3000`). Release: `gradle/libs.versions.toml`, `changelogs/1.0.134/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/234.txt`.
+- **`v1.0.135` — Espaçamento de Prateleiras na Home (`Muzix`):** adicionado `bottom = 12.dp` no Android em `HomeDiscoverSection` (`HomeSectionStyles.kt`) para evitar colagem na prateleira seguinte (ex.: "ESTAÇÃO / Para ouvir junto") e `top = 4.dp` + `bottom = 2.dp` no subtítulo em `HomeSectionHeader` (`AdapterItems.kt`) quando houver strapline. Release: `gradle/libs.versions.toml`, `changelogs/1.0.135/pt-BR.md`, `fastlane/metadata/android/{pt-BR,en-US}/changelogs/235.txt`.
 
 ## Decisões técnicas importantes (NÃO desfazer)
 - **Submódulo `core`:** nunca alterar o ponteiro do submódulo `core` em `Muzix`; o CI troca pelo fork `fix/playback-three-layers` e aplica `.github/patches/core-optimizations.patch` (sempre validar `git apply --check`).
@@ -33,4 +34,4 @@
 - Falha pré-existente não relacionada em `:data:jvmTest`: `BrowserCookieTest.selectsHeaderCookiesByHostPathAndExpiry`.
 
 ## Próximo passo exato
-1. Acompanhar os workflows de release da `v1.0.134` e validar no Android a tela inicial ("Apresentações ao vivo" no layout padrão e "Suas descobertas diárias" no carrossel hero) + fluidez do `SharedGlassBackdrop`.
+1. Validar no Android a `v1.0.135` (espaçamento entre "Suas descobertas diárias" e "ESTAÇÃO / Para ouvir junto", além de prateleiras com strapline).

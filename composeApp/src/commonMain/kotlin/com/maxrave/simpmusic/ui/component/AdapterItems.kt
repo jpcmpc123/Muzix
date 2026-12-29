@@ -247,28 +247,33 @@ fun HomeSectionHeader(
             targetPx = THUMB_SMALL_PX,
             crossfadeMs = IMAGE_CROSSFADE_FAST_MS,
         )
+    val hasSubtitle = !data.subtitle.isNullOrBlank()
     Row(
         modifier =
-            if (channelId != null) {
-                Modifier
-                    .focusable(true)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        navController.navigate(
-                            ArtistDestination(
-                                channelId = channelId,
-                            ),
-                        )
-                    }
-            } else if (moreEndpoint != null) {
-                // The section title carries the same endpoint as its "More" button, as on the web.
-                Modifier
-                    .focusable(true)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { navController.navigateToMoreEndpoint(moreEndpoint, data.title) }
-            } else {
-                Modifier
-            },
+            Modifier
+                .then(if (hasSubtitle) Modifier.padding(top = 4.dp) else Modifier)
+                .then(
+                    if (channelId != null) {
+                        Modifier
+                            .focusable(true)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                navController.navigate(
+                                    ArtistDestination(
+                                        channelId = channelId,
+                                    ),
+                                )
+                            }
+                    } else if (moreEndpoint != null) {
+                        // The section title carries the same endpoint as its "More" button, as on the web.
+                        Modifier
+                            .focusable(true)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { navController.navigateToMoreEndpoint(moreEndpoint, data.title) }
+                    } else {
+                        Modifier
+                    },
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedVisibility(
@@ -295,10 +300,11 @@ fun HomeSectionHeader(
             Modifier
                 .weight(1f),
         ) {
-            AnimatedVisibility(visible = (data.subtitle != null && data.subtitle != "")) {
+            AnimatedVisibility(visible = hasSubtitle) {
                 Text(
-                    text = data.subtitle ?: "",
+                    text = data.subtitle.orEmpty(),
                     style = typo().bodySmall,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
             Text(
