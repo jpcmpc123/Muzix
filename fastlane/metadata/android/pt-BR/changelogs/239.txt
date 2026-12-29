@@ -1,0 +1,3 @@
+- Fim do flash da capa quadrada estática antes da capa animada Apple Music ao abrir ou reabrir o player (temas Spotify/Classic, M3 Expressive e Apple Music): cache LRU em RAM para poster + proporção + mesh e abertura síncrona no Frame 1 sem fade de 420 ms.
+- Pré-aquecimento do poster e mesh em segundo plano com o player minimizado para abertura instantânea já na primeira vez.
+- Recuperação de URL expirada (403/404/410) conectada também em AppleMusicAnimatedArtworkPage nos temas Spotify e M3 Expressive.

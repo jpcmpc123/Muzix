@@ -68,17 +68,25 @@ internal class AppleMusicMesh(
  * same artwork always lands in the same arrangement. The previous mesh stays until the new one is
  * ready, so a skip crossfades between two colourings instead of flashing the fallback between them.
  */
+internal fun computeAppleMusicMesh(
+    artwork: ImageBitmap,
+    seed: Int,
+): AppleMusicMesh? = runCatching { meshOf(artwork, seed) }.getOrNull()
+
 @Composable
 internal fun rememberAppleMusicMesh(
     artwork: ImageBitmap?,
     seed: Int,
 ): AppleMusicMesh? {
-    var mesh by remember { mutableStateOf<AppleMusicMesh?>(null) }
+    var mesh by remember(seed) { mutableStateOf(AnimatedArtworkVisualCache.getMesh(seed)) }
     LaunchedEffect(artwork, seed) {
         val source = artwork ?: return@LaunchedEffect
         // No suspension inside meshOf, so nothing here can swallow a cancellation.
-        val read = withContext(Dispatchers.Default) { runCatching { meshOf(source, seed) }.getOrNull() }
-        if (read != null) mesh = read
+        val read = withContext(Dispatchers.Default) { computeAppleMusicMesh(source, seed) }
+        if (read != null) {
+            AnimatedArtworkVisualCache.putMesh(seed, read)
+            mesh = read
+        }
     }
     return mesh
 }

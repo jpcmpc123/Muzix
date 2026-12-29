@@ -1,0 +1,3 @@
+- Eliminated the flash of the static square cover before Apple Music animated artwork when opening or reopening Now Playing (Spotify/Classic, M3 Expressive, and Apple Music themes): bounded in-memory LRU cache for still poster, aspect ratio, and mesh with synchronous Frame-1 reveal (no 420 ms fade).
+- Pre-warms the full-bleed still poster and mesh while Now Playing is closed so even the first open renders full-bleed immediately.
+- Wired definitive URL failure recovery (HTTP 403/404/410) into AppleMusicAnimatedArtworkPage for Spotify and M3 Expressive themes.

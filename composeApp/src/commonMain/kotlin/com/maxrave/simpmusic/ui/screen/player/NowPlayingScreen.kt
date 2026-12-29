@@ -126,6 +126,7 @@ import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -165,15 +166,61 @@ fun NowPlayingScreen(
 ) {
     // Keep mounted while opening, open, or animating closed; dispose completely once hidden
     // so video surfaces, KeepScreenOn, and background effects consume zero resources when closed.
-    val activeCanvasVideoUrl by remember(sharedViewModel) {
+    val activeCanvasData by remember(sharedViewModel) {
         sharedViewModel.nowPlayingScreenData
-            .map { data -> data.canvasData?.takeIf { c -> c.isVideo }?.url }
+            .map { it.canvasData }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = null)
+    val activeCanvasVideoUrl = activeCanvasData?.takeIf { it.isVideo }?.url
     com.maxrave.simpmusic.expect.ui.AnimatedArtworkHostWarmupEffect(
         isOpen = visible,
         url = activeCanvasVideoUrl,
     )
+    // Pre-warm the Apple Music still poster + mesh in RAM even while NowPlayingScreen is closed,
+    // so both the first open and subsequent reopens render full-bleed on Frame 1 without flashing
+    // the square static cover underneath.
+    val warmupPlatformContext = coil3.compose.LocalPlatformContext.current
+    LaunchedEffect(activeCanvasData?.url, activeCanvasData?.thumbUrl) {
+        val canvas = activeCanvasData ?: return@LaunchedEffect
+        val thumbUrl = canvas.thumbUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (!canvas.url.contains(".m3u8", ignoreCase = true)) return@LaunchedEffect
+        if (com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.getVisual(canvas.url) != null) {
+            return@LaunchedEffect
+        }
+        val request =
+            com.maxrave.simpmusic.utils.buildOptimizedImageRequest(
+                platformContext = warmupPlatformContext,
+                rawUrl = thumbUrl,
+                targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
+                crossfadeMs = 0,
+                preserveAspectRatio = true,
+                reuseExistingRamPlaceholder = false,
+            ) ?: return@LaunchedEffect
+        val result =
+            withContext(Dispatchers.IO) {
+                runCatching { coil3.SingletonImageLoader.get(warmupPlatformContext).execute(request) }.getOrNull()
+            }
+        if (result is coil3.request.SuccessResult) {
+            val image = result.image
+            if (image.width > 0 && image.height > 0) {
+                val aspect = image.width.toFloat() / image.height
+                val bitmap = image.toImageBitmap()
+                val mesh =
+                    withContext(Dispatchers.Default) {
+                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.computeAppleMusicMesh(
+                            artwork = bitmap,
+                            seed = canvas.url.hashCode(),
+                        )
+                    }
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.putVisual(
+                    canvasUrl = canvas.url,
+                    aspect = aspect,
+                    still = bitmap,
+                    mesh = mesh,
+                )
+            }
+        }
+    }
     var isMounted by remember { mutableStateOf(visible) }
     val latestOnFullOcclusionChange by rememberUpdatedState(onFullOcclusionChange)
     if (!visible && !isMounted) {

@@ -912,6 +912,7 @@ fun NowPlayingContentSpotify(
                                     cover = state.screenData.bitmap,
                                     topChrome = topAppBarHeightDp.dp,
                                     pageColor = spotifyBackdropColor,
+                                    onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
                                 )
                             }
                         }

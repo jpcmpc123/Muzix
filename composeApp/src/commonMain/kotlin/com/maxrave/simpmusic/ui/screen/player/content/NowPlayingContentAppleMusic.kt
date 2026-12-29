@@ -413,7 +413,12 @@ private fun AppleMusicMainView(
     var coverBitmap by remember(state.videoId, state.screenData.thumbnailURL) {
         mutableStateOf(state.screenData.bitmap)
     }
-    var clipStill by remember(animatedArtwork?.url) { mutableStateOf<ImageBitmap?>(null) }
+    val cachedVisual =
+        remember(animatedArtwork?.url) {
+            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                .getVisual(animatedArtwork?.url)
+        }
+    var clipStill by remember(animatedArtwork?.url) { mutableStateOf<ImageBitmap?>(cachedVisual?.still) }
     var clipFrameHeight by remember(animatedArtwork?.url) { mutableStateOf(0.dp) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -421,8 +426,16 @@ private fun AppleMusicMainView(
         // for a landscape window, where a full-width square would be taller than the page.
         val artworkHeight = minOf(maxWidth, maxHeight * ARTWORK_MAX_HEIGHT_FRACTION)
         val clipMaxHeight = maxHeight * ANIMATED_ARTWORK_MAX_HEIGHT_FRACTION
+        val effectiveClipFrameHeight =
+            if (clipFrameHeight > 0.dp) {
+                clipFrameHeight
+            } else if (cachedVisual != null && cachedVisual.aspect > 0f) {
+                (maxWidth / cachedVisual.aspect).coerceAtMost(clipMaxHeight)
+            } else {
+                0.dp
+            }
         val artworkFade = artworkHeight * ARTWORK_FADE_FRACTION
-        val showsClip = animatedArtwork != null && clipStill != null
+        val showsClip = animatedArtwork != null && clipStill != null && effectiveClipFrameHeight > 0.dp
 
         // The page itself. A video keeps the frosted cover behind it and a fullscreen canvas the black
         // page, as before; everything else stands on the mesh, hung from where the artwork ends.
@@ -442,7 +455,7 @@ private fun AppleMusicMainView(
         val statusBarHeight = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }
         val topInset = if (meshPage && getPlatform() == Platform.Android) statusBarHeight else 0.dp
         val topFade = topInset
-        val shownHeight = if (showsClip) clipFrameHeight else artworkHeight
+        val shownHeight = if (showsClip) effectiveClipFrameHeight else artworkHeight
         val meshSeam = topInset + shownHeight
         // Where the held top band hands over to the held bottom row: halfway down the stretch where
         // the artwork is fully opaque, as far from both fades as it can be, so the blur cannot carry
@@ -498,15 +511,15 @@ private fun AppleMusicMainView(
         // laid back OVER the clip's lower part instead — the same mesh at the same size and seam, so it
         // matches the page beneath it pixel for pixel — faded in over the stretch the cover dissolves
         // over, ending at the clip's bottom edge.
-        if (meshPage && animatedArtwork != null && clipFrameHeight > 0.dp) {
+        if (meshPage && animatedArtwork != null && effectiveClipFrameHeight > 0.dp) {
             AppleMusicMeshBackdrop(
                 mesh = mesh,
                 seam = meshSeam,
                 topHold = topHold,
                 modifier =
                     Modifier.appleMusicFadeBetween(
-                        transparentAt = topInset + clipFrameHeight - artworkFade,
-                        opaqueAt = topInset + clipFrameHeight,
+                        transparentAt = topInset + effectiveClipFrameHeight - artworkFade,
+                        opaqueAt = topInset + effectiveClipFrameHeight,
                     ),
             )
             // And over its top edge, the dissolve the cover gets from its mask, for the same reason.
@@ -984,11 +997,16 @@ private fun AppleMusicArtworkPage(
 
     // The animated artwork fades in over the cover once its still is up, rather than cutting in.
     // When the shared host is already STATE_READY (e.g. reopen or tab return), swap instantaneously.
-    val clipInitiallyReady =
+    val clipCachedVisual =
         remember(animatedArtwork?.url) {
-            com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(animatedArtwork?.url)
+            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                .getVisual(animatedArtwork?.url)
         }
-    var clipReady by remember(animatedArtwork?.url) { mutableStateOf(false) }
+    val clipInitiallyReady =
+        remember(animatedArtwork?.url, clipCachedVisual) {
+            clipCachedVisual != null || com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(animatedArtwork?.url)
+        }
+    var clipReady by remember(animatedArtwork?.url) { mutableStateOf(clipCachedVisual != null) }
     val clipAlpha by animateFloatAsState(
         targetValue = if (pageShowsClip && clipReady) 1f else 0f,
         animationSpec = tween(if (clipInitiallyReady) 0 else ARTWORK_FADE_IN_MS),
@@ -1326,73 +1344,101 @@ internal fun AppleMusicAnimatedArtworkPage(
     topChrome: Dp,
     pageColor: Color,
     modifier: Modifier = Modifier,
+    onDefinitiveUrlFailure: (String) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-    var clipStill by remember(canvas.url) { mutableStateOf<ImageBitmap?>(null) }
+    val cachedVisual =
+        remember(canvas.url) {
+            com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                .getVisual(canvas.url)
+        }
+    var clipStill by remember(canvas.url) { mutableStateOf<ImageBitmap?>(cachedVisual?.still) }
     var clipFrameHeight by remember(canvas.url) { mutableStateOf(0.dp) }
-    val mesh = rememberAppleMusicMesh(artwork = clipStill ?: cover, seed = canvas.url.hashCode())
-    val pageAlpha by animateFloatAsState(
-        targetValue = if (clipFrameHeight > 0.dp && mesh != null) 1f else 0f,
-        animationSpec = tween(ARTWORK_FADE_IN_MS),
-        label = "animatedArtworkPageIn",
-    )
-    BoxWithConstraints(modifier = modifier.fillMaxSize().alpha(pageAlpha)) {
+    val computedMesh = rememberAppleMusicMesh(artwork = clipStill ?: cover, seed = canvas.url.hashCode())
+    val mesh = computedMesh ?: cachedVisual?.mesh
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val heightLimit = maxHeight * ANIMATED_ARTWORK_MAX_HEIGHT_FRACTION
+        val effectiveClipFrameHeight =
+            if (clipFrameHeight > 0.dp) {
+                clipFrameHeight
+            } else if (cachedVisual != null && cachedVisual.aspect > 0f) {
+                (maxWidth / cachedVisual.aspect).coerceAtMost(heightLimit)
+            } else {
+                0.dp
+            }
+        val initiallyVisible =
+            remember(canvas.url) {
+                cachedVisual != null && (cachedVisual.mesh != null || mesh != null)
+            }
         val artworkFade = minOf(maxWidth, maxHeight * ARTWORK_MAX_HEIGHT_FRACTION) * ARTWORK_FADE_FRACTION
-        val topBand = topChrome + TOP_BAND_STRIP
-        AppleMusicMeshBackdrop(mesh = mesh, seam = clipFrameHeight)
-        AnimatedArtworkFrame(
-            canvas = canvas,
-            heightLimit = maxHeight * ANIMATED_ARTWORK_MAX_HEIGHT_FRACTION,
-            topBandSolid = statusBarHeight,
-            topBand = topBand,
-            alpha = 1f,
-            onStill = { still, height ->
-                clipStill = still
-                clipFrameHeight = height
-            },
+        val pageAlpha by animateFloatAsState(
+            targetValue = if (effectiveClipFrameHeight > 0.dp && mesh != null) 1f else 0f,
+            animationSpec = tween(if (initiallyVisible) 0 else ARTWORK_FADE_IN_MS),
+            label = "animatedArtworkPageIn",
         )
-        // The page laid back over the clip's lower part, as in AppleMusicMainView: a mask never
-        // reaches the video surface.
-        if (clipFrameHeight > 0.dp) {
-            AppleMusicMeshBackdrop(
-                mesh = mesh,
-                seam = clipFrameHeight,
-                modifier = Modifier.appleMusicFadeBetween(transparentAt = clipFrameHeight - artworkFade, opaqueAt = clipFrameHeight),
+        Box(modifier = Modifier.fillMaxSize().alpha(pageAlpha)) {
+            val topBand = topChrome + TOP_BAND_STRIP
+            AppleMusicMeshBackdrop(mesh = mesh, seam = effectiveClipFrameHeight)
+            AnimatedArtworkFrame(
+                canvas = canvas,
+                heightLimit = heightLimit,
+                topBandSolid = statusBarHeight,
+                topBand = topBand,
+                alpha = 1f,
+                onStill = { still, height ->
+                    clipStill = still
+                    clipFrameHeight = height
+                },
+                onDefinitiveUrlFailure = onDefinitiveUrlFailure,
+            )
+            // The page laid back over the clip's lower part, as in AppleMusicMainView: a mask never
+            // reaches the video surface.
+            if (effectiveClipFrameHeight > 0.dp) {
+                AppleMusicMeshBackdrop(
+                    mesh = mesh,
+                    seam = effectiveClipFrameHeight,
+                    modifier =
+                        Modifier.appleMusicFadeBetween(
+                            transparentAt = effectiveClipFrameHeight - artworkFade,
+                            opaqueAt = effectiveClipFrameHeight,
+                        ),
+                )
+            }
+            // The wash under the top bar, held through the status bar and eased out by the band's end:
+            // the bar's title sits inside it, so it cannot fall off as fast as the grabber's does.
+            val washAlpha by animateFloatAsState(
+                targetValue = TOP_WASH_MIN_ALPHA + (TOP_WASH_MAX_ALPHA - TOP_WASH_MIN_ALPHA) * (mesh?.topLuminance ?: 1f),
+                animationSpec = tween(if (initiallyVisible) 0 else TOP_WASH_FADE_MS),
+                label = "animatedArtworkTopWash",
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(topBand)
+                        .background(
+                            smoothScrimBrush(
+                                from = Color.Black.copy(alpha = washAlpha),
+                                to = Color.Black.copy(alpha = 0f),
+                                startFraction = statusBarHeight / topBand,
+                            ),
+                        ),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            smoothScrimBrush(
+                                from = pageColor.copy(alpha = 0f),
+                                to = pageColor,
+                                startFraction = PAGE_COLOR_FADE_START,
+                            ),
+                        ),
             )
         }
-        // The wash under the top bar, held through the status bar and eased out by the band's end:
-        // the bar's title sits inside it, so it cannot fall off as fast as the grabber's does.
-        val washAlpha by animateFloatAsState(
-            targetValue = TOP_WASH_MIN_ALPHA + (TOP_WASH_MAX_ALPHA - TOP_WASH_MIN_ALPHA) * (mesh?.topLuminance ?: 1f),
-            animationSpec = tween(TOP_WASH_FADE_MS),
-            label = "animatedArtworkTopWash",
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(topBand)
-                    .background(
-                        smoothScrimBrush(
-                            from = Color.Black.copy(alpha = washAlpha),
-                            to = Color.Black.copy(alpha = 0f),
-                            startFraction = statusBarHeight / topBand,
-                        ),
-                    ),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        smoothScrimBrush(
-                            from = pageColor.copy(alpha = 0f),
-                            to = pageColor,
-                            startFraction = PAGE_COLOR_FADE_START,
-                        ),
-                    ),
-        )
     }
 }
 
@@ -1416,7 +1462,14 @@ private fun BoxScope.AnimatedArtworkFrame(
     onDefinitiveUrlFailure: (String) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset).fillMaxWidth()) {
-        var aspect by remember(canvas.url) { mutableFloatStateOf(DEFAULT_ANIMATED_ARTWORK_ASPECT) }
+        val cachedVisual =
+            remember(canvas.url) {
+                com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache
+                    .getVisual(canvas.url)
+            }
+        var aspect by remember(canvas.url) {
+            mutableFloatStateOf(cachedVisual?.aspect ?: DEFAULT_ANIMATED_ARTWORK_ASPECT)
+        }
         val initiallyReady =
             remember(canvas.url) {
                 com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(canvas.url)
@@ -1443,6 +1496,15 @@ private fun BoxScope.AnimatedArtworkFrame(
                     .height(frameHeight)
                     .alpha(alpha),
         ) {
+            // Synchronous Frame-1 still from RAM cache so reopening never flickers while Coil binds.
+            cachedVisual?.still?.let { cachedStill ->
+                androidx.compose.foundation.Image(
+                    bitmap = cachedStill,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             val stillRequest =
                 com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                     rawUrl = canvas.thumbUrl,
@@ -1458,7 +1520,13 @@ private fun BoxScope.AnimatedArtworkFrame(
                     onSuccess = {
                         val image = it.result.image
                         if (image.width > 0 && image.height > 0) aspect = image.width.toFloat() / image.height
-                        onStill(image.toImageBitmap(), (frameWidth / aspect).coerceAtMost(heightLimit))
+                        val bitmap = image.toImageBitmap()
+                        com.maxrave.simpmusic.ui.screen.player.content.applemusic.AnimatedArtworkVisualCache.putVisual(
+                            canvasUrl = canvas.url,
+                            aspect = aspect,
+                            still = bitmap,
+                        )
+                        onStill(bitmap, (frameWidth / aspect).coerceAtMost(heightLimit))
                     },
                     modifier = Modifier.fillMaxSize(),
                 )

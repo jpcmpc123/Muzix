@@ -583,6 +583,7 @@ internal fun ExpressiveArtworkCardPage(
                 cover = state.screenData.bitmap,
                 topChrome = topAppBarHeightDp.dp,
                 pageColor = colorScheme.surface,
+                onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
             )
         }
     }
