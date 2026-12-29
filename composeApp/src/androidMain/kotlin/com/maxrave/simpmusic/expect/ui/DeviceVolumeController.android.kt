@@ -9,12 +9,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 // External volume changes (hardware keys, another app) aren't observable without registering a
-// broadcast receiver for ACTION_VOLUME_CHANGED; a cheap 1s poll picks them up without that extra
-// lifecycle to manage (Apple Music style volume row).
+// broadcast receiver for ACTION_VOLUME_CHANGED; a cheap 1s poll picks them up while foregrounded
+// (Apple Music style volume row), and suspends completely on ON_STOP.
 private const val POLL_INTERVAL_MS = 1000L
 
 private fun AudioManager.currentVolumeFraction(): Float {
@@ -26,6 +29,7 @@ private fun AudioManager.currentVolumeFraction(): Float {
 @Composable
 actual fun rememberDeviceVolumeController(): DeviceVolumeController? {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val audioManager =
         remember(context) {
             context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -35,10 +39,13 @@ actual fun rememberDeviceVolumeController(): DeviceVolumeController? {
     // so a write from `setVolumeFraction` is reflected immediately, without waiting on the poll.
     var fraction by remember(audioManager) { mutableFloatStateOf(audioManager.currentVolumeFraction()) }
 
-    LaunchedEffect(audioManager) {
-        while (true) {
-            delay(POLL_INTERVAL_MS)
+    LaunchedEffect(audioManager, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             fraction = audioManager.currentVolumeFraction()
+            while (true) {
+                delay(POLL_INTERVAL_MS)
+                fraction = audioManager.currentVolumeFraction()
+            }
         }
     }
 

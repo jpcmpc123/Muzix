@@ -1,0 +1,9 @@
+# Muzix v1.0.140
+
+## Novidades e Correções
+
+### Economia de Bateria, Eliminação de WakeLock Preso, Vídeo em Segundo Plano e Wakeups de Wi-Fi
+- **Zero decodificador de vídeo com a tela apagada (`MediaCodec`):** `AnimatedArtworkPlayerHost` e `MediaPlayerView` (incluindo o cabeçalho animado de Artistas) agora bloqueiam reativação em troca de faixa com a tela desligada (`ON_STOP`), executam `stop()` + `clearMediaItems()` + `clearVideoSurface()` no standby e reanexam automaticamente a URL atual ao acordar a tela (`ON_START`). No player principal de áudio (`CrossfadeExoPlayerAdapter`), a trilha `C.TRACK_TYPE_VIDEO` é desabilitada em modo somente áudio e em players de precache preservando `AudioOffloadPreferences`.
+- **Fim do `ExoPlayer:WakeLockManager` preso e `+wifi_full_lock`:** política `PlaybackPowerPolicy` aplica `WAKE_MODE_NONE` em capas animadas, precache, placeholder, pausa e erro, `WAKE_MODE_LOCAL` para faixas locais/baixadas e `WAKE_MODE_NETWORK` somente durante streaming ativo (reavaliado em toda troca de faixa). Adicionado hard-timeout de buffering (`35 s`) para abortar `STATE_BUFFERING` travado e timeout de inatividade em pausa em segundo plano (`7 min`) no `SimpleMediaService` liberando precaches, sockets e desanexando o foreground sem perder retomada por notificação, Bluetooth ou Android Auto.
+- **Fim dos despertares de Wi-Fi a cada ~60 s (`wakeupap`):** removido `pingInterval(15s)` HTTP/2 e reduzido TTL do pool de conexões ociosas para `60 s` em `SharedOkHttp` e `sharedMediaOkHttpClient`; watchdog de `DownloadUtils` só roda enquanto houver downloads ativos e o polling de volume em `DeviceVolumeController` suspende completamente em `ON_STOP`.
+- **Menor consumo de CPU em pausa:** `CrossfadeExoPlayerAdapter` suspende `positionUpdateJob` e cancela precaching ao pausar (retomando em todos os caminhos de `play`/`seek`/foco), e `MediaServiceHandlerImpl` encerra `bufferedJob` ao pausar.

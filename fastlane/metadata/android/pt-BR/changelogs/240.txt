@@ -1,0 +1,3 @@
+- Zero decodificador de vídeo com a tela apagada: capas animadas e cabeçalhos de artistas liberam o MediaCodec em ON_STOP, bloqueiam reativação na troca de faixa em background e reanexam a capa atual em ON_START; trilha de vídeo desabilitada em modo somente áudio e precache.
+- Fim do WakeLockManager e wifi_full_lock presos: política de WakeMode (NONE/LOCAL/NETWORK por faixa), hard-timeout de buffering (35 s) e timeout de pausa ociosa (7 min) no SimpleMediaService mantendo retomada por notificação, Bluetooth e Android Auto.
+- Fim dos wakeups de Wi-Fi em standby (remoção do pingInterval HTTP/2 de 15 s, watchdog de downloads sob demanda, polling de volume pausado em ON_STOP) e suspensão do loop de progresso de CPU durante pausa.

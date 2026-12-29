@@ -1,0 +1,3 @@
+- Eliminated background video decoding with screen off: animated artwork and artist headers strictly release hardware MediaCodec on ON_STOP, block background track-change reactivation, and re-attach the latest artwork on ON_START; video tracks are disabled in audio-only and precache players.
+- Fixed stuck ExoPlayer WakeLockManager and wifi_full_lock: per-track WakeMode policy (NONE/LOCAL/NETWORK), 35s stalled-buffering hard timeout, and 7-minute background idle-pause cleanup in SimpleMediaService preserving notification, Bluetooth, and Android Auto resume.
+- Eliminated standby Wi-Fi wakeups (removed 15s HTTP/2 pingInterval, gated DownloadUtils watchdog on active downloads, paused DeviceVolumeController polling on ON_STOP) and suspended CPU position polling while paused.
