@@ -1678,7 +1678,7 @@ fun NowPlayingContentSpotify(
                             .fillMaxWidth()
                             .padding(
                                 top = 64.dp,
-                                bottom = navBarBottomDp + 24.dp,
+                                bottom = navBarBottomDp + 48.dp,
                             ).animateContentSize(),
                 ) {
                     AnimatedVisibility(
@@ -2329,8 +2329,9 @@ internal fun SpotifyCanvasMinimizedProgressBar(
             )
         } else {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                val fraction = (sliderPosition / 100f).coerceIn(0f, 1f)
                 Slider(
-                    value = (sliderPosition / 100f).coerceIn(0f, 1f),
+                    value = fraction,
                     onValueChangeFinished = {
                         sliding = false
                         actions.onSliderChangeFinished()
@@ -2342,33 +2343,36 @@ internal fun SpotifyCanvasMinimizedProgressBar(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     track = { sliderState ->
-                        SliderDefaults.Track(
-                            modifier = Modifier.height(2.5.dp),
-                            enabled = true,
-                            sliderState = sliderState,
-                            colors =
-                                SliderDefaults.colors().copy(
-                                    thumbColor = state.sliderTrackColor,
-                                    activeTrackColor = state.sliderTrackColor,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
-                                ),
-                            thumbTrackGapSize = 0.dp,
-                            drawTick = { _, _ -> },
-                            drawStopIndicator = null,
-                        )
+                        val activeFraction =
+                            (
+                                (sliderState.value - sliderState.valueRange.start) /
+                                    (sliderState.valueRange.endInclusive - sliderState.valueRange.start).coerceAtLeast(0.0001f)
+                            ).coerceIn(0f, 1f)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.28f)),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth(activeFraction)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(state.sliderTrackColor),
+                            )
+                        }
                     },
                     thumb = {
-                        SliderDefaults.Thumb(
-                            modifier = Modifier.size(9.dp),
-                            thumbSize = DpSize(9.dp, 9.dp),
-                            interactionSource = remember { MutableInteractionSource() },
-                            colors =
-                                SliderDefaults.colors().copy(
-                                    thumbColor = state.sliderTrackColor,
-                                    activeTrackColor = state.sliderTrackColor,
-                                    inactiveTrackColor = Color.Transparent,
-                                ),
-                            enabled = true,
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(state.sliderTrackColor),
                         )
                     },
                 )

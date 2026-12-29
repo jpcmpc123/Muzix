@@ -1,0 +1,2 @@
+- Fixed vertical alignment between the thumb dot and progress track in the minimized Canvas progress bar.
+- Raised the entire minimized Canvas bottom overlay higher above the system navigation bar for balanced proportions.

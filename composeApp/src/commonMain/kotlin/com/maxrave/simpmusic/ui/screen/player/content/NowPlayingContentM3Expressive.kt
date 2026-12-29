@@ -642,7 +642,7 @@ private fun NowPlayingM3ExpressiveLayout(
                             .fillMaxWidth()
                             .padding(
                                 top = 64.dp,
-                                bottom = navBarBottomDp + 24.dp,
+                                bottom = navBarBottomDp + 48.dp,
                             ).animateContentSize(),
                 ) {
                     AnimatedVisibility(

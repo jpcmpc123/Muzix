@@ -1,0 +1,2 @@
+- Corrige o alinhamento vertical entre a bolinha (thumb) e a barra de progresso no modo Canvas minimizado.
+- Eleva todo o bloco inferior do Canvas minimizado acima da barra de navegação para uma proporção mais equilibrada.

@@ -1,0 +1,3 @@
+### Correções e ajustes visuais
+- **Alinhamento da barra de progresso no Canvas minimizado**: substituídos os slots padrão `SliderDefaults.Track`/`SliderDefaults.Thumb` do Material 3 por faixa (`2.5dp`) e bolinha (`9dp`) com altura exata em `SpotifyCanvasMinimizedProgressBar`, garantindo centralização vertical exata entre a bolinha e a barra.
+- **Posicionamento do bloco minimizado**: todo o bloco inferior (letra, miniatura, título/artista, botões do Muzix e barra de progresso) foi elevado acima da barra de navegação (`+48dp`) mantendo o espaçamento confortável (`14dp`) entre a faixa e a barra, alinhado à proporção de referência.
