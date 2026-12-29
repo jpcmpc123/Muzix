@@ -274,6 +274,8 @@ class SharedViewModel(
     // fetched the same canvas/lyrics again while the first request was still in flight.
     private var canvasRequestedFor: String? = null
     private var lyricsRequestedFor: String? = null
+    private var nextTrackCanvasPrefetchJob: Job? = null
+    private val canvasInvalidationRetriedIds = mutableSetOf<String>()
 
     private val upgradedVideoIds = mutableSetOf<String>()
     private val userProtectedSignatures = LinkedHashSet<Int>()
@@ -600,6 +602,8 @@ class SharedViewModel(
 
                     if (isTrackChanged) {
                         canvasJob?.cancel()
+                        nextTrackCanvasPrefetchJob?.cancel()
+                        nextTrackCanvasPrefetchJob = null
                         lyricsJob?.cancel()
                         lyricsJob = null
                         translationJob?.cancel()
@@ -696,6 +700,15 @@ class SharedViewModel(
                     if (!isLocalDeviceTrack) {
                         state.songEntity?.let { song ->
                             val knownDurationSec = (seededTotal / 1000L).toInt().coerceAtLeast(0)
+                            if (song.videoId == currentMediaId &&
+                                now.isSong() &&
+                                !LiveStreamRegistry.isLive(song.videoId) &&
+                                nowPlayingScreenData.value.canvasData == null &&
+                                canvasRequestedFor != currentMediaId
+                            ) {
+                                canvasRequestedFor = currentMediaId
+                                getCanvas(now.mediaId, knownDurationSec)
+                            }
                             if (song.videoId == currentMediaId &&
                                 !LiveStreamRegistry.isLive(song.videoId) &&
                                 lyricsRequestedFor != song.videoId
@@ -963,17 +976,23 @@ class SharedViewModel(
         Logger.d(tag, "Start getCanvas: $videoId $duration")
         canvasJob?.cancel()
         canvasJob = viewModelScope.launch {
-            delay(350L)
+            val amEnabled = dataStoreManager.amAnimatedArtwork.first() == TRUE
+            val spotifyEnabled = dataStoreManager.spotifyCanvas.first() == TRUE
+            val preloader =
+                org.koin.mp.KoinPlatform
+                    .getKoin()
+                    .getOrNull<com.maxrave.domain.repository.AnimatedArtworkPreloader>()
+
             // Both sources fill the same slot, so they are tried in order rather than raced:
             // animated artwork first, and a Spotify canvas only if that found nothing AND the user
             // has that switch on too. Neither switch touches the other — a track with no animated
             // artwork still gets its canvas, and turning Spotify off still means no canvas at all.
             val sources =
                 buildList {
-                    if (dataStoreManager.amAnimatedArtwork.first() == TRUE) {
+                    if (amEnabled) {
                         add(lyricsCanvasRepository.getAMAnimatedArtwork(videoId))
                     }
-                    if (dataStoreManager.spotifyCanvas.first() == TRUE) {
+                    if (spotifyEnabled) {
                         add(lyricsCanvasRepository.getCanvas(dataStoreManager, videoId, duration))
                     }
                 }
@@ -984,7 +1003,15 @@ class SharedViewModel(
                 if (resolved) break
                 source.cancellable().collect { response ->
                     val data = response.data
-                    if (response is Resource.Success && data != null && nowPlayingState.value?.mediaItem?.mediaId == videoId) {
+                    if (response is Resource.Success &&
+                        data != null &&
+                        nowPlayingState.value?.mediaItem?.mediaId == videoId &&
+                        com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy.isCachedUrlAllowedForPreferences(
+                            cachedUrl = data.canvasUrl,
+                            amAnimatedArtworkEnabled = amEnabled,
+                            spotifyCanvasEnabled = spotifyEnabled,
+                        )
+                    ) {
                         resolved = true
                         _canvas.value = data
                         _nowPlayingScreenData.update {
@@ -998,7 +1025,16 @@ class SharedViewModel(
                             )
                         }
                         // Save canvas video url
-                        if (data.isVideo) lyricsCanvasRepository.updateCanvasUrl(videoId, data.canvasUrl)
+                        if (data.isVideo) {
+                            lyricsCanvasRepository.updateCanvasUrl(videoId, data.canvasUrl)
+                            preloader?.prefetch(
+                                url = data.canvasUrl,
+                                lowPriority = false,
+                                onDefinitiveUrlFailure = { failedUrl ->
+                                    onCanvasUrlDefinitiveFailure(videoId, failedUrl)
+                                },
+                            )
+                        }
                         // Save canvas thumb url
                         data.canvasThumbUrl?.let { lyricsCanvasRepository.updateCanvasThumbUrl(videoId, it) }
                     } else {
@@ -1009,19 +1045,134 @@ class SharedViewModel(
 
             if (!resolved) {
                 nowPlayingState.value?.songEntity?.canvasUrl?.let { url ->
-                    _nowPlayingScreenData.update {
-                        it.copy(
-                            canvasData =
-                                NowPlayingScreenData.CanvasData(
-                                    isVideo = url.isCanvasVideoUrl(),
-                                    url = url,
-                                    thumbUrl = nowPlayingState.value?.songEntity?.canvasThumbUrl,
-                                ),
+                    if (com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy.isCachedUrlAllowedForPreferences(
+                            cachedUrl = url,
+                            amAnimatedArtworkEnabled = amEnabled,
+                            spotifyCanvasEnabled = spotifyEnabled,
                         )
+                    ) {
+                        val isVideo = url.isCanvasVideoUrl()
+                        _nowPlayingScreenData.update {
+                            it.copy(
+                                canvasData =
+                                    NowPlayingScreenData.CanvasData(
+                                        isVideo = isVideo,
+                                        url = url,
+                                        thumbUrl = nowPlayingState.value?.songEntity?.canvasThumbUrl,
+                                    ),
+                            )
+                        }
+                        if (isVideo) {
+                            preloader?.prefetch(
+                                url = url,
+                                lowPriority = false,
+                                onDefinitiveUrlFailure = { failedUrl ->
+                                    onCanvasUrlDefinitiveFailure(videoId, failedUrl)
+                                },
+                            )
+                        }
                     }
                 }
             }
+
+            scheduleNextTrackCanvasPrefetch(
+                activeVideoId = videoId,
+                amEnabled = amEnabled,
+                spotifyEnabled = spotifyEnabled,
+            )
         }
+    }
+
+    /**
+     * One-shot recovery when a cached Room canvas URL expires with HTTP 403/404/410:
+     * evicts the stale entry and re-resolves cleanly once (never in a loop).
+     */
+    fun onCanvasUrlDefinitiveFailure(
+        videoId: String,
+        failedUrl: String,
+    ) {
+        if (videoId.isBlank() || isLocalDeviceAudioId(videoId)) return
+        if (!canvasInvalidationRetriedIds.add(videoId)) return
+        Logger.w(tag, "Invalidating expired canvas URL for $videoId and retrying once: $failedUrl")
+        viewModelScope.launch {
+            lyricsCanvasRepository.invalidateCanvasCache(videoId)
+            val currentMediaId = nowPlayingState.value?.mediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
+            if (currentMediaId == videoId) {
+                _canvas.value = null
+                _nowPlayingScreenData.update { prev ->
+                    if (prev.trackId == videoId) prev.copy(canvasData = null) else prev
+                }
+                canvasRequestedFor = videoId
+                val durationSec = (_timeline.value.total / 1000L).toInt().coerceAtLeast(0)
+                getCanvas(videoId, durationSec)
+            }
+        }
+    }
+
+    private fun scheduleNextTrackCanvasPrefetch(
+        activeVideoId: String,
+        amEnabled: Boolean,
+        spotifyEnabled: Boolean,
+    ) {
+        if (!amEnabled && !spotifyEnabled) return
+        nextTrackCanvasPrefetchJob?.cancel()
+        nextTrackCanvasPrefetchJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                // Wait until the active track's audio and lyrics have settled so we never compete
+                // with active playback startup.
+                delay(2_500L)
+                val currentMediaId = nowPlayingState.value?.mediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                if (currentMediaId != activeVideoId) return@launch
+                if (_timeline.value.total <= 0L) return@launch
+                if (!com.maxrave.common.NetworkCoordinator.isOnline) return@launch
+
+                val preloader =
+                    org.koin.mp.KoinPlatform
+                        .getKoin()
+                        .getOrNull<com.maxrave.domain.repository.AnimatedArtworkPreloader>()
+                        ?: return@launch
+                if (!preloader.isUnmeteredNetwork()) return@launch
+
+                val tracks = mediaPlayerHandler.queueData.value?.data?.listTracks ?: return@launch
+                val currentIdx = mediaPlayerHandler.currentOrderIndex().takeIf { it >= 0 } ?: return@launch
+                val nextTrack = tracks.getOrNull(currentIdx + 1) ?: return@launch
+                val nextVideoId = nextTrack.videoId
+                if (nextVideoId.isBlank() ||
+                    nextVideoId == activeVideoId ||
+                    isLocalDeviceAudioId(nextVideoId) ||
+                    LiveStreamRegistry.isLive(nextVideoId)
+                ) {
+                    return@launch
+                }
+
+                val nextDuration = nextTrack.durationSeconds ?: 0
+                val sources =
+                    buildList {
+                        if (amEnabled) add(lyricsCanvasRepository.getAMAnimatedArtwork(nextVideoId))
+                        if (spotifyEnabled) add(lyricsCanvasRepository.getCanvas(dataStoreManager, nextVideoId, nextDuration))
+                    }
+                for (source in sources) {
+                    var found = false
+                    source.cancellable().collect { response ->
+                        val data = response.data
+                        if (response is Resource.Success &&
+                            data != null &&
+                            data.isVideo &&
+                            com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy.isCachedUrlAllowedForPreferences(
+                                cachedUrl = data.canvasUrl,
+                                amAnimatedArtworkEnabled = amEnabled,
+                                spotifyCanvasEnabled = spotifyEnabled,
+                            )
+                        ) {
+                            found = true
+                            lyricsCanvasRepository.updateCanvasUrl(nextVideoId, data.canvasUrl)
+                            data.canvasThumbUrl?.let { lyricsCanvasRepository.updateCanvasThumbUrl(nextVideoId, it) }
+                            preloader.prefetch(url = data.canvasUrl, lowPriority = true)
+                        }
+                    }
+                    if (found) break
+                }
+            }
     }
 
     fun getString(key: String): String? = runBlocking { dataStoreManager.getString(key).first() }
@@ -3428,9 +3579,9 @@ internal fun reduceNowPlayingScreenData(
             artistName = songEntity.artistName?.joinToString(", ") ?: "",
             isVideo = isVideo,
             thumbnailURL = resolvedThumbnail,
-            canvasData = null,
-            lyricsData = null,
-            songInfoData = null,
+            canvasData = if (isSameTrack) prev.canvasData else null,
+            lyricsData = if (isSameTrack) prev.lyricsData else null,
+            songInfoData = if (isSameTrack) prev.songInfoData else null,
             playlistName = playlistName,
             isRadioQueue = isRadioQueue,
             isExplicit = songEntity.isExplicit,
@@ -3457,9 +3608,9 @@ internal fun reduceNowPlayingScreenData(
             isVideo = isVideo,
             isExplicit = queueTrack?.isExplicit ?: if (isSameTrack) prev.isExplicit else false,
             thumbnailURL = nextThumb,
-            canvasData = null,
-            lyricsData = null,
-            songInfoData = null,
+            canvasData = if (isSameTrack) prev.canvasData else null,
+            lyricsData = if (isSameTrack) prev.lyricsData else null,
+            songInfoData = if (isSameTrack) prev.songInfoData else null,
             playlistName = playlistName,
             isRadioQueue = isRadioQueue,
             bitmap = if (keepBitmap) prev.bitmap else null,

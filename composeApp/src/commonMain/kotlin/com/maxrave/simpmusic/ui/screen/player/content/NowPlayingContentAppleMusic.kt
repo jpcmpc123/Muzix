@@ -989,6 +989,13 @@ private fun AppleMusicArtworkPage(
         animationSpec = tween(ARTWORK_FADE_IN_MS),
         label = "appleMusicAnimatedArtworkIn",
     )
+    // Reset on every URL change so no stale frame from the previous track flashes over the new cover.
+    var canvasFirstFrame by remember(state.screenData.canvasData?.url) { mutableStateOf(false) }
+    val canvasRevealAlpha by animateFloatAsState(
+        targetValue = if (canvasFirstFrame) 1f else 0f,
+        animationSpec = tween(durationMillis = 150),
+        label = "appleMusicCanvasReveal",
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isCurrentPage) {
@@ -999,7 +1006,12 @@ private fun AppleMusicArtworkPage(
                     targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
                     crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
                 )
-            val coverAlpha = if (pageShowsFullscreen) 0f else 1f - clipAlpha
+            val coverAlpha =
+                when {
+                    isVideoBackdrop -> 0f
+                    pageShowsFullscreen -> 1f - canvasRevealAlpha
+                    else -> 1f - clipAlpha
+                }
             Box(
                 modifier =
                     Modifier
@@ -1062,6 +1074,7 @@ private fun AppleMusicArtworkPage(
                         clipReady = true
                         onClipStill(still, height)
                     },
+                    onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
                 )
             }
             if (pageShowsFullscreen) {
@@ -1213,7 +1226,11 @@ private fun AppleMusicArtworkPage(
                                 MediaPlayerView(
                                     url = url,
                                     cropToBounds = true,
-                                    modifier = Modifier.fillMaxSize(),
+                                    useSharedHost = true,
+                                    showBlackShutter = false,
+                                    onFirstFrame = { canvasFirstFrame = true },
+                                    onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
+                                    modifier = Modifier.fillMaxSize().alpha(canvasRevealAlpha),
                                 )
                             }
                         } else if (isVideo == false) {
@@ -1388,9 +1405,16 @@ private fun BoxScope.AnimatedArtworkFrame(
     alpha: Float,
     onStill: (ImageBitmap?, Dp) -> Unit,
     topInset: Dp = 0.dp,
+    onDefinitiveUrlFailure: (String) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset).fillMaxWidth()) {
         var aspect by remember(canvas.url) { mutableFloatStateOf(DEFAULT_ANIMATED_ARTWORK_ASPECT) }
+        var videoFirstFrame by remember(canvas.url) { mutableStateOf(false) }
+        val videoAlpha by animateFloatAsState(
+            targetValue = if (videoFirstFrame) 1f else 0f,
+            animationSpec = tween(durationMillis = 150),
+            label = "animatedArtworkVideoReveal",
+        )
         val frameWidth = maxWidth
         val frameHeight = (frameWidth / aspect).coerceAtMost(heightLimit)
         // No still to wait for (an older cached row): show the frame straight away.
@@ -1425,12 +1449,15 @@ private fun BoxScope.AnimatedArtworkFrame(
                 )
             }
             // The frame already has the clip's own shape, so "crop to bounds" crops nothing; it is
-            // the path that sizes the surface from Media3's own presentation state (see the canvas
-            // note in AppleMusicArtworkPage) and keeps a shutter up until the first frame is ready.
+            // the path that sizes the surface from Media3's own presentation state.
             MediaPlayerView(
                 url = canvas.url,
                 cropToBounds = true,
-                modifier = Modifier.fillMaxSize(),
+                useSharedHost = true,
+                showBlackShutter = false,
+                onFirstFrame = { videoFirstFrame = true },
+                onDefinitiveUrlFailure = onDefinitiveUrlFailure,
+                modifier = Modifier.fillMaxSize().alpha(videoAlpha),
             )
             // Nothing can blur the video surface itself, so its band is the still's, blurred: at 32dp
             // it is a wash of the clip's colours, which barely move in the strip under the status bar.

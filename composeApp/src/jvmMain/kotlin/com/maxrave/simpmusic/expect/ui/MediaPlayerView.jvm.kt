@@ -16,6 +16,9 @@ actual fun MediaPlayerView(
     modifier: Modifier,
     cropToBounds: Boolean,
     onFirstFrame: () -> Unit,
+    useSharedHost: Boolean,
+    showBlackShutter: Boolean,
+    onDefinitiveUrlFailure: (String) -> Unit,
 ) {
     MediaPlayerViewWithUrl(
         url = url,
@@ -24,6 +27,14 @@ actual fun MediaPlayerView(
         onFirstFrame = onFirstFrame,
     )
 }
+
+@Composable
+actual fun AnimatedArtworkHostWarmupEffect(
+    isOpen: Boolean,
+    url: String?,
+) = Unit
+
+actual fun suspendAnimatedArtworkHost() = Unit
 
 @Composable
 actual fun rememberVideoAspectRatio(playerName: String): Float? = rememberVideoAspectRatioJvm()

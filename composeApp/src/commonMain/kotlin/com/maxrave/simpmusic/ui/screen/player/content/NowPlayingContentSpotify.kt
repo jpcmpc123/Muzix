@@ -461,14 +461,25 @@ fun NowPlayingContentSpotify(
 
                             // ── Layer 1: fullscreen canvas backdrop (current track + canvas data) ──
                             if (pageHasCanvas) {
+                                var canvasFirstFrame by remember(state.screenData.canvasData?.url) { mutableStateOf(false) }
+                                val canvasRevealAlpha by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = if (canvasFirstFrame) 1f else 0f,
+                                    animationSpec = tween(durationMillis = 150),
+                                    label = "spotifyCanvasReveal",
+                                )
                                 Crossfade(targetState = state.screenData.canvasData?.isVideo) { isVideo ->
                                     if (isVideo == true) {
                                         state.screenData.canvasData?.url?.let { url ->
                                             MediaPlayerView(
                                                 url = url,
+                                                useSharedHost = true,
+                                                showBlackShutter = false,
+                                                onFirstFrame = { canvasFirstFrame = true },
+                                                onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxHeight()
+                                                        .alpha(canvasRevealAlpha)
                                                         .then(
                                                             if (getPlatform() == Platform.Desktop) {
                                                                 Modifier

@@ -17,7 +17,18 @@ expect fun MediaPlayerView(
     // Called once the video has drawn its first frame. Until then the view shows a black shutter,
     // so a caller with a picture to show meanwhile keeps it on top until this fires.
     onFirstFrame: () -> Unit = {},
+    useSharedHost: Boolean = false,
+    showBlackShutter: Boolean = true,
+    onDefinitiveUrlFailure: (String) -> Unit = {},
 )
+
+@Composable
+expect fun AnimatedArtworkHostWarmupEffect(
+    isOpen: Boolean,
+    url: String?,
+)
+
+expect fun suspendAnimatedArtworkHost()
 
 @Composable
 expect fun MediaPlayerViewWithSubtitle(

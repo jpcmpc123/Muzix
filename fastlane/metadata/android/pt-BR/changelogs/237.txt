@@ -1,0 +1,4 @@
+- Capas animadas (Apple Music e Spotify Canvas) instantâneas: host único reutilizável de vídeo, zero decodificação em segundo plano (player fechado/ON_STOP), fade suave sem flash preto e cache em disco limitado a 64 MB LRU com preloader em IO.
+- Cache positivo em Room para Spotify Canvas e cache negativo para Apple Music, eliminando atrasos de 1,3s–2,7s e recriações repetidas.
+- Novo SpotifyTokenManager single-flight com gravação atômica, eliminando múltiplos refreshes em poucos segundos.
+- Log I/AudioVolume atualizado para exibir o modo real do pipeline (offload, dsp-bypass ou software float32).

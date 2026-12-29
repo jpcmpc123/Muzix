@@ -860,6 +860,9 @@ private fun SoundCloudArtwork(
                 modifier = Modifier.fillMaxSize(),
                 cropToBounds = true,
                 onFirstFrame = { canvasReady = true },
+                useSharedHost = true,
+                showBlackShutter = false,
+                onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
             )
         }
         val coverAlpha by animateFloatAsState(

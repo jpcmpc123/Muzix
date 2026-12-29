@@ -1,0 +1,4 @@
+- Instant animated artwork (Apple Music & Spotify Canvas): single reusable video host, zero background decoding when NowPlaying is closed or on ON_STOP, smooth 150ms first-frame reveal without black flash, and bounded 64 MB LRU disk cache with IO preloader.
+- Positive Room cache hit for Spotify Canvas and negative TTL miss cache, eliminating 1.3s-2.7s delays and repeated MediaPlayerView recreations.
+- Unified single-flight SpotifyTokenManager with atomic NonCancellable persistence, preventing repeated token refreshes.
+- Accurate I/AudioVolume pipeline mode logging (offload, dsp-bypass, or software float32).

@@ -132,6 +132,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -164,10 +165,22 @@ fun NowPlayingScreen(
 ) {
     // Keep mounted while opening, open, or animating closed; dispose completely once hidden
     // so video surfaces, KeepScreenOn, and background effects consume zero resources when closed.
+    val activeCanvasVideoUrl by remember(sharedViewModel) {
+        sharedViewModel.nowPlayingScreenData
+            .map { data -> data.canvasData?.takeIf { c -> c.isVideo }?.url }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    com.maxrave.simpmusic.expect.ui.AnimatedArtworkHostWarmupEffect(
+        isOpen = visible,
+        url = activeCanvasVideoUrl,
+    )
     var isMounted by remember { mutableStateOf(visible) }
     val latestOnFullOcclusionChange by rememberUpdatedState(onFullOcclusionChange)
     if (!visible && !isMounted) {
-        LaunchedEffect(Unit) { latestOnFullOcclusionChange(false) }
+        LaunchedEffect(Unit) {
+            latestOnFullOcclusionChange(false)
+            com.maxrave.simpmusic.expect.ui.suspendAnimatedArtworkHost()
+        }
         return
     }
 
@@ -1145,6 +1158,14 @@ fun NowPlayingScreenContent(
                 mediaPlayerHandler.removeMediaItem(index)
             },
             onQueueItemMore = { index, track -> queueMoreFor = index to track },
+            onCanvasUrlDefinitiveFailure = { failedUrl ->
+                val currentId =
+                    sharedViewModel.nowPlayingScreenData.value.trackId
+                        ?: sharedViewModel.nowPlayingState.value?.mediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                if (!currentId.isNullOrBlank()) {
+                    sharedViewModel.onCanvasUrlDefinitiveFailure(currentId, failedUrl)
+                }
+            },
             )
         }
 

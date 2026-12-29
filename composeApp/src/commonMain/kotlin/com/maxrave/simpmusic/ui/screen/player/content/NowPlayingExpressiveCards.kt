@@ -204,14 +204,25 @@ internal fun ExpressiveArtworkCardPage(
         // The canvas is the bottom layer of the page: a 9:16 video keeps its full height and
         // is center-cropped by the page clip on mobile; Desktop keeps the plain modifier.
         if (pageHasCanvas) {
+            var canvasFirstFrame by remember(state.screenData.canvasData?.url) { mutableStateOf(false) }
+            val canvasRevealAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (canvasFirstFrame) 1f else 0f,
+                animationSpec = tween(durationMillis = 150),
+                label = "expressiveCanvasReveal",
+            )
             Crossfade(targetState = state.screenData.canvasData?.isVideo) { isVideo ->
                 if (isVideo == true) {
                     state.screenData.canvasData?.url?.let { url ->
                         MediaPlayerView(
                             url = url,
+                            useSharedHost = true,
+                            showBlackShutter = false,
+                            onFirstFrame = { canvasFirstFrame = true },
+                            onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
                             modifier =
                                 Modifier
                                     .fillMaxHeight()
+                                    .alpha(canvasRevealAlpha)
                                     .then(
                                         if (getPlatform() == Platform.Desktop) {
                                             Modifier

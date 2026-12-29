@@ -336,4 +336,6 @@ class NowPlayingContentActions(
     val onRemoveQueueItem: (index: Int) -> Unit,
     /** Opens the full song sheet for one queue entry; `index` is absolute, as above. */
     val onQueueItemMore: (index: Int, track: Track) -> Unit,
+    /** Invoked when a cached animated-artwork URL returns HTTP 403/404/410 for one-shot invalidation. */
+    val onCanvasUrlDefinitiveFailure: (url: String) -> Unit = {},
 )
