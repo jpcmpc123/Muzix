@@ -39,36 +39,19 @@ actual fun MediaPlayerView(
     )
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 actual fun AnimatedArtworkHostWarmupEffect(
     isOpen: Boolean,
     url: String?,
 ) {
-    val context = LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(isOpen, url) {
-        if (isOpen && !url.isNullOrBlank()) {
-            val koin = org.koin.mp.KoinPlatform.getKoin()
-            val cache =
-                koin.getOrNull<androidx.media3.datasource.cache.SimpleCache>(
-                    org.koin.core.qualifier.named(com.maxrave.common.Config.CANVAS_CACHE),
-                )
-            val preloader = koin.getOrNull<com.maxrave.domain.repository.AnimatedArtworkPreloader>()
-            if (cache != null) {
-                com.maxrave.media3.ui.AnimatedArtworkPlayerHost.warmup(
-                    context = context,
-                    canvasCache = cache,
-                    preloader = preloader,
-                    url = url,
-                )
-            }
-        }
-    }
+    com.maxrave.media3.ui.AnimatedArtworkHostWarmupEffect(
+        isOpen = isOpen,
+        url = url,
+    )
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 actual fun suspendAnimatedArtworkHost() {
-    com.maxrave.media3.ui.AnimatedArtworkPlayerHost.suspendToIdle()
+    com.maxrave.media3.ui.suspendAnimatedArtworkHost()
 }
 
 // Fully qualified: the media3-ui helper shares this function's name and signature.
