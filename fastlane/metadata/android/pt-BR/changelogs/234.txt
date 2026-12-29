@@ -1,0 +1,1 @@
+• Corrigida a prateleira "Apresentações ao vivo" na tela inicial para usar o layout padrão de prateleira em vez do carrossel hero gigante, agora restrito exclusivamente a "Suas descobertas diárias".
