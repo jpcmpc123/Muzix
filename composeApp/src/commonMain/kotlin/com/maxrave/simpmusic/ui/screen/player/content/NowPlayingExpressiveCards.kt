@@ -204,15 +204,23 @@ internal fun ExpressiveArtworkCardPage(
         // The canvas is the bottom layer of the page: a 9:16 video keeps its full height and
         // is center-cropped by the page clip on mobile; Desktop keeps the plain modifier.
         if (pageHasCanvas) {
-            var canvasFirstFrame by remember(state.screenData.canvasData?.url) { mutableStateOf(false) }
+            val canvasUrl = state.screenData.canvasData?.url
+            val initiallyReady =
+                remember(canvasUrl) {
+                    com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(canvasUrl)
+                }
+            val revealDurationMs =
+                com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy
+                    .revealFadeDurationMs(initiallyReady)
+            var canvasFirstFrame by remember(canvasUrl) { mutableStateOf(false) }
             val canvasRevealAlpha by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = if (canvasFirstFrame) 1f else 0f,
-                animationSpec = tween(durationMillis = 150),
+                animationSpec = tween(durationMillis = revealDurationMs),
                 label = "expressiveCanvasReveal",
             )
-            Crossfade(targetState = state.screenData.canvasData?.isVideo) { isVideo ->
-                if (isVideo == true) {
-                    state.screenData.canvasData?.url?.let { url ->
+            when (state.screenData.canvasData?.isVideo) {
+                true -> {
+                    canvasUrl?.let { url ->
                         MediaPlayerView(
                             url = url,
                             useSharedHost = true,
@@ -234,10 +242,11 @@ internal fun ExpressiveArtworkCardPage(
                                     ),
                         )
                     }
-                } else if (isVideo == false) {
+                }
+                false -> {
                     val canvasRequest =
                         com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
-                            rawUrl = state.screenData.canvasData?.url,
+                            rawUrl = canvasUrl,
                             targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
                             crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
                             preserveAspectRatio = true,
@@ -248,6 +257,7 @@ internal fun ExpressiveArtworkCardPage(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+                null -> Unit
             }
             // Bottom gradient overlay — different intensity per state (Classic verbatim):
             // - Focus: full-height heavy gradient (controls readability)

@@ -1,0 +1,3 @@
+- Capas animadas (Apple Music + Spotify Canvas) instantâneas ao reabrir o player na mesma música: pausa em STATE_READY em primeiro plano (0 FPS, sem fade atrasado nem flash preto) com stop rigoroso em ON_STOP e pré-armamento apenas para vídeos já em cache.
+- Escalonamento rápido para IOS_PRODUCER após 1 rejeição anônima durante cooldown do VISIONOS (ou pós-HEAD 403 no brave), evitando erro 2004 / HTTP 403 e reduzindo tempo de abertura.
+- Rebaixamento de AMArtwork: Not found para debug, mantendo error.log limpo.

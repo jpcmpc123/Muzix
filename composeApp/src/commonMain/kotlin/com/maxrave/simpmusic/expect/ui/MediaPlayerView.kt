@@ -28,7 +28,11 @@ expect fun AnimatedArtworkHostWarmupEffect(
     url: String?,
 )
 
+expect fun pauseAnimatedArtworkHost()
+
 expect fun suspendAnimatedArtworkHost()
+
+expect fun isAnimatedArtworkReady(url: String?): Boolean
 
 @Composable
 expect fun MediaPlayerViewWithSubtitle(

@@ -1,0 +1,3 @@
+- Instant animated artwork (Apple Music & Spotify Canvas) when reopening Now Playing on the same track: keeps STATE_READY paused in foreground (0 FPS, instant 0ms reveal on first frame without black flash), strict stop on ON_STOP, and cached foreground pre-arming.
+- Fast escalation to authenticated IOS_PRODUCER after 1 anonymous 403 rejection during VISIONOS cooldown (or post-HEAD brave 403), preventing Error 2004 and cutting playback startup latency.
+- Downgraded normal AMArtwork Room misses from error to debug to keep error.log clean.

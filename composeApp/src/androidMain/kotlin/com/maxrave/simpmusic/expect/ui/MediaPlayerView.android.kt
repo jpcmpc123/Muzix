@@ -50,9 +50,16 @@ actual fun AnimatedArtworkHostWarmupEffect(
     )
 }
 
+actual fun pauseAnimatedArtworkHost() {
+    com.maxrave.media3.ui.pauseAnimatedArtworkHost()
+}
+
 actual fun suspendAnimatedArtworkHost() {
     com.maxrave.media3.ui.suspendAnimatedArtworkHost()
 }
+
+actual fun isAnimatedArtworkReady(url: String?): Boolean =
+    com.maxrave.media3.ui.isAnimatedArtworkHostReady(url)
 
 // Fully qualified: the media3-ui helper shares this function's name and signature.
 @Composable

@@ -34,7 +34,11 @@ actual fun AnimatedArtworkHostWarmupEffect(
     url: String?,
 ) = Unit
 
+actual fun pauseAnimatedArtworkHost() = Unit
+
 actual fun suspendAnimatedArtworkHost() = Unit
+
+actual fun isAnimatedArtworkReady(url: String?): Boolean = false
 
 @Composable
 actual fun rememberVideoAspectRatio(playerName: String): Float? = rememberVideoAspectRatioJvm()

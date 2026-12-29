@@ -983,17 +983,30 @@ private fun AppleMusicArtworkPage(
     val artworkFade = artworkHeight * ARTWORK_FADE_FRACTION
 
     // The animated artwork fades in over the cover once its still is up, rather than cutting in.
+    // When the shared host is already STATE_READY (e.g. reopen or tab return), swap instantaneously.
+    val clipInitiallyReady =
+        remember(animatedArtwork?.url) {
+            com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(animatedArtwork?.url)
+        }
     var clipReady by remember(animatedArtwork?.url) { mutableStateOf(false) }
     val clipAlpha by animateFloatAsState(
         targetValue = if (pageShowsClip && clipReady) 1f else 0f,
-        animationSpec = tween(ARTWORK_FADE_IN_MS),
+        animationSpec = tween(if (clipInitiallyReady) 0 else ARTWORK_FADE_IN_MS),
         label = "appleMusicAnimatedArtworkIn",
     )
     // Reset on every URL change so no stale frame from the previous track flashes over the new cover.
-    var canvasFirstFrame by remember(state.screenData.canvasData?.url) { mutableStateOf(false) }
+    val canvasUrl = state.screenData.canvasData?.url
+    val canvasInitiallyReady =
+        remember(canvasUrl) {
+            com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(canvasUrl)
+        }
+    val canvasRevealDurationMs =
+        com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy
+            .revealFadeDurationMs(canvasInitiallyReady)
+    var canvasFirstFrame by remember(canvasUrl) { mutableStateOf(false) }
     val canvasRevealAlpha by animateFloatAsState(
         targetValue = if (canvasFirstFrame) 1f else 0f,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(durationMillis = canvasRevealDurationMs),
         label = "appleMusicCanvasReveal",
     )
 
@@ -1208,21 +1221,14 @@ private fun AppleMusicArtworkPage(
                         }
                     }
                 } else {
-                    Crossfade(targetState = state.screenData.canvasData?.isVideo, label = "appleMusicCanvasKind") { isVideo ->
-                        if (isVideo == true) {
-                            state.screenData.canvasData?.url?.let { url ->
+                    when (state.screenData.canvasData?.isVideo) {
+                        true -> {
+                            canvasUrl?.let { url ->
                                 // cropToBounds, NOT the default style's fill-height-and-overflow
                                 // modifiers. Those drive MediaPlayerView's legacy path, which sizes
                                 // the surface from a `widthPx` seeded to the SCREEN width and only
                                 // corrects it once onVideoSizeChanged reports the real aspect ratio.
-                                // For a 9:16 canvas the true width is far wider than the screen, so
-                                // the first frame renders fitted and the next one jumps to cropped —
-                                // the sideways flash when returning from the Lyrics tab, where the
-                                // Crossfade had disposed this whole subtree and every remember with
-                                // it. The crop path takes its size from Media3's own
-                                // presentationState instead, so there is no wrong guess to correct,
-                                // and it holds a shutter over the surface until the first frame is
-                                // actually ready.
+                                // The crop path takes its size from Media3's own presentationState.
                                 MediaPlayerView(
                                     url = url,
                                     cropToBounds = true,
@@ -1233,10 +1239,11 @@ private fun AppleMusicArtworkPage(
                                     modifier = Modifier.fillMaxSize().alpha(canvasRevealAlpha),
                                 )
                             }
-                        } else if (isVideo == false) {
+                        }
+                        false -> {
                             val canvasRequest =
                                 com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
-                                    rawUrl = state.screenData.canvasData?.url,
+                                    rawUrl = canvasUrl,
                                     targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
                                     crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
                                     preserveAspectRatio = true,
@@ -1248,6 +1255,7 @@ private fun AppleMusicArtworkPage(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                        null -> Unit
                     }
                 }
                 // Canvas only: a full-size tap-catcher toggles the player's controls. The VIDEO
@@ -1409,10 +1417,17 @@ private fun BoxScope.AnimatedArtworkFrame(
 ) {
     BoxWithConstraints(modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset).fillMaxWidth()) {
         var aspect by remember(canvas.url) { mutableFloatStateOf(DEFAULT_ANIMATED_ARTWORK_ASPECT) }
+        val initiallyReady =
+            remember(canvas.url) {
+                com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(canvas.url)
+            }
+        val revealDurationMs =
+            com.maxrave.domain.data.player.AnimatedArtworkPreloaderPolicy
+                .revealFadeDurationMs(initiallyReady)
         var videoFirstFrame by remember(canvas.url) { mutableStateOf(false) }
         val videoAlpha by animateFloatAsState(
             targetValue = if (videoFirstFrame) 1f else 0f,
-            animationSpec = tween(durationMillis = 150),
+            animationSpec = tween(durationMillis = revealDurationMs),
             label = "animatedArtworkVideoReveal",
         )
         val frameWidth = maxWidth

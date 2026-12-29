@@ -179,7 +179,7 @@ fun NowPlayingScreen(
     if (!visible && !isMounted) {
         LaunchedEffect(Unit) {
             latestOnFullOcclusionChange(false)
-            com.maxrave.simpmusic.expect.ui.suspendAnimatedArtworkHost()
+            com.maxrave.simpmusic.expect.ui.pauseAnimatedArtworkHost()
         }
         return
     }

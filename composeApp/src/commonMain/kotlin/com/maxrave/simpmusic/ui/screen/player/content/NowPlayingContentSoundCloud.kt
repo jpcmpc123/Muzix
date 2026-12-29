@@ -865,9 +865,13 @@ private fun SoundCloudArtwork(
                 onDefinitiveUrlFailure = actions.onCanvasUrlDefinitiveFailure,
             )
         }
+        val initiallyReady =
+            remember(canvas?.url) {
+                com.maxrave.simpmusic.expect.ui.isAnimatedArtworkReady(canvas?.url)
+            }
         val coverAlpha by animateFloatAsState(
             targetValue = if (showCurrentVideo || (canvas != null && canvasReady)) 0f else 1f,
-            animationSpec = tween(COVER_FADE_MS),
+            animationSpec = tween(if (canvas != null && initiallyReady) 0 else COVER_FADE_MS),
             label = "soundCloudCover",
         )
         var artworkUrl by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl) }
