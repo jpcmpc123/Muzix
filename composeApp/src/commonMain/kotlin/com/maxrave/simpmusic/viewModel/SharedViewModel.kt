@@ -273,6 +273,7 @@ class SharedViewModel(
     // after the container is parsed (131000 -> 130981 ms), which re-ran the timeline job and
     // fetched the same canvas/lyrics again while the first request was still in flight.
     private var canvasRequestedFor: String? = null
+    private val deferredForegroundEnrichment = DeferredForegroundEnrichment()
     private var lyricsRequestedFor: String? = null
     private var nextTrackCanvasPrefetchJob: Job? = null
     private val canvasInvalidationRetriedIds = mutableSetOf<String>()
@@ -459,15 +460,20 @@ class SharedViewModel(
                                     Logger.d(tag, "Skipping canvas/lyrics: songEntity ${nowPlaying.songEntity?.videoId} != media $currentMediaId")
                                     return@collectLatest
                                 }
+                                val isForeground = AppForegroundState.isForeground.value
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId) &&
                                     nowPlaying.mediaItem.isSong() &&
                                     !LiveStreamRegistry.isLive(nowPlaying.mediaItem.mediaId) &&
                                     canvasRequestedFor != currentMediaId
                                 ) {
-                                    canvasRequestedFor = currentMediaId
-                                    Logger.d(tag, "Duration is ${timeline.total}")
-                                    Logger.d(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
-                                    getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
+                                    if (BackgroundMetadataPolicy.shouldFetchNetworkMetadata(isForeground)) {
+                                        canvasRequestedFor = currentMediaId
+                                        Logger.d(tag, "Duration is ${timeline.total}")
+                                        Logger.d(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
+                                        getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
+                                    } else {
+                                        deferredForegroundEnrichment.defer(currentMediaId)
+                                    }
                                 }
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId)) {
                                     nowPlaying.songEntity?.let { song ->
@@ -475,8 +481,17 @@ class SharedViewModel(
                                             lyricsRequestedFor != song.videoId &&
                                             !LiveStreamRegistry.isLive(song.videoId)
                                         ) {
-                                            lyricsRequestedFor = song.videoId
-                                            Logger.d(tag, "Get lyrics from format")
+                                            val allowLyricsNetwork =
+                                                BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
+                                                    isAppForeground = isForeground,
+                                                    forceRefresh = false,
+                                                )
+                                            if (allowLyricsNetwork) {
+                                                lyricsRequestedFor = song.videoId
+                                            } else {
+                                                deferredForegroundEnrichment.defer(currentMediaId)
+                                            }
+                                            Logger.d(tag, "Get lyrics from format (allowNetwork=$allowLyricsNetwork)")
                                             startLyricsResolution(
                                                 song = song,
                                                 artistHint = nowPlaying.mediaItem.metadata.artist,
@@ -484,6 +499,7 @@ class SharedViewModel(
                                                 preferCache = true,
                                                 forceRefresh = false,
                                                 networkFetchDelayMs = LYRICS_NETWORK_DEBOUNCE_MS,
+                                                allowNetwork = allowLyricsNetwork,
                                             )
                                         }
                                     }
@@ -496,6 +512,52 @@ class SharedViewModel(
                     dataStoreManager.watchVideoInsteadOfPlayingAudio.collectLatest {
                         _getVideo.value = it == TRUE
                     }
+                }
+            val foregroundEnrichmentJob =
+                launch {
+                    AppForegroundState.isForeground
+                        .collect { isForeground ->
+                            if (!isForeground) return@collect
+                            val state = _nowPlayingState.value ?: return@collect
+                            val now = state.mediaItem
+                            val activeMediaId = now.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                            val pendingId = deferredForegroundEnrichment.consumeIfMatches(activeMediaId) ?: return@collect
+                            if (isLocalDeviceAudioId(now.mediaId) || LiveStreamRegistry.isLive(pendingId)) return@collect
+
+                            val resolvedThumb =
+                                now.metadata.artworkUri
+                                    ?: state.songEntity?.thumbnails
+                                    ?: state.track?.thumbnails?.lastOrNull()?.url
+                            resolvedThumb?.let { thumbUrl ->
+                                val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
+                                if (store != null && store.findFilePath(thumbUrl) == null) {
+                                    viewModelScope.launch(Dispatchers.IO) {
+                                        runCatching { store.ensureCached(thumbUrl) }
+                                    }
+                                }
+                            }
+                            getLikeStatus(now.mediaId)
+                            getSongInfo(now.mediaId)
+
+                            val knownDurationSec = (timeline.value.total / 1000L).toInt().coerceAtLeast(0)
+                            if (now.isSong() && canvasRequestedFor != pendingId) {
+                                canvasRequestedFor = pendingId
+                                getCanvas(now.mediaId, knownDurationSec)
+                            }
+                            val song = state.songEntity
+                            if (song != null && song.videoId == pendingId && lyricsRequestedFor != song.videoId) {
+                                lyricsRequestedFor = song.videoId
+                                startLyricsResolution(
+                                    song = song,
+                                    artistHint = now.metadata.artist,
+                                    durationSec = knownDurationSec,
+                                    preferCache = true,
+                                    forceRefresh = false,
+                                    networkFetchDelayMs = 0L,
+                                    allowNetwork = true,
+                                )
+                            }
+                        }
                 }
             val lyricsProviderJob =
                 launch {
@@ -675,16 +737,21 @@ class SharedViewModel(
                             _liked.value = false
                             _dbFormat.value = null
                         } else {
-                            resolvedThumbnail?.let { thumbUrl ->
-                                val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
-                                if (store != null && store.findFilePath(thumbUrl) == null) {
-                                    viewModelScope.launch(Dispatchers.IO) {
-                                        runCatching { store.ensureCached(thumbUrl) }
+                            val isForeground = AppForegroundState.isForeground.value
+                            if (BackgroundMetadataPolicy.shouldFetchNetworkMetadata(isForeground)) {
+                                resolvedThumbnail?.let { thumbUrl ->
+                                    val store = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.OfflineArtworkStore>()
+                                    if (store != null && store.findFilePath(thumbUrl) == null) {
+                                        viewModelScope.launch(Dispatchers.IO) {
+                                            runCatching { store.ensureCached(thumbUrl) }
+                                        }
                                     }
                                 }
+                                getLikeStatus(now.mediaId)
+                                getSongInfo(now.mediaId)
+                            } else {
+                                deferredForegroundEnrichment.defer(currentMediaId)
                             }
-                            getLikeStatus(now.mediaId)
-                            getSongInfo(now.mediaId)
                             getFormat(now.mediaId)
                         }
                     }
@@ -711,6 +778,7 @@ class SharedViewModel(
                         )
                     }
                     if (!isLocalDeviceTrack) {
+                        val isForeground = AppForegroundState.isForeground.value
                         state.songEntity?.let { song ->
                             val knownDurationSec = (seededTotal / 1000L).toInt().coerceAtLeast(0)
                             if (song.videoId == currentMediaId &&
@@ -718,14 +786,27 @@ class SharedViewModel(
                                 !LiveStreamRegistry.isLive(song.videoId) &&
                                 canvasRequestedFor != currentMediaId
                             ) {
-                                canvasRequestedFor = currentMediaId
-                                getCanvas(now.mediaId, knownDurationSec)
+                                if (BackgroundMetadataPolicy.shouldFetchNetworkMetadata(isForeground)) {
+                                    canvasRequestedFor = currentMediaId
+                                    getCanvas(now.mediaId, knownDurationSec)
+                                } else {
+                                    deferredForegroundEnrichment.defer(currentMediaId)
+                                }
                             }
                             if (song.videoId == currentMediaId &&
                                 !LiveStreamRegistry.isLive(song.videoId) &&
                                 lyricsRequestedFor != song.videoId
                             ) {
-                                lyricsRequestedFor = song.videoId
+                                val allowLyricsNetwork =
+                                    BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
+                                        isAppForeground = isForeground,
+                                        forceRefresh = false,
+                                    )
+                                if (allowLyricsNetwork) {
+                                    lyricsRequestedFor = song.videoId
+                                } else {
+                                    deferredForegroundEnrichment.defer(currentMediaId)
+                                }
                                 startLyricsResolution(
                                     song = song,
                                     artistHint = state.mediaItem.metadata.artist,
@@ -733,6 +814,7 @@ class SharedViewModel(
                                     preferCache = true,
                                     forceRefresh = false,
                                     networkFetchDelayMs = LYRICS_NETWORK_DEBOUNCE_MS,
+                                    allowNetwork = allowLyricsNetwork,
                                 )
                             }
                         }
@@ -2165,6 +2247,7 @@ class SharedViewModel(
         preferCache: Boolean,
         forceRefresh: Boolean,
         networkFetchDelayMs: Long = 0L,
+        allowNetwork: Boolean = true,
     ) {
         // A live broadcast has nothing to sync lyrics to — the "duration" mpv reports for it is only
         // its seek window — so no provider is asked. Every caller comes through here.
@@ -2190,7 +2273,7 @@ class SharedViewModel(
         _nowPlayingScreenData.update {
             it.copy(
                 lyricsNotFound = false,
-                isLyricsLoading = it.lyricsData == null,
+                isLyricsLoading = allowNetwork && it.lyricsData == null,
             )
         }
         resetLyricsVoteState()
@@ -2202,7 +2285,10 @@ class SharedViewModel(
                     ensureUserProtectedSignaturesLoaded()
                     ensureRevalidatedV2IdsLoaded()
 
-                    log("Resolve lyrics for ${song.videoId} (preferCache=$preferCache, forceRefresh=$forceRefresh)", LogLevel.WARN)
+                    log(
+                        "Resolve lyrics for ${song.videoId} (preferCache=$preferCache, forceRefresh=$forceRefresh, allowNetwork=$allowNetwork)",
+                        LogLevel.WARN,
+                    )
                     val validArtists =
                         song.artistName
                             .orEmpty()
@@ -2236,6 +2322,7 @@ class SharedViewModel(
                             revalidateStaleCache = needsV2Revalidation || forceRefresh,
                             preferYtmOfficialFirst = preferYtmOfficialFirst,
                             networkFetchDelayMs = networkFetchDelayMs,
+                            allowNetwork = allowNetwork,
                         )
 
                     var hadTransientExhaustion = false

@@ -1,0 +1,3 @@
+- Corrige loop infinito de Erro 2000 por cache WebM corrompido com evicção segura e recuperação única.
+- Reduz consumo de rádio 4G em segundo plano (adia metadados visuais/rede de letras em ON_STOP, evita download redundante no 4G e usa WAKE_MODE_LOCAL no 4G/cache com reavaliação Wi-Fi ↔ 4G).
+- Escala imediatamente para IOS_PRODUCER em rejeições 403 do brave (HEAD-skipped e HEAD-verified) e limpa logs offline do error.log.

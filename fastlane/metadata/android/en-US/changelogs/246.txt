@@ -1,0 +1,3 @@
+- Fixed infinite Error 2000 loops from corrupted WebM cache with safe single-shot cache eviction and download-cache bypass.
+- Reduced background 4G radio wakeups by deferring visual/metadata network fetches in ON_STOP, avoiding redundant next-track downloads on metered networks, and using WAKE_MODE_LOCAL on 4G/cached tracks with Wi-Fi <-> 4G re-evaluation.
+- Unified brave HTTP 403 escalation (both HEAD-skipped and HEAD-verified) to IOS_PRODUCER and downgraded explicit offline failures out of error.log.

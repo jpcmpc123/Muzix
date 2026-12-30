@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.maxrave.simpmusic.viewModel.AppForegroundState.setForeground(true)
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
@@ -114,6 +115,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) {
+            com.maxrave.simpmusic.viewModel.AppForegroundState.setForeground(false)
+        }
         // Keep the service bound while the Activity is stopped; unbinding happens in onDestroy().
         // With bind-only startup, unbinding in onStop() would tear down SimpleMediaService if the
         // user taps Play on an uncached track and minimizes immediately before MediaNotificationManager
