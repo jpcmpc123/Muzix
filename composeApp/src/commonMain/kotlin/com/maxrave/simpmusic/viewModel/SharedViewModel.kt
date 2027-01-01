@@ -187,11 +187,11 @@ import kotlin.time.Duration.Companion.days
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 private const val USER_PROTECTED_SIGNATURES_KEY = "user_protected_lyrics_signatures"
 private const val MAX_PERSISTED_PROTECTED_SIGNATURES = 500
-private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v6_revalidated_ids"
+private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v7_revalidated_ids"
 private const val MAX_PERSISTED_REVALIDATED_V2_IDS = 400
 private const val TRANSLATION_ENGINE_MAP_KEY = "lyrics_translation_engines_v12"
 private const val MAX_PERSISTED_ENGINE_MAP_ENTRIES = 200
-private const val LYRICS_NETWORK_DEBOUNCE_MS = 550L
+private const val LYRICS_NETWORK_DEBOUNCE_MS = 1_400L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SharedViewModel(
@@ -275,6 +275,7 @@ class SharedViewModel(
     private var canvasRequestedFor: String? = null
     private val deferredForegroundEnrichment = DeferredForegroundEnrichment()
     private var lyricsRequestedFor: String? = null
+    private val lyricsRequestDeduplicator = LyricsRequestDeduplicator()
     private var nextTrackCanvasPrefetchJob: Job? = null
     private val canvasInvalidationRetriedIds = mutableSetOf<String>()
     private var cachedAmAnimatedArtworkEnabled: Boolean = false
@@ -477,15 +478,19 @@ class SharedViewModel(
                                 }
                                 if (!isLocalDeviceAudioId(nowPlaying.mediaItem.mediaId)) {
                                     nowPlaying.songEntity?.let { song ->
+                                        val allowLyricsNetwork =
+                                            BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
+                                                isAppForeground = isForeground,
+                                                forceRefresh = false,
+                                            )
                                         if (nowPlayingScreenData.value.lyricsData == null &&
-                                            lyricsRequestedFor != song.videoId &&
-                                            !LiveStreamRegistry.isLive(song.videoId)
+                                            !LiveStreamRegistry.isLive(song.videoId) &&
+                                            lyricsRequestDeduplicator.shouldDispatch(
+                                                videoId = song.videoId,
+                                                allowNetwork = allowLyricsNetwork,
+                                            )
                                         ) {
-                                            val allowLyricsNetwork =
-                                                BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
-                                                    isAppForeground = isForeground,
-                                                    forceRefresh = false,
-                                                )
+                                            lyricsRequestDeduplicator.markDispatched(song.videoId, allowLyricsNetwork)
                                             if (allowLyricsNetwork) {
                                                 lyricsRequestedFor = song.videoId
                                             } else {
@@ -545,7 +550,12 @@ class SharedViewModel(
                                 getCanvas(now.mediaId, knownDurationSec)
                             }
                             val song = state.songEntity
-                            if (song != null && song.videoId == pendingId && lyricsRequestedFor != song.videoId) {
+                            if (song != null &&
+                                song.videoId == pendingId &&
+                                lyricsRequestedFor != song.videoId &&
+                                lyricsRequestDeduplicator.shouldDispatch(song.videoId, allowNetwork = true)
+                            ) {
+                                lyricsRequestDeduplicator.markDispatched(song.videoId, allowNetwork = true)
                                 lyricsRequestedFor = song.videoId
                                 startLyricsResolution(
                                     song = song,
@@ -685,6 +695,7 @@ class SharedViewModel(
                         _lyricsTranslationUiState.value = LyricsTranslationUiState()
                         canvasRequestedFor = null
                         lyricsRequestedFor = null
+                        lyricsRequestDeduplicator.clear()
                         pendingLyricsRetryVideoId = null
                         resetLyricsVoteState()
                         _canvas.value = null
@@ -793,15 +804,19 @@ class SharedViewModel(
                                     deferredForegroundEnrichment.defer(currentMediaId)
                                 }
                             }
+                            val allowLyricsNetwork =
+                                BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
+                                    isAppForeground = isForeground,
+                                    forceRefresh = false,
+                                )
                             if (song.videoId == currentMediaId &&
                                 !LiveStreamRegistry.isLive(song.videoId) &&
-                                lyricsRequestedFor != song.videoId
+                                lyricsRequestDeduplicator.shouldDispatch(
+                                    videoId = song.videoId,
+                                    allowNetwork = allowLyricsNetwork,
+                                )
                             ) {
-                                val allowLyricsNetwork =
-                                    BackgroundMetadataPolicy.shouldFetchLyricsFromNetwork(
-                                        isAppForeground = isForeground,
-                                        forceRefresh = false,
-                                    )
+                                lyricsRequestDeduplicator.markDispatched(song.videoId, allowLyricsNetwork)
                                 if (allowLyricsNetwork) {
                                     lyricsRequestedFor = song.videoId
                                 } else {
@@ -1979,6 +1994,7 @@ class SharedViewModel(
         pendingNativeTranslatedLyrics = null
         _lyricsTranslationUiState.value = LyricsTranslationUiState()
         lyricsRequestedFor = null
+        lyricsRequestDeduplicator.clear()
         pendingLyricsRetryVideoId = null
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null
@@ -2392,11 +2408,11 @@ class SharedViewModel(
                             }
 
                             is LyricsResolutionEvent.Exhausted -> {
-                                if (event.definitiveNotFound || event.confirmedInstrumental) {
+                                if (allowNetwork && event.definitiveNotFound) {
                                     sawFreshOnlineOrProtectedResolution = true
                                 }
                                 if (event.confirmedInstrumental || event.cacheInvalidated) {
-                                    if (event.confirmedInstrumental) {
+                                    if (event.confirmedInstrumental && event.definitiveNotFound) {
                                         pendingLyricsRetryVideoId = null
                                     } else if (!event.definitiveNotFound) {
                                         hadTransientExhaustion = true
@@ -2421,8 +2437,10 @@ class SharedViewModel(
                                                 lyricsNotFound = true,
                                             )
                                         }
-                                        viewModelScope.launch {
-                                            lyricsCanvasRepository.removeLyrics(event.videoId)
+                                        if (event.definitiveNotFound) {
+                                            viewModelScope.launch {
+                                                lyricsCanvasRepository.removeLyrics(event.videoId)
+                                            }
                                         }
                                     }
                                 } else {
@@ -2444,10 +2462,10 @@ class SharedViewModel(
                         }
                     }
 
-                    if (allowUpgradeScan && !hadTransientExhaustion) {
+                    if (allowNetwork && allowUpgradeScan && !hadTransientExhaustion) {
                         upgradedVideoIds.add(song.videoId)
                     }
-                    if (needsV2Revalidation && sawFreshOnlineOrProtectedResolution && !hadTransientExhaustion) {
+                    if (needsV2Revalidation && allowNetwork && sawFreshOnlineOrProtectedResolution && !hadTransientExhaustion) {
                         recordRevalidatedV2Id(song.videoId)
                     }
                 } catch (e: CancellationException) {

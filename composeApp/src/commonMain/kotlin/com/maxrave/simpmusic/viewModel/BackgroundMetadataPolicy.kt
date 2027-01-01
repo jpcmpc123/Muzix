@@ -65,3 +65,44 @@ class DeferredForegroundEnrichment {
 
     fun peek(): String? = pendingTrackId
 }
+
+/**
+ * Deduplicates lyrics resolution triggers across multiple `SharedViewModel` collectors
+ * (`nowPlayingState`, `timeline`, `foregroundEnrichmentJob`) for the same track.
+ *
+ * Prevents 3x redundant `allowNetwork=false` cache-only lookups during background track switches
+ * while still permitting a single `allowNetwork=true` upgrade when returning to `ON_START`.
+ */
+class LyricsRequestDeduplicator {
+    private var lastVideoId: String? = null
+    private var lastAllowedNetwork: Boolean = false
+
+    fun shouldDispatch(
+        videoId: String?,
+        allowNetwork: Boolean,
+        forceRefresh: Boolean = false,
+    ): Boolean {
+        if (videoId.isNullOrBlank()) return false
+        if (forceRefresh) return true
+        if (lastVideoId != videoId) return true
+        return allowNetwork && !lastAllowedNetwork
+    }
+
+    fun markDispatched(
+        videoId: String?,
+        allowNetwork: Boolean,
+    ) {
+        if (videoId.isNullOrBlank()) return
+        if (lastVideoId != videoId) {
+            lastVideoId = videoId
+            lastAllowedNetwork = allowNetwork
+        } else if (allowNetwork) {
+            lastAllowedNetwork = true
+        }
+    }
+
+    fun clear() {
+        lastVideoId = null
+        lastAllowedNetwork = false
+    }
+}

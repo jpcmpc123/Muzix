@@ -2,8 +2,8 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.146`** (`versionCode = 246`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers`, commit **`28ccdf3`** (`PlaybackCorruptionPolicy` + evicção/bypass de WebM corrompido sem loop, `PlaybackPowerPolicy` com `WAKE_MODE_LOCAL` no 4G/cache + `onNetworkChanged()`, `LyricsResolver` com `allowNetwork`, `TrackCachePreloader` sem download redundante da próxima no 4G, escalonamento unificado do `brave` para `IOS_PRODUCER` e rebaixamento de log offline).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.147`** (`versionCode = 247`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (`v1.0.147`: `TrackVariantClass` + trava estrita de duração/artista contra falsos positivos em remixes UGC/instrumentais, sanitização da linha 0 em `LyricsHeaderSanitizer` inclusive no cache, rejeição de letras sincronizadas truncadas no meio da faixa, rebaixamento de `429`/cooldown no `SimpMusicLyricsRepository`, rebaixamento de `ERROR_CODE_TIMEOUT/1003` offline e purga definitiva de `DOWNLOAD_CACHE` corrompido via callback lazy).
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.114`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER`, `TVHTML5`/`WEB_CREATOR` em `www.youtube.com` + `Origin`/`SAPISIDHASH(1P/3P)`, `sts` real do Faraday no `WEB_REMIX`, Opção A (`web == OK`), anti-loop `STATE_FAILED` na `LM`, paleta dinâmica descongelada, preview de letra com contraste branco, limpeza/watchdog `> 60 min`, debounce cache-first `550 ms`, cooldown `HTTP 429` e correção de idioma misturado (`syncYouTubeLocale`, metadados localizados no Room preservando campos/downloads, `computeLibraryPlaylistsCacheHash`, `DesktopApp` BCP-47 + `key(selectedLanguage)`).

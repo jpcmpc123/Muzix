@@ -1,0 +1,4 @@
+- Stricter lyrics matching: prevent false positives on UGC remixes, instrumentals, and mismatched durations while preserving official releases and Radio/Single Edits
+- Strip standalone track title on line 0 of lyrics (including cached entries) and reject mid-song truncated synced lyrics
+- Add 1.4s network debounce during rapid track skips (avoiding 429 spam) and deduplicate background cache-only lyrics lookups
+- Permanently purge corrupt DOWNLOAD_CACHE spans per affected track and downgrade offline timeout errors to warnings

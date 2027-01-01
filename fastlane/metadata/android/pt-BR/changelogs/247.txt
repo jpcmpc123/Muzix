@@ -1,0 +1,4 @@
+- Matching mais preciso de letras: bloqueio de falsos positivos em remixes UGC, instrumentais e durações divergentes, mantendo músicas oficiais e Radio/Single Edit
+- Remoção do título da música na linha 0 das letras (inclusive do cache) e rejeição de letras sincronizadas truncadas no meio da faixa
+- Debounce de rede ao pular faixas rápido (evitando 429) e deduplicação de chamadas de letras em 2º plano
+- Purga definitiva de DOWNLOAD_CACHE corrompido por faixa e limpeza de logs offline de timeout

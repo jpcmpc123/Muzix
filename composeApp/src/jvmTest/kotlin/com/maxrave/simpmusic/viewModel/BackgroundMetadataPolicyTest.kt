@@ -33,4 +33,25 @@ class BackgroundMetadataPolicyTest {
         assertEquals("trackB", tracker.consumeIfMatches("trackB"))
         assertNull(tracker.consumeIfMatches("trackB"))
     }
+
+    @Test
+    fun lyricsRequestDeduplicator_firesOnceInBackgroundAndUpgradesOnceOnForeground() {
+        val dedupe = LyricsRequestDeduplicator()
+
+        // First background cache-only call dispatches; 2nd & 3rd identical calls are dropped.
+        assertTrue(dedupe.shouldDispatch("vid1", allowNetwork = false))
+        dedupe.markDispatched("vid1", allowNetwork = false)
+        assertFalse(dedupe.shouldDispatch("vid1", allowNetwork = false))
+        assertFalse(dedupe.shouldDispatch("vid1", allowNetwork = false))
+
+        // Returning to foreground upgrades allowNetwork false -> true exactly once.
+        assertTrue(dedupe.shouldDispatch("vid1", allowNetwork = true))
+        dedupe.markDispatched("vid1", allowNetwork = true)
+        assertFalse(dedupe.shouldDispatch("vid1", allowNetwork = true))
+        assertFalse(dedupe.shouldDispatch("vid1", allowNetwork = false))
+
+        // Explicit forceRefresh still dispatches; new track resets cleanly.
+        assertTrue(dedupe.shouldDispatch("vid1", allowNetwork = true, forceRefresh = true))
+        assertTrue(dedupe.shouldDispatch("vid2", allowNetwork = false))
+    }
 }
