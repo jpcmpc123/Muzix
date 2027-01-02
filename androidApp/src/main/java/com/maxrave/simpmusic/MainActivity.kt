@@ -98,6 +98,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         com.maxrave.simpmusic.viewModel.AppForegroundState.setForeground(true)
+        viewModel.onAppForegroundChanged(true)
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
@@ -117,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         if (!isChangingConfigurations) {
             com.maxrave.simpmusic.viewModel.AppForegroundState.setForeground(false)
+            viewModel.onAppForegroundChanged(false)
         }
         // Keep the service bound while the Activity is stopped; unbinding happens in onDestroy().
         // With bind-only startup, unbinding in onStop() would tear down SimpleMediaService if the
@@ -304,18 +306,6 @@ class MainActivity : AppCompatActivity() {
                 initialPureBlack = initialThemeSnapshot.pureBlack,
             )
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        viewModel.onAppForegroundChanged(true)
-    }
-
-    override fun onStop() {
-        if (!isChangingConfigurations) {
-            viewModel.onAppForegroundChanged(false)
-        }
-        super.onStop()
     }
 
     override fun onDestroy() {
