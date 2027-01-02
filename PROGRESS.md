@@ -2,8 +2,8 @@
 
 ## Objetivo atual e branch/versão
 - Estabilização de modo offline, downloads, extratores, reprodução, idioma e UX do Muzix (Android Full/FOSS + Windows Desktop).
-- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.150`** (`versionCode = 250`).
-- `jpcmpc123/core`: branch `fix/playback-three-layers` (`v1.0.150`: correção estrutural de ponta a ponta do Modo Vídeo — `FILTER_VIDEO` aceitando `SongItem`+`VideoItem` sem tocar `SearchPage.toYTItem()`, eliminação da race condition de `isSwitchingVideoModeInternal` via `activeVideoLogicalSongId`/`restoringOriginalSongId`, bypass de áudio promovido via `OnDemandVideoRegistry` + `skipAudioUpgrade`, `TextureView` sempre montado em `MediaPlayerViewWithSubtitle`, capa oficial quadrada `lh3.googleusercontent.com` para faixas OMV e telemetria `I/VideoMode`).
+- `jpcmpc123/Muzix`: branch `main`, tag **`v1.0.151`** (`versionCode = 251`).
+- `jpcmpc123/core`: branch `fix/playback-three-layers` (`v1.0.151`: videoclipes abrem diretamente em `VIDEO_DIRECT` quando em primeiro plano e online; correção da resolução de capa oficial quadrada `lh3.googleusercontent.com` para faixas OMV com diferença de duração clipe↔álbum e `musicVideoType == null`; crop de letterbox também para `sddefault.jpg`).
 
 ## O que foi concluído e arquivos modificados
 - **`v1.0.101`–`v1.0.114`:** modo offline/cache-first, promoção `playerCache → downloadCache`, Room v29 (`isUnavailable`), deduplicação `LM` (`560 tracks`), COPPA via `IOS_PRODUCER`, `TVHTML5`/`WEB_CREATOR` em `www.youtube.com` + `Origin`/`SAPISIDHASH(1P/3P)`, `sts` real do Faraday no `WEB_REMIX`, Opção A (`web == OK`), anti-loop `STATE_FAILED` na `LM`, paleta dinâmica descongelada, preview de letra com contraste branco, limpeza/watchdog `> 60 min`, debounce cache-first `550 ms`, cooldown `HTTP 429` e correção de idioma misturado (`syncYouTubeLocale`, metadados localizados no Room preservando campos/downloads, `computeLibraryPlaylistsCacheHash`, `DesktopApp` BCP-47 + `key(selectedLanguage)`).

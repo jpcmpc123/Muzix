@@ -1,0 +1,2 @@
+- Music videos now open directly in Video mode when the app is in foreground and online (regular songs continue starting in Audio mode).
+- Fixed official square (1:1) album artwork resolution in Audio mode for OMV clips with duration differences vs album tracks, plus clean letterbox crop for sddefault.jpg fallback.

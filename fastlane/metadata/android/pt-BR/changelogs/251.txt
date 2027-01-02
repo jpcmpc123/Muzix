@@ -1,0 +1,2 @@
+- Videoclipes agora abrem diretamente no modo Vídeo quando o app está em primeiro plano e online (músicas normais continuam iniciando em Áudio).
+- Corrigida a resolução da capa oficial quadrada (1:1) no modo Áudio para videoclipes com diferença de duração em relação à faixa de álbum, além de recorte limpo para sddefault.jpg.
