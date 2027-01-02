@@ -1,0 +1,3 @@
+• Botão "Mudar para vídeo" agora aparece em músicas com clipe oficial mesmo sem YouTube Music Premium (fallback de busca FILTER_VIDEO por título/artista).
+• Player de vídeo posicionado logo abaixo da barra superior pegando toda a largura de borda a borda, preservando a identidade visual do Muzix.
+• Modo áudio exibe sempre a capa quadrada 1:1 completa com ArtworkShape.

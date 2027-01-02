@@ -607,11 +607,26 @@ class SharedViewModel(
             val counterpartResolutionCollectorJob =
                 launch {
                     combine(
-                        _nowPlayingState.map { it?.songEntity?.videoId to it?.mediaItem?.isVideo() }.distinctUntilChanged(),
+                        _nowPlayingState
+                            .map { state ->
+                                val song = state?.songEntity
+                                val item = state?.mediaItem
+                                val id = song?.videoId ?: item?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                                val title = song?.title?.takeIf { it.isNotBlank() } ?: item?.metadata?.title
+                                val artist = song?.artistName?.firstOrNull()?.takeIf { it.isNotBlank() } ?: item?.metadata?.artist
+                                val durationSec = song?.durationSeconds?.takeIf { it > 0 }
+                                val isDirectVideo = item?.isVideo() == true
+                                listOf(id, title, artist, durationSec, isDirectVideo)
+                            }.distinctUntilChanged(),
                         AppForegroundState.isForeground,
-                    ) { (songId, isDirectVideo), isForeground ->
-                        Triple(songId, isDirectVideo == true, isForeground)
-                    }.collect { (songId, isDirectVideo, isForeground) ->
+                    ) { meta, isForeground ->
+                        meta to isForeground
+                    }.collect { (meta, isForeground) ->
+                        val songId = meta[0] as? String
+                        val title = meta[1] as? String
+                        val artist = meta[2] as? String
+                        val durationSec = meta[3] as? Int
+                        val isDirectVideo = meta[4] as Boolean
                         if (songId != counterpartRequestedFor) {
                             counterpartResolutionJob?.cancel()
                             counterpartResolutionJob = null
@@ -620,11 +635,20 @@ class SharedViewModel(
                         }
                         if (!isForeground || songId.isNullOrBlank() || isDirectVideo) return@collect
                         if (isLocalDeviceAudioId(songId) || LiveStreamRegistry.isLive(songId)) return@collect
+                        if (title.isNullOrBlank()) return@collect
                         if (counterpartRequestedFor == songId) return@collect
                         counterpartRequestedFor = songId
                         counterpartResolutionJob =
                             viewModelScope.launch(Dispatchers.IO) {
-                                val resolved = runCatching { songRepository.getVideoCounterpartId(songId) }.getOrNull()
+                                val resolved =
+                                    runCatching {
+                                        songRepository.getVideoCounterpartId(
+                                            videoId = songId,
+                                            title = title,
+                                            artist = artist,
+                                            durationSec = durationSec,
+                                        )
+                                    }.getOrNull()
                                 if (counterpartRequestedFor == songId) {
                                     _counterpartVideoId.value = resolved
                                 }

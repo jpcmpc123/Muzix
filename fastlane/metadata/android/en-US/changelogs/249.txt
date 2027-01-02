@@ -1,0 +1,3 @@
+• "Switch to video" now resolves official music video counterparts on all accounts via FILTER_VIDEO search fallback matched by title, artist, and duration.
+• Edge-to-edge full-width 16:9 video player positioned right below the top bar while keeping 100% Muzix visual identity.
+• Audio mode always displays a full 1:1 square ArtworkShape cover.

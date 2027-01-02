@@ -694,7 +694,7 @@ fun NowPlayingContentSpotify(
                                                     rawUrl = artworkUrl,
                                                     targetPx = com.maxrave.simpmusic.utils.THUMB_HERO_PX,
                                                     crossfadeMs = com.maxrave.simpmusic.utils.IMAGE_CROSSFADE_HERO_MS,
-                                                    preserveAspectRatio = state.screenData.isVideo,
+                                                    preserveAspectRatio = false,
                                                 )
                                             val artworkHolder = rememberHolderPainter()
                                             AsyncImage(
@@ -731,199 +731,12 @@ fun NowPlayingContentSpotify(
                                                     Modifier
                                                         .align(Alignment.Center)
                                                         .padding(3.dp)
-                                                        .then(
-                                                            // Hidden while the video plays, but its box is what
-                                                            // the shadow above is cast from — so it takes the
-                                                            // video frame's shape, or a 16:9 shadow rings a
-                                                            // tall video.
-                                                            if (state.isVideoModeActive) {
-                                                                Modifier.aspectRatio(state.videoAspectRatio)
-                                                            } else {
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .aspectRatio(if (!state.screenData.isVideo) 1f else 16f / 9)
-                                                            },
-                                                        ).background(Color.Transparent)
-                                                        .clip(
-                                                            ArtworkShape,
-                                                        ).alpha(
-                                                            if (!state.isVideoModeActive) 1f else 0f,
-                                                        ),
-                                            )
-                                        }
-
-                                        // Inline on-demand video player (direct video or official music video counterpart).
-                                        androidx.compose.animation.AnimatedVisibility(
-                                            visible = state.isVideoModeActive,
-                                            modifier = Modifier.align(Alignment.Center),
-                                        ) {
-                                            var internalShowSubtitle by rememberSaveable {
-                                                mutableStateOf(true)
-                                            }
-                                            Box(
-                                                modifier =
-                                                    Modifier
                                                         .fillMaxWidth()
-                                                        .aspectRatio(state.videoAspectRatio)
+                                                        .aspectRatio(1f)
+                                                        .background(Color.Transparent)
                                                         .clip(ArtworkShape)
-                                                        .background(Color.Black),
-                                            ) {
-                                                Box(Modifier.fillMaxSize()) {
-                                                    MediaPlayerViewWithSubtitle(
-                                                        playerName = MAIN_PLAYER,
-                                                        modifier = Modifier.align(Alignment.Center),
-                                                        shouldShowSubtitle = internalShowSubtitle && !state.suppressSyncedLyricsForCounterpart,
-                                                        shouldPip = false,
-                                                        shouldScaleDownSubtitle = true,
-                                                        timelineState = state.timelineState,
-                                                        lyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.lyrics,
-                                                        translatedLyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.translatedLyrics?.first,
-                                                        isInPipMode = state.isInPipMode,
-                                                        mainTextStyle = typo().bodyLarge,
-                                                        translatedTextStyle = typo().bodyMedium,
-                                                    )
-                                                }
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxSize()
-                                                            .clickable(
-                                                                onClick = { showHideFullscreenOverlay = !showHideFullscreenOverlay },
-                                                                indication = null,
-                                                                interactionSource =
-                                                                    remember {
-                                                                        MutableInteractionSource()
-                                                                    },
-                                                            ),
-                                                ) {
-                                                    Crossfade(targetState = showHideFullscreenOverlay) {
-                                                        if (it) {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .fillMaxSize()
-                                                                        .background(
-                                                                            smoothScrimBrush(
-                                                                                from = blackMoreOverlay,
-                                                                                to = overlay.copy(alpha = 0f),
-                                                                                startFraction = 0.03f,
-                                                                                endFraction = 0.8f,
-                                                                            ),
-                                                                        ),
-                                                            ) {
-                                                                Row(
-                                                                    Modifier
-                                                                        .align(Alignment.Center)
-                                                                        .fillMaxWidth(),
-                                                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                                                ) {
-                                                                    FilledTonalIconButton(
-                                                                        colors =
-                                                                            IconButtonDefaults.iconButtonColors().copy(
-                                                                                containerColor = Color.Transparent,
-                                                                            ),
-                                                                        modifier =
-                                                                            Modifier
-                                                                                .size(48.dp)
-                                                                                .aspectRatio(1f)
-                                                                                .clip(CircleShape),
-                                                                        onClick = {
-                                                                            actions.onUIEvent(UIEvent.Backward)
-                                                                        },
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector = SimpIcons.Replay5,
-                                                                            tint = Color.White,
-                                                                            contentDescription = "",
-                                                                            modifier =
-                                                                                Modifier
-                                                                                    .size(36.dp)
-                                                                                    .alpha(0.8f),
-                                                                        )
-                                                                    }
-                                                                    FilledTonalIconButton(
-                                                                        colors =
-                                                                            IconButtonDefaults.iconButtonColors().copy(
-                                                                                containerColor = Color.Transparent,
-                                                                            ),
-                                                                        modifier =
-                                                                            Modifier
-                                                                                .size(48.dp)
-                                                                                .aspectRatio(1f)
-                                                                                .clip(CircleShape),
-                                                                        onClick = {
-                                                                            actions.onUIEvent(UIEvent.Forward)
-                                                                        },
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector = SimpIcons.Forward5,
-                                                                            tint = Color.White,
-                                                                            contentDescription = "",
-                                                                            modifier =
-                                                                                Modifier
-                                                                                    .size(36.dp)
-                                                                                    .alpha(0.8f),
-                                                                        )
-                                                                    }
-                                                                }
-                                                                if (state.screenData.lyricsData != null && !state.suppressSyncedLyricsForCounterpart) {
-                                                                    IconButton(
-                                                                        onClick = {
-                                                                            internalShowSubtitle = !internalShowSubtitle
-                                                                        },
-                                                                        Modifier.align(Alignment.BottomStart),
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector =
-                                                                                if (internalShowSubtitle) {
-                                                                                    SimpIcons.SubtitlesOff
-                                                                                } else {
-                                                                                    SimpIcons.Subtitles
-                                                                                },
-                                                                            contentDescription = "",
-                                                                            tint = Color.White,
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                IconButton(
-                                                    onClick = { showVideoQualitySheet = true },
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .padding(8.dp)
-                                                            .size(34.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color.Black.copy(alpha = 0.42f)),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.Settings,
-                                                        contentDescription = stringResource(Res.string.video_quality),
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = { actions.onEnterFullscreenVideo() },
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.BottomEnd)
-                                                            .padding(8.dp)
-                                                            .size(34.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color.Black.copy(alpha = 0.42f)),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.Fullscreen,
-                                                        contentDescription = "",
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
+                                                        .alpha(if (!state.isVideoModeActive) 1f else 0f),
+                                            )
                                         }
                                     } else if (pageTrack != null) {
                                         // Adjacent page — static thumbnail from Track.thumbnails.
@@ -1095,95 +908,264 @@ fun NowPlayingContentSpotify(
                             Modifier
                                 .fillMaxWidth(),
                         ) {
-                            Spacer(
-                                modifier =
-                                    Modifier
-                                        .animateContentSize()
-                                        .height(
-                                            middleLayoutPaddingDp.dp,
-                                        ).fillMaxWidth(),
-                            )
-
-                            // Artwork is rendered by the unified ArtworkPager above (which lives in the
-                            // outer Box). Reserve the same vertical space here so the Info Layout below
-                            // stays at its original Y position. Spacer has no pointer input so it does
-                            // not block the pager swipe gesture beneath it.
-                            Spacer(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp)
-                                        .onGloballyPositioned { coords ->
-                                            middleLayoutHeightDp =
-                                                with(localDensity) {
-                                                    coords.size.height
-                                                        .toDp()
-                                                        .value
-                                                        .toInt()
-                                                }
-                                        }.aspectRatio(1f),
-                            )
-
-                            // Spotify-style current lyric line — vertically centered in the gap
-                            // between the artwork and the info layout below. This Box replaces the
-                            // plain gap Spacer at the same middleLayoutPaddingDp height, so the
-                            // info layout position never moves; the line just lives inside the gap.
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier =
-                                    Modifier
-                                        .animateContentSize()
-                                        .height(
-                                            middleLayoutPaddingDp.dp,
-                                        ).fillMaxWidth(),
-                            ) {
-                                val inlineLyrics = state.screenData.lyricsData?.lyrics
-                                val hasSyncedLyrics =
-                                    inlineLyrics != null &&
-                                        inlineLyrics.syncType != null &&
-                                        inlineLyrics.syncType != "UNSYNCED" &&
-                                        inlineLyrics.lines != null
-                                // Canvas and video modes have their own subtitle overlay — never show both.
-                                val currentLyricLineText =
-                                    if (!hasSyncedLyrics ||
-                                        hasActiveFullscreenCanvas ||
-                                        state.isVideoModeActive ||
-                                        state.currentLyricLineIndex < 0
-                                    ) {
-                                        ""
-                                    } else {
-                                        inlineLyrics
-                                            ?.lines
-                                            ?.getOrNull(state.currentLyricLineIndex)
-                                            ?.words
-                                            ?.stripRichSyncTimestamps()
-                                            .orEmpty()
+                            if (state.isVideoModeActive) {
+                                var internalShowSubtitle by rememberSaveable {
+                                    mutableStateOf(true)
+                                }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(16f / 9f)
+                                            .background(Color.Black),
+                                ) {
+                                    Box(Modifier.fillMaxSize()) {
+                                        MediaPlayerViewWithSubtitle(
+                                            playerName = MAIN_PLAYER,
+                                            modifier = Modifier.align(Alignment.Center),
+                                            shouldShowSubtitle = internalShowSubtitle && !state.suppressSyncedLyricsForCounterpart,
+                                            shouldPip = false,
+                                            shouldScaleDownSubtitle = true,
+                                            timelineState = state.timelineState,
+                                            lyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.lyrics,
+                                            translatedLyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.translatedLyrics?.first,
+                                            isInPipMode = state.isInPipMode,
+                                            mainTextStyle = typo().bodyLarge,
+                                            translatedTextStyle = typo().bodyMedium,
+                                        )
                                     }
-                                if (currentLyricLineText.isNotEmpty()) {
-                                    val lyricDirection = rememberLyricLayoutDirection(currentLyricLineText)
-                                    val inlineLyricStyle =
-                                        typo().labelSmall.copy(
-                                            color = Color.White,
-                                            shadow =
-                                                Shadow(
-                                                    color = Color.Black.copy(alpha = 0.55f),
-                                                    offset = Offset(0f, 1f),
-                                                    blurRadius = 4f,
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .clickable(
+                                                    onClick = { showHideFullscreenOverlay = !showHideFullscreenOverlay },
+                                                    indication = null,
+                                                    interactionSource =
+                                                        remember {
+                                                            MutableInteractionSource()
+                                                        },
                                                 ),
+                                    ) {
+                                        Crossfade(targetState = showHideFullscreenOverlay) {
+                                            if (it) {
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .background(
+                                                                smoothScrimBrush(
+                                                                    from = blackMoreOverlay,
+                                                                    to = overlay.copy(alpha = 0f),
+                                                                    startFraction = 0.03f,
+                                                                    endFraction = 0.8f,
+                                                                ),
+                                                            ),
+                                                ) {
+                                                    Row(
+                                                        Modifier
+                                                            .align(Alignment.Center)
+                                                            .fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                                    ) {
+                                                        FilledTonalIconButton(
+                                                            colors =
+                                                                IconButtonDefaults.iconButtonColors().copy(
+                                                                    containerColor = Color.Transparent,
+                                                                ),
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(48.dp)
+                                                                    .aspectRatio(1f)
+                                                                    .clip(CircleShape),
+                                                            onClick = {
+                                                                actions.onUIEvent(UIEvent.Backward)
+                                                            },
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = SimpIcons.Replay5,
+                                                                tint = Color.White,
+                                                                contentDescription = "",
+                                                                modifier =
+                                                                    Modifier
+                                                                        .size(36.dp)
+                                                                        .alpha(0.8f),
+                                                            )
+                                                        }
+                                                        FilledTonalIconButton(
+                                                            colors =
+                                                                IconButtonDefaults.iconButtonColors().copy(
+                                                                    containerColor = Color.Transparent,
+                                                                ),
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(48.dp)
+                                                                    .aspectRatio(1f)
+                                                                    .clip(CircleShape),
+                                                            onClick = {
+                                                                actions.onUIEvent(UIEvent.Forward)
+                                                            },
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = SimpIcons.Forward5,
+                                                                tint = Color.White,
+                                                                contentDescription = "",
+                                                                modifier =
+                                                                    Modifier
+                                                                        .size(36.dp)
+                                                                        .alpha(0.8f),
+                                                            )
+                                                        }
+                                                    }
+                                                    if (state.screenData.lyricsData != null && !state.suppressSyncedLyricsForCounterpart) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                internalShowSubtitle = !internalShowSubtitle
+                                                            },
+                                                            Modifier.align(Alignment.BottomStart),
+                                                        ) {
+                                                            Icon(
+                                                                imageVector =
+                                                                    if (internalShowSubtitle) {
+                                                                        SimpIcons.SubtitlesOff
+                                                                    } else {
+                                                                        SimpIcons.Subtitles
+                                                                    },
+                                                                contentDescription = "",
+                                                                tint = Color.White,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { showVideoQualitySheet = true },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(10.dp)
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.42f)),
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.Settings,
+                                            contentDescription = stringResource(Res.string.video_quality),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp),
                                         )
-                                    CompositionLocalProvider(LocalLayoutDirection provides lyricDirection) {
-                                        SmoothMarqueeText(
-                                            text = currentLyricLineText,
-                                            style = inlineLyricStyle,
-                                            color = Color.White,
-                                            trackKey = "${state.videoId.orEmpty()}:${state.currentLyricLineIndex}:$currentLyricLineText",
-                                            isActive = state.isMarqueeActive,
-                                            textAlign = if (lyricDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp),
+                                    }
+                                    IconButton(
+                                        onClick = { actions.onEnterFullscreenVideo() },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(10.dp)
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.42f)),
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.Fullscreen,
+                                            contentDescription = "",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp),
                                         )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            } else {
+                                Spacer(
+                                    modifier =
+                                        Modifier
+                                            .animateContentSize()
+                                            .height(
+                                                middleLayoutPaddingDp.dp,
+                                            ).fillMaxWidth(),
+                                )
+
+                                // Artwork is rendered by the unified ArtworkPager above (which lives in the
+                                // outer Box). Reserve the same vertical space here so the Info Layout below
+                                // stays at its original Y position. Spacer has no pointer input so it does
+                                // not block the pager swipe gesture beneath it.
+                                Spacer(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .onGloballyPositioned { coords ->
+                                                middleLayoutHeightDp =
+                                                    with(localDensity) {
+                                                        coords.size.height
+                                                            .toDp()
+                                                            .value
+                                                            .toInt()
+                                                    }
+                                            }.aspectRatio(1f),
+                                )
+
+                                // Spotify-style current lyric line — vertically centered in the gap
+                                // between the artwork and the info layout below. This Box replaces the
+                                // plain gap Spacer at the same middleLayoutPaddingDp height, so the
+                                // info layout position never moves; the line just lives inside the gap.
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier =
+                                        Modifier
+                                            .animateContentSize()
+                                            .height(
+                                                middleLayoutPaddingDp.dp,
+                                            ).fillMaxWidth(),
+                                ) {
+                                    val inlineLyrics = state.screenData.lyricsData?.lyrics
+                                    val hasSyncedLyrics =
+                                        inlineLyrics != null &&
+                                            inlineLyrics.syncType != null &&
+                                            inlineLyrics.syncType != "UNSYNCED" &&
+                                            inlineLyrics.lines != null
+                                    // Canvas and video modes have their own subtitle overlay — never show both.
+                                    val currentLyricLineText =
+                                        if (!hasSyncedLyrics ||
+                                            hasActiveFullscreenCanvas ||
+                                            state.currentLyricLineIndex < 0
+                                        ) {
+                                            ""
+                                        } else {
+                                            inlineLyrics
+                                                ?.lines
+                                                ?.getOrNull(state.currentLyricLineIndex)
+                                                ?.words
+                                                ?.stripRichSyncTimestamps()
+                                                .orEmpty()
+                                        }
+                                    if (currentLyricLineText.isNotEmpty()) {
+                                        val lyricDirection = rememberLyricLayoutDirection(currentLyricLineText)
+                                        val inlineLyricStyle =
+                                            typo().labelSmall.copy(
+                                                color = Color.White,
+                                                shadow =
+                                                    Shadow(
+                                                        color = Color.Black.copy(alpha = 0.55f),
+                                                        offset = Offset(0f, 1f),
+                                                        blurRadius = 4f,
+                                                    ),
+                                            )
+                                        CompositionLocalProvider(LocalLayoutDirection provides lyricDirection) {
+                                            SmoothMarqueeText(
+                                                text = currentLyricLineText,
+                                                style = inlineLyricStyle,
+                                                color = Color.White,
+                                                trackKey = "${state.videoId.orEmpty()}:${state.currentLyricLineIndex}:$currentLyricLineText",
+                                                isActive = state.isMarqueeActive,
+                                                textAlign = if (lyricDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 20.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
