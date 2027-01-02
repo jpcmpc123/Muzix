@@ -187,7 +187,7 @@ import kotlin.time.Duration.Companion.days
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 private const val USER_PROTECTED_SIGNATURES_KEY = "user_protected_lyrics_signatures"
 private const val MAX_PERSISTED_PROTECTED_SIGNATURES = 500
-private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v7_revalidated_ids"
+private const val LYRICS_V2_REVALIDATED_KEY = "lyrics_v8_revalidated_ids"
 private const val MAX_PERSISTED_REVALIDATED_V2_IDS = 400
 private const val TRANSLATION_ENGINE_MAP_KEY = "lyrics_translation_engines_v12"
 private const val MAX_PERSISTED_ENGINE_MAP_ENTRIES = 200
@@ -339,8 +339,59 @@ class SharedViewModel(
             ),
         )
     val controllerState: StateFlow<ControlState> = _controllerState
-    private val _getVideo: MutableStateFlow<Boolean> = MutableStateFlow(false)
-    val getVideo: StateFlow<Boolean> = _getVideo
+    val isVideoModeActive: StateFlow<Boolean> = mediaPlayerHandler.isVideoModeActive
+    val getVideo: StateFlow<Boolean> = mediaPlayerHandler.isVideoModeActive
+
+    private val _counterpartVideoId = MutableStateFlow<String?>(null)
+    val counterpartVideoId: StateFlow<String?> = _counterpartVideoId.asStateFlow()
+
+    private val _videoQuality =
+        MutableStateFlow(
+            com.maxrave.common.VIDEO_QUALITY.items
+                .getOrNull(1)
+                ?.toString()
+                ?: com.maxrave.common.VIDEO_QUALITY.items.first().toString(),
+        )
+    val videoQuality: StateFlow<String> = _videoQuality.asStateFlow()
+
+    private var counterpartResolutionJob: Job? = null
+    private var counterpartRequestedFor: String? = null
+
+    fun onAppForegroundChanged(isForeground: Boolean) {
+        mediaPlayerHandler.onAppForegroundChanged(isForeground)
+    }
+
+    fun toggleVideoMode() {
+        val currentlyVideo = isVideoModeActive.value
+        if (!currentlyVideo) {
+            com.maxrave.simpmusic.expect.ui.suspendAnimatedArtworkHost()
+            val counterpartId =
+                if (_nowPlayingScreenData.value.isVideo) {
+                    null
+                } else {
+                    _counterpartVideoId.value
+                }
+            viewModelScope.launch {
+                mediaPlayerHandler.switchCurrentTrackVideoMode(
+                    enableVideo = true,
+                    counterpartVideoId = counterpartId,
+                )
+            }
+        } else {
+            viewModelScope.launch {
+                mediaPlayerHandler.switchCurrentTrackVideoMode(enableVideo = false)
+            }
+        }
+    }
+
+    fun selectVideoQuality(quality: String) {
+        if (!com.maxrave.common.VIDEO_QUALITY.items.contains(quality)) return
+        viewModelScope.launch {
+            dataStoreManager.setVideoQuality(quality)
+            _videoQuality.value = quality
+            mediaPlayerHandler.reloadCurrentVideoQuality()
+        }
+    }
 
     private var _timeline =
         MutableStateFlow<TimeLine>(
@@ -362,6 +413,39 @@ class SharedViewModel(
             NowPlayingScreenData.initial(),
         )
     val nowPlayingScreenData: StateFlow<NowPlayingScreenData> = _nowPlayingScreenData
+
+    val canSwitchToVideo: StateFlow<Boolean> =
+        combine(
+            _nowPlayingState,
+            _nowPlayingScreenData,
+            _counterpartVideoId,
+        ) { npState, screenData, counterpartId ->
+            val songId = npState?.songEntity?.videoId ?: npState?.mediaItem?.mediaId
+            val isLocal = songId != null && isLocalDeviceAudioId(songId)
+            val isLive = songId != null && LiveStreamRegistry.isLive(songId)
+            !isLocal &&
+                !isLive &&
+                com.maxrave.domain.data.player.VideoModePolicy.canSwitchToVideo(
+                    isVideoTrack = screenData.isVideo,
+                    counterpartVideoId = counterpartId,
+                )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
+
+    val suppressSyncedLyricsForCounterpart: StateFlow<Boolean> =
+        combine(
+            mediaPlayerHandler.isVideoModeActive,
+            mediaPlayerHandler.activeCounterpartVideoId,
+            _nowPlayingState,
+            _timeline,
+        ) { isVideo, counterpartId, npState, tl ->
+            val songDurSec = npState?.songEntity?.durationSeconds?.takeIf { it > 0 }
+            val activeDurSec = (tl.total / 1000L).toInt().takeIf { it > 0 }
+            com.maxrave.domain.data.player.VideoModePolicy.shouldSuppressSyncedLyricsForCounterpart(
+                isCounterpartVideoActive = isVideo && !counterpartId.isNullOrBlank(),
+                songDurationSeconds = songDurSec,
+                activeDurationSeconds = activeDurSec,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
 
     private var _likeStatus = MutableStateFlow(YouTubeLikeStatus.INDIFFERENT)
     val likeStatus: StateFlow<YouTubeLikeStatus> = _likeStatus
@@ -512,10 +596,39 @@ class SharedViewModel(
                             }
                         }
                 }
-            val checkGetVideoJob =
+            val videoQualityJob =
                 launch {
-                    dataStoreManager.watchVideoInsteadOfPlayingAudio.collectLatest {
-                        _getVideo.value = it == TRUE
+                    dataStoreManager.videoQuality.distinctUntilChanged().collectLatest { quality ->
+                        if (quality.isNotBlank()) {
+                            _videoQuality.value = quality
+                        }
+                    }
+                }
+            val counterpartResolutionCollectorJob =
+                launch {
+                    combine(
+                        _nowPlayingState.map { it?.songEntity?.videoId to it?.mediaItem?.isVideo() }.distinctUntilChanged(),
+                        AppForegroundState.isForeground,
+                    ) { (songId, isDirectVideo), isForeground ->
+                        Triple(songId, isDirectVideo == true, isForeground)
+                    }.collect { (songId, isDirectVideo, isForeground) ->
+                        if (songId != counterpartRequestedFor) {
+                            counterpartResolutionJob?.cancel()
+                            counterpartResolutionJob = null
+                            _counterpartVideoId.value = null
+                            counterpartRequestedFor = null
+                        }
+                        if (!isForeground || songId.isNullOrBlank() || isDirectVideo) return@collect
+                        if (isLocalDeviceAudioId(songId) || LiveStreamRegistry.isLive(songId)) return@collect
+                        if (counterpartRequestedFor == songId) return@collect
+                        counterpartRequestedFor = songId
+                        counterpartResolutionJob =
+                            viewModelScope.launch(Dispatchers.IO) {
+                                val resolved = runCatching { songRepository.getVideoCounterpartId(songId) }.getOrNull()
+                                if (counterpartRequestedFor == songId) {
+                                    _counterpartVideoId.value = resolved
+                                }
+                            }
                     }
                 }
             val foregroundEnrichmentJob =
@@ -633,7 +746,8 @@ class SharedViewModel(
 //                    }
 //                }
             timeLineJob.join()
-            checkGetVideoJob.join()
+            videoQualityJob.join()
+            counterpartResolutionCollectorJob.join()
             lyricsProviderJob.join()
             shareSavedLyricsJob.join()
 //            controllerStateJob.join()
@@ -2347,6 +2461,10 @@ class SharedViewModel(
                         when (event) {
                             is LyricsResolutionEvent.Found -> {
                                 val resolution = event.resolution
+                                Logger.i(
+                                    "Lyrics",
+                                    "Resolved id=${resolution.videoId} source=${resolution.source} synced=${resolution.lyrics.syncType} fromCache=${resolution.fromCache} sanitized=${resolution.cacheSanitized}",
+                                )
                                 if (!resolution.fromCache || resolution.isUserProtected) {
                                     sawFreshOnlineOrProtectedResolution = true
                                 }
@@ -2370,7 +2488,7 @@ class SharedViewModel(
                                         inputLyrics = resolution.lyrics,
                                         isTranslatedLyrics = false,
                                         lyricsProvider = uiProvider,
-                                        persistToCache = !resolution.fromCache,
+                                        persistToCache = !resolution.fromCache || resolution.cacheSanitized,
                                         attribution = resolution.attribution,
                                         canContributeToSimpMusic =
                                             !resolution.fromCache &&
@@ -2408,6 +2526,10 @@ class SharedViewModel(
                             }
 
                             is LyricsResolutionEvent.Exhausted -> {
+                                Logger.i(
+                                    "Lyrics",
+                                    "Exhausted id=${event.videoId} definitive=${event.definitiveNotFound} instrumental=${event.confirmedInstrumental} cacheInvalidated=${event.cacheInvalidated}",
+                                )
                                 if (allowNetwork && event.definitiveNotFound) {
                                     sawFreshOnlineOrProtectedResolution = true
                                 }

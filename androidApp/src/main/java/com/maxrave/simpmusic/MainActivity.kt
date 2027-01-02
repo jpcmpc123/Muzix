@@ -306,6 +306,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppForegroundChanged(true)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) {
+            viewModel.onAppForegroundChanged(false)
+        }
+        super.onStop()
+    }
+
     override fun onDestroy() {
         val shouldStopMusicService = viewModel.shouldStopMusicService()
         Logger.w("MainActivity", "onDestroy: Should stop service $shouldStopMusicService")

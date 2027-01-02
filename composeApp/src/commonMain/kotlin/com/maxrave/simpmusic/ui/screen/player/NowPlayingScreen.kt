@@ -174,8 +174,9 @@ fun NowPlayingScreen(
     val activeCanvasTrackId = activeCanvasEntry.first
     val activeCanvasData = activeCanvasEntry.second
     val activeCanvasVideoUrl = activeCanvasData?.takeIf { it.isVideo }?.url
+    val isVideoModeActiveForWarmup by sharedViewModel.isVideoModeActive.collectAsStateWithLifecycle()
     com.maxrave.simpmusic.expect.ui.AnimatedArtworkHostWarmupEffect(
-        isOpen = visible,
+        isOpen = visible && !isVideoModeActiveForWarmup,
         url = activeCanvasVideoUrl,
     )
     // Pre-warm both Apple Music animated artwork (still + mesh) and Spotify Canvas (still/1st frame)
@@ -586,7 +587,10 @@ fun NowPlayingScreenContent(
     // Apple Music style's quality line under the progress bar — see NowPlayingContentState.toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 
-    val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
+    val shouldShowVideo by sharedViewModel.isVideoModeActive.collectAsStateWithLifecycle()
+    val canSwitchToVideo by sharedViewModel.canSwitchToVideo.collectAsStateWithLifecycle()
+    val videoQuality by sharedViewModel.videoQuality.collectAsStateWithLifecycle()
+    val suppressSyncedLyricsForCounterpart by sharedViewModel.suppressSyncedLyricsForCounterpart.collectAsStateWithLifecycle()
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
     val isUserLoggedIn by sharedViewModel
@@ -1244,6 +1248,10 @@ fun NowPlayingScreenContent(
             lyricsTranslationStateFlow = sharedViewModel.lyricsTranslationUiState,
             isMarqueeActive = isMarqueeActive && !showFullscreenLyrics,
             marqueeStates = sessionUiState.marqueeStates,
+            isVideoModeActive = shouldShowVideo,
+            canSwitchToVideo = canSwitchToVideo,
+            videoQuality = videoQuality,
+            suppressSyncedLyricsForCounterpart = suppressSyncedLyricsForCounterpart,
         )
     // Remembered once: a fresh actions object per recomposition would defeat the
     // frozen content state (the contents compare both parameters). Every callback
@@ -1340,6 +1348,8 @@ fun NowPlayingScreenContent(
                     sharedViewModel.onCanvasUrlDefinitiveFailure(currentId, failedUrl)
                 }
             },
+            onToggleVideoMode = { sharedViewModel.toggleVideoMode() },
+            onSelectVideoQuality = { quality -> sharedViewModel.selectVideoQuality(quality) },
             )
         }
 

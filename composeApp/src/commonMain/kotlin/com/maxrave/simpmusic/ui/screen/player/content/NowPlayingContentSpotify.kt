@@ -149,6 +149,7 @@ import com.maxrave.simpmusic.ui.component.SmoothMarqueeText
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.rememberLyricLayoutDirection
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
+import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Forward5
@@ -156,9 +157,12 @@ import com.maxrave.simpmusic.ui.icon.Fullscreen
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.MoreVert
+import com.maxrave.simpmusic.ui.icon.MusicNote
+import com.maxrave.simpmusic.ui.icon.PlayCircle
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.Replay5
+import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Subtitles
 import com.maxrave.simpmusic.ui.icon.SubtitlesOff
@@ -193,6 +197,9 @@ import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.playing_on_device
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.radio_mix_upper
+import simpmusic.composeapp.generated.resources.switch_to_audio
+import simpmusic.composeapp.generated.resources.switch_to_video
+import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.reload_lyrics
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.show_lyrics
@@ -283,6 +290,10 @@ fun NowPlayingContentSpotify(
     var showHideFullscreenOverlay by rememberSaveable {
         mutableStateOf(false)
     }
+    var showVideoQualitySheet by remember {
+        mutableStateOf(false)
+    }
+    val hasActiveFullscreenCanvas = !state.isVideoModeActive && state.screenData.fullscreenCanvas() != null
 
     LaunchedEffect(key1 = showHideFullscreenOverlay) {
         if (showHideFullscreenOverlay) {
@@ -302,7 +313,7 @@ fun NowPlayingContentSpotify(
             Modifier
                 .verticalScroll(
                     state.mainScrollState,
-                    enabled = state.isExpanded && (state.showControlLayout || state.screenData.fullscreenCanvas() == null),
+                    enabled = state.isExpanded && (state.showControlLayout || !hasActiveFullscreenCanvas),
                 )
                 // Horizontal swipe is handled by the unified ArtworkPager below.
                 // Spacers in this Column have no pointer input and don't block hits, so
@@ -385,8 +396,8 @@ fun NowPlayingContentSpotify(
                         val pageTrack = state.artworkQueue.getOrNull(page)
                         val isCurrentArtworkPage = page == state.currentOrderIndex
                         // A canvas that fills the page; Apple Music's animated artwork is drawn separately (Layer 3).
-                        val pageHasCanvas = isCurrentArtworkPage && state.screenData.fullscreenCanvas() != null
-                        val pageAnimatedArtwork = state.screenData.canvasData?.takeIf { isCurrentArtworkPage && it.isAnimatedArtwork() }
+                        val pageHasCanvas = isCurrentArtworkPage && !state.isVideoModeActive && state.screenData.fullscreenCanvas() != null
+                        val pageAnimatedArtwork = state.screenData.canvasData?.takeIf { isCurrentArtworkPage && !state.isVideoModeActive && it.isAnimatedArtwork() }
                         val pageCachedAnimatedStill =
                             if (pageAnimatedArtwork == null && !pageHasCanvas && pageTrack != null) {
                                 remember(pageTrack.videoId, visualCacheRevision) {
@@ -725,7 +736,7 @@ fun NowPlayingContentSpotify(
                                                             // the shadow above is cast from — so it takes the
                                                             // video frame's shape, or a 16:9 shadow rings a
                                                             // tall video.
-                                                            if (state.screenData.isVideo && state.shouldShowVideo) {
+                                                            if (state.isVideoModeActive) {
                                                                 Modifier.aspectRatio(state.videoAspectRatio)
                                                             } else {
                                                                 Modifier
@@ -736,26 +747,23 @@ fun NowPlayingContentSpotify(
                                                         .clip(
                                                             ArtworkShape,
                                                         ).alpha(
-                                                            if (!state.screenData.isVideo || !state.shouldShowVideo) 1f else 0f,
+                                                            if (!state.isVideoModeActive) 1f else 0f,
                                                         ),
                                             )
                                         }
 
-                                        // Inline video player (current page + isVideo + shouldShowVideo).
+                                        // Inline on-demand video player (direct video or official music video counterpart).
                                         androidx.compose.animation.AnimatedVisibility(
-                                            visible = state.screenData.isVideo && state.shouldShowVideo,
+                                            visible = state.isVideoModeActive,
                                             modifier = Modifier.align(Alignment.Center),
                                         ) {
                                             var internalShowSubtitle by rememberSaveable {
                                                 mutableStateOf(true)
                                             }
-                                            // The frame takes the video's own shape, fitted into the
-                                            // square slot: a wide video spans its width, a tall one
-                                            // its height. The slot itself never changes, so nothing
-                                            // below the artwork moves.
                                             Box(
                                                 modifier =
                                                     Modifier
+                                                        .fillMaxWidth()
                                                         .aspectRatio(state.videoAspectRatio)
                                                         .clip(ArtworkShape)
                                                         .background(Color.Black),
@@ -764,12 +772,12 @@ fun NowPlayingContentSpotify(
                                                     MediaPlayerViewWithSubtitle(
                                                         playerName = MAIN_PLAYER,
                                                         modifier = Modifier.align(Alignment.Center),
-                                                        shouldShowSubtitle = internalShowSubtitle,
+                                                        shouldShowSubtitle = internalShowSubtitle && !state.suppressSyncedLyricsForCounterpart,
                                                         shouldPip = false,
                                                         shouldScaleDownSubtitle = true,
                                                         timelineState = state.timelineState,
-                                                        lyricsData = state.screenData.lyricsData?.lyrics,
-                                                        translatedLyricsData = state.screenData.lyricsData?.translatedLyrics?.first,
+                                                        lyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.lyrics,
+                                                        translatedLyricsData = if (state.suppressSyncedLyricsForCounterpart) null else state.screenData.lyricsData?.translatedLyrics?.first,
                                                         isInPipMode = state.isInPipMode,
                                                         mainTextStyle = typo().bodyLarge,
                                                         translatedTextStyle = typo().bodyMedium,
@@ -795,9 +803,6 @@ fun NowPlayingContentSpotify(
                                                                     Modifier
                                                                         .fillMaxSize()
                                                                         .background(
-                                                                            // The old middle stop (0.15f to overlay)
-                                                                            // hand-approximated a convex falloff;
-                                                                            // smoothstep does that on its own.
                                                                             smoothScrimBrush(
                                                                                 from = blackMoreOverlay,
                                                                                 to = overlay.copy(alpha = 0f),
@@ -806,18 +811,6 @@ fun NowPlayingContentSpotify(
                                                                             ),
                                                                         ),
                                                             ) {
-                                                                IconButton(
-                                                                    onClick = {
-                                                                        actions.onEnterFullscreenVideo()
-                                                                    },
-                                                                    Modifier.align(Alignment.TopEnd),
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector = SimpIcons.Fullscreen,
-                                                                        contentDescription = "",
-                                                                        tint = Color.White,
-                                                                    )
-                                                                }
                                                                 Row(
                                                                     Modifier
                                                                         .align(Alignment.Center)
@@ -873,12 +866,12 @@ fun NowPlayingContentSpotify(
                                                                         )
                                                                     }
                                                                 }
-                                                                if (state.screenData.lyricsData != null) {
+                                                                if (state.screenData.lyricsData != null && !state.suppressSyncedLyricsForCounterpart) {
                                                                     IconButton(
                                                                         onClick = {
                                                                             internalShowSubtitle = !internalShowSubtitle
                                                                         },
-                                                                        Modifier.align(Alignment.BottomEnd),
+                                                                        Modifier.align(Alignment.BottomStart),
                                                                     ) {
                                                                         Icon(
                                                                             imageVector =
@@ -895,6 +888,40 @@ fun NowPlayingContentSpotify(
                                                             }
                                                         }
                                                     }
+                                                }
+                                                IconButton(
+                                                    onClick = { showVideoQualitySheet = true },
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(8.dp)
+                                                            .size(34.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color.Black.copy(alpha = 0.42f)),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SimpIcons.Settings,
+                                                        contentDescription = stringResource(Res.string.video_quality),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { actions.onEnterFullscreenVideo() },
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .padding(8.dp)
+                                                            .size(34.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color.Black.copy(alpha = 0.42f)),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SimpIcons.Fullscreen,
+                                                        contentDescription = "",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
                                                 }
                                             }
                                         }
@@ -1116,10 +1143,11 @@ fun NowPlayingContentSpotify(
                                         inlineLyrics.syncType != null &&
                                         inlineLyrics.syncType != "UNSYNCED" &&
                                         inlineLyrics.lines != null
-                                // Canvas mode has its own subtitle overlay — never show both.
+                                // Canvas and video modes have their own subtitle overlay — never show both.
                                 val currentLyricLineText =
                                     if (!hasSyncedLyrics ||
-                                        state.screenData.fullscreenCanvas() != null ||
+                                        hasActiveFullscreenCanvas ||
+                                        state.isVideoModeActive ||
                                         state.currentLyricLineIndex < 0
                                     ) {
                                         ""
@@ -1175,6 +1203,56 @@ fun NowPlayingContentSpotify(
                                                 }
                                         },
                                 ) {
+                                    AnimatedVisibility(visible = state.canSwitchToVideo || state.isVideoModeActive) {
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            androidx.compose.material3.Surface(
+                                                onClick = { actions.onToggleVideoMode() },
+                                                shape = CircleShape,
+                                                color = Color.Black.copy(alpha = 0.30f),
+                                                border =
+                                                    androidx.compose.foundation.BorderStroke(
+                                                        width = 0.75.dp,
+                                                        color = Color.White.copy(alpha = 0.22f),
+                                                    ),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Icon(
+                                                        imageVector =
+                                                            if (state.isVideoModeActive) {
+                                                                SimpIcons.MusicNote
+                                                            } else {
+                                                                SimpIcons.PlayCircle
+                                                            },
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        text =
+                                                            stringResource(
+                                                                if (state.isVideoModeActive) {
+                                                                    Res.string.switch_to_audio
+                                                                } else {
+                                                                    Res.string.switch_to_video
+                                                                },
+                                                            ),
+                                                        style = typo().labelMedium,
+                                                        color = Color.White,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     NowPlayingTrackInfoRow(
                                         state = state,
                                         actions = actions,
@@ -1642,7 +1720,7 @@ fun NowPlayingContentSpotify(
         // the system navigation bar so the artist line and thin progress bar are never clipped
         // behind the 3-button nav bar and below-the-fold cards never bleed through.
         AnimatedVisibility(
-            visible = !state.showControlLayout && state.screenData.fullscreenCanvas() != null,
+            visible = !state.showControlLayout && hasActiveFullscreenCanvas,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier =
@@ -1948,6 +2026,59 @@ fun NowPlayingContentSpotify(
             onDismiss = { showOutputSheet = false },
         )
     }
+
+    if (showVideoQualitySheet) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showVideoQualitySheet = false },
+            containerColor = Color(0xFF1A1A1E),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.video_quality),
+                    style = typo().titleMedium,
+                    color = Color.White,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                com.maxrave.common.VIDEO_QUALITY.items.forEach { item ->
+                    val label = item.toString()
+                    val selected = state.videoQuality == label
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .clickable {
+                                    actions.onSelectVideoQuality(label)
+                                    showVideoQualitySheet = false
+                                }.padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = label,
+                            style = typo().bodyLarge,
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        if (selected) {
+                            Icon(
+                                imageVector = SimpIcons.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
 }
 
 // The focused info layout (controls visible) and the canvas-unfocused overlay rendered this
@@ -1972,7 +2103,7 @@ internal fun NowPlayingTrackInfoRow(
                 .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedVisibility(showCanvasThumbnail && state.screenData.fullscreenCanvas() != null) {
+        AnimatedVisibility(showCanvasThumbnail && (state.screenData.fullscreenCanvas() != null || state.isVideoModeActive)) {
             val miniThumbRequest =
                 com.maxrave.simpmusic.utils.rememberOptimizedImageRequest(
                     rawUrl = state.screenData.thumbnailURL,

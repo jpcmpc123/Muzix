@@ -289,6 +289,14 @@ data class NowPlayingContentState(
     /** Hoisted marquee states preserving scroll offset/phase across player close & reopen on the same track. */
     val marqueeStates: com.maxrave.simpmusic.ui.screen.player.NowPlayingMarqueeStates =
         com.maxrave.simpmusic.ui.screen.player.NowPlayingMarqueeStates(),
+    /** True when the user explicitly switched the current track to on-demand video mode. */
+    val isVideoModeActive: Boolean = false,
+    /** True when the current track can switch to video (direct video track or official music video counterpart). */
+    val canSwitchToVideo: Boolean = false,
+    /** Current selected video quality label (e.g. "720p", "1080p", "360p"). */
+    val videoQuality: String = "",
+    /** True when playing a counterpart video whose duration differs significantly from the album track, hiding out-of-sync lyrics overlays. */
+    val suppressSyncedLyricsForCounterpart: Boolean = false,
 )
 
 internal val NowPlayingContentState.isLocalDeviceTrack: Boolean
@@ -338,4 +346,8 @@ class NowPlayingContentActions(
     val onQueueItemMore: (index: Int, track: Track) -> Unit,
     /** Invoked when a cached animated-artwork URL returns HTTP 403/404/410 for one-shot invalidation. */
     val onCanvasUrlDefinitiveFailure: (url: String) -> Unit = {},
+    /** Toggles between on-demand Video and Audio mode for the current track. */
+    val onToggleVideoMode: () -> Unit = {},
+    /** Changes video quality and reloads the active video stream at the current position. */
+    val onSelectVideoQuality: (String) -> Unit = {},
 )

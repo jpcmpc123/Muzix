@@ -1,0 +1,3 @@
+• On-demand Audio ↔ Video switching directly in the player ("Switch to video" / "Switch to audio") for direct videos and official music video counterparts, preserving 100% Muzix visual identity, video quality selector, and fullscreen mode.
+• Every track starts strictly in audio-only mode with strict background battery/MediaCodec guards and automatic audio fallback on offline or video stream errors.
+• Blocked static lyrics leaks on remixes/instrumentals (including offline cache), reliable line-0 title stripping with cache write-back, and out-of-sync subtitle suppression on official music video counterparts.

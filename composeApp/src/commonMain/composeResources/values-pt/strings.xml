@@ -1430,4 +1430,6 @@
     <string name="download_collection_failed_toast">Não foi possível baixar "%1$s"</string>
     <string name="notification_channel_name">Notificação de reprodução do Muzix</string>
     <string name="lt_default_server_location">Polônia · mantido por Nyx</string>
+    <string name="switch_to_video">Mudar para vídeo</string>
+    <string name="switch_to_audio">Mudar para áudio</string>
 </resources>

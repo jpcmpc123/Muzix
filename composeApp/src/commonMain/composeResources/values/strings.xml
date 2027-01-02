@@ -1451,4 +1451,6 @@
     <string name="remove_collection_download_confirm_body">Remove downloaded songs of "%1$s" from this device?</string>
     <string name="download_collection_partial_toast">Downloaded %1$d songs (%2$d unavailable skipped)</string>
     <string name="download_collection_failed_toast">Could not download "%1$s"</string>
+    <string name="switch_to_video">Switch to video</string>
+    <string name="switch_to_audio">Switch to audio</string>
 </resources>

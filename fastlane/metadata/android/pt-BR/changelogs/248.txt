@@ -1,0 +1,3 @@
+• Novo modo Áudio ↔ Vídeo sob demanda direto no player ("Mudar para vídeo" / "Mudar para áudio") para vídeos e clipes oficiais, preservando 100% a identidade visual do Muzix, qualidade de vídeo e tela cheia.
+• Toda faixa inicia sempre em áudio puro com proteção estrita de bateria/MediaCodec em segundo plano e retorno automático para áudio em falha/offline.
+• Bloqueio total de letras estáticas em remixes/instrumentais (inclusive cache offline), limpeza confiável do título na linha 0 com gravação no cache e supressão de legenda fora de sincronia em clipes oficiais.

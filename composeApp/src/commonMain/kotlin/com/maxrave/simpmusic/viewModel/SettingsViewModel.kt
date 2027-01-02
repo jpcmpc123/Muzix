@@ -149,8 +149,6 @@ class SettingsViewModel(
     val useTranslation: StateFlow<String?> = _useTranslation
     private var _playerCacheLimit: MutableStateFlow<Int?> = MutableStateFlow(null)
     val playerCacheLimit: StateFlow<Int?> = _playerCacheLimit
-    private var _playVideoInsteadOfAudio: MutableStateFlow<String?> = MutableStateFlow(null)
-    val playVideoInsteadOfAudio: StateFlow<String?> = _playVideoInsteadOfAudio
 
     private var _radioAudioOnly: MutableStateFlow<String?> = MutableStateFlow(null)
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
@@ -324,7 +322,6 @@ class SettingsViewModel(
             getLyricsProvider()
             getLyricsOffsetMs()
             getUseTranslation()
-            getPlayVideoInsteadOfAudio()
             getRadioAudioOnly()
             getVideoQuality()
             getSpotifyLogIn()
@@ -1227,20 +1224,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setSponsorBlockEnabled(enabled)
             getSponsorBlockEnabled()
-        }
-    }
-
-    fun getPlayVideoInsteadOfAudio() {
-        viewModelScope.launch {
-            dataStoreManager.watchVideoInsteadOfPlayingAudio.collect { playVideoInsteadOfAudio ->
-                _playVideoInsteadOfAudio.emit(playVideoInsteadOfAudio)
-            }
-        }
-    }
-
-    fun setPlayVideoInsteadOfAudio(playVideoInsteadOfAudio: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.setWatchVideoInsteadOfPlayingAudio(playVideoInsteadOfAudio)
         }
     }
 
