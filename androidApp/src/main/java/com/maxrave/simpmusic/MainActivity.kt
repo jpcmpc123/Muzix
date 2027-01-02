@@ -356,6 +356,16 @@ class MainActivity : AppCompatActivity() {
                         is ToastType.SponsorBlockSkip -> {
                             ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category)
                         }
+
+                        is ToastType.VideoFallback -> {
+                            ComposeResUtils.getResString(
+                                if (type.offline) {
+                                    ComposeResUtils.StringType.VIDEO_OFFLINE_FALLBACK
+                                } else {
+                                    ComposeResUtils.StringType.VIDEO_UNAVAILABLE_FALLBACK
+                                },
+                            )
+                        }
                     }
                 viewModel.makeToast(message)
             }

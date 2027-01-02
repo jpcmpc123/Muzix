@@ -296,6 +296,18 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 is ToastType.SponsorBlockSkip -> {
                     runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category) }
                 }
+
+                is ToastType.VideoFallback -> {
+                    runBlocking {
+                        ComposeResUtils.getResString(
+                            if (type.offline) {
+                                ComposeResUtils.StringType.VIDEO_OFFLINE_FALLBACK
+                            } else {
+                                ComposeResUtils.StringType.VIDEO_UNAVAILABLE_FALLBACK
+                            },
+                        )
+                    }
+                }
             },
         )
     }

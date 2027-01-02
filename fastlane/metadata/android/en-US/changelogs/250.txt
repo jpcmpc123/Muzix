@@ -1,0 +1,2 @@
+- End-to-end Video Mode fix: official music video discovery (supporting both SongItem and VideoItem from FILTER_VIDEO search while filtering out Lyric Video/Official Audio/Visualizer/Shorts), fixed async reset race when toggling video mode, bypassed promoted ATV audio during on-demand video playback, and migrated video surface to always-mounted TextureView with discrete offline fallback toast.
+- Official square (1:1) album artwork resolution for OMV video tracks in both Audio mode and Video mode thumbnail, with letterbox crop for hqdefault.jpg fallback.

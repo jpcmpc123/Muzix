@@ -735,7 +735,16 @@ fun NowPlayingContentSpotify(
                                                         .aspectRatio(1f)
                                                         .background(Color.Transparent)
                                                         .clip(ArtworkShape)
-                                                        .alpha(if (!state.isVideoModeActive) 1f else 0f),
+                                                        .then(
+                                                            if (com.maxrave.domain.data.player.VideoModePolicy.isHqDefaultLetterboxedUrl(artworkUrl)) {
+                                                                Modifier.graphicsLayer {
+                                                                    scaleX = 1.34f
+                                                                    scaleY = 1.34f
+                                                                }
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ).alpha(if (!state.isVideoModeActive) 1f else 0f),
                                             )
                                         }
                                     } else if (pageTrack != null) {

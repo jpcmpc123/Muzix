@@ -345,6 +345,9 @@ class SharedViewModel(
     private val _counterpartVideoId = MutableStateFlow<String?>(null)
     val counterpartVideoId: StateFlow<String?> = _counterpartVideoId.asStateFlow()
 
+    private val _omvSquareArtworkOverride = MutableStateFlow<Pair<String, String>?>(null)
+    val omvSquareArtworkOverride: StateFlow<Pair<String, String>?> = _omvSquareArtworkOverride.asStateFlow()
+
     private val _videoQuality =
         MutableStateFlow(
             com.maxrave.common.VIDEO_QUALITY.items
@@ -616,7 +619,8 @@ class SharedViewModel(
                                 val artist = song?.artistName?.firstOrNull()?.takeIf { it.isNotBlank() } ?: item?.metadata?.artist
                                 val durationSec = song?.durationSeconds?.takeIf { it > 0 }
                                 val isDirectVideo = item?.isVideo() == true
-                                listOf(id, title, artist, durationSec, isDirectVideo)
+                                val thumbUrl = song?.thumbnails ?: item?.metadata?.artworkUri
+                                listOf(id, title, artist, durationSec, isDirectVideo, thumbUrl)
                             }.distinctUntilChanged(),
                         AppForegroundState.isForeground,
                     ) { meta, isForeground ->
@@ -627,30 +631,49 @@ class SharedViewModel(
                         val artist = meta[2] as? String
                         val durationSec = meta[3] as? Int
                         val isDirectVideo = meta[4] as Boolean
+                        val thumbUrl = meta[5] as? String
                         if (songId != counterpartRequestedFor) {
                             counterpartResolutionJob?.cancel()
                             counterpartResolutionJob = null
                             _counterpartVideoId.value = null
+                            _omvSquareArtworkOverride.value = null
                             counterpartRequestedFor = null
                         }
-                        if (!isForeground || songId.isNullOrBlank() || isDirectVideo) return@collect
+                        if (!isForeground || songId.isNullOrBlank()) return@collect
                         if (isLocalDeviceAudioId(songId) || LiveStreamRegistry.isLive(songId)) return@collect
                         if (title.isNullOrBlank()) return@collect
                         if (counterpartRequestedFor == songId) return@collect
                         counterpartRequestedFor = songId
                         counterpartResolutionJob =
                             viewModelScope.launch(Dispatchers.IO) {
-                                val resolved =
-                                    runCatching {
-                                        songRepository.getVideoCounterpartId(
-                                            videoId = songId,
-                                            title = title,
-                                            artist = artist,
-                                            durationSec = durationSec,
-                                        )
-                                    }.getOrNull()
-                                if (counterpartRequestedFor == songId) {
-                                    _counterpartVideoId.value = resolved
+                                if (isDirectVideo) {
+                                    if (com.maxrave.domain.data.player.VideoModePolicy.isYouTubeVideoThumbnailUrl(thumbUrl)) {
+                                        val squareUrl =
+                                            runCatching {
+                                                songRepository.getSquareArtworkForVideoTrack(
+                                                    videoId = songId,
+                                                    title = title,
+                                                    artist = artist,
+                                                    durationSec = durationSec,
+                                                )
+                                            }.getOrNull()
+                                        if (counterpartRequestedFor == songId && !squareUrl.isNullOrBlank()) {
+                                            _omvSquareArtworkOverride.value = songId to squareUrl
+                                        }
+                                    }
+                                } else {
+                                    val resolved =
+                                        runCatching {
+                                            songRepository.getVideoCounterpartId(
+                                                videoId = songId,
+                                                title = title,
+                                                artist = artist,
+                                                durationSec = durationSec,
+                                            )
+                                        }.getOrNull()
+                                    if (counterpartRequestedFor == songId) {
+                                        _counterpartVideoId.value = resolved
+                                    }
                                 }
                             }
                     }

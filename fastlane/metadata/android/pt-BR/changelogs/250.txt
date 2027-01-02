@@ -1,0 +1,2 @@
+- Modo Vídeo corrigido de ponta a ponta: descoberta de clipes oficiais (aceitando SongItem/VideoItem na busca FILTER_VIDEO e filtrando Lyric Video/Audio/Visualizer/Shorts), eliminação do reset assíncrono ao alternar para vídeo, bypass do áudio promovido durante vídeo sob demanda e player TextureView estável com fallback discreto offline.
+- Capa oficial quadrada (1:1) resolvida para faixas de vídeo (OMV) tanto no modo Áudio quanto na miniatura do modo Vídeo, sem faixas pretas de hqdefault.jpg.

@@ -956,15 +956,39 @@ fun NowPlayingScreenContent(
     val isPureBlack = com.maxrave.simpmusic.ui.theme.LocalPureBlack.current
     val paletteKey = commentsVideoId ?: screenDataState.thumbnailURL
     val latestPaletteKey by rememberUpdatedState(paletteKey)
+    val omvSquareArtworkOverride by sharedViewModel.omvSquareArtworkOverride.collectAsStateWithLifecycle()
+    val effectiveThumbnailUrl =
+        remember(screenDataState.trackId, commentsVideoId, screenDataState.thumbnailURL, screenDataState.isVideo, omvSquareArtworkOverride) {
+            val currentId = screenDataState.trackId ?: commentsVideoId
+            val overrideUrl =
+                omvSquareArtworkOverride
+                    ?.takeIf { (id, _) -> currentId != null && id == currentId }
+                    ?.second
+            overrideUrl
+                ?: if (screenDataState.isVideo &&
+                    com.maxrave.domain.data.player.VideoModePolicy.isYouTubeVideoThumbnailUrl(screenDataState.thumbnailURL)
+                ) {
+                    com.maxrave.domain.data.player.VideoModePolicy.preferCleanFallbackVideoThumbnailUrl(screenDataState.thumbnailURL)
+                } else {
+                    screenDataState.thumbnailURL
+                }
+        }
     val effectiveBitmap =
-        remember(screenDataState.trackId, screenDataState.thumbnailURL, screenDataState.bitmap, platformContext) {
+        remember(screenDataState.trackId, effectiveThumbnailUrl, screenDataState.bitmap, platformContext) {
             screenDataState.bitmap
-                ?: com.maxrave.simpmusic.utils.findExistingArtworkBitmap(platformContext, screenDataState.thumbnailURL)
+                ?: com.maxrave.simpmusic.utils.findExistingArtworkBitmap(platformContext, effectiveThumbnailUrl)
         }
     val latestEffectiveBitmap by rememberUpdatedState(effectiveBitmap)
     val effectiveScreenData =
-        remember(screenDataState, effectiveBitmap) {
-            if (screenDataState.bitmap === effectiveBitmap) screenDataState else screenDataState.copy(bitmap = effectiveBitmap)
+        remember(screenDataState, effectiveBitmap, effectiveThumbnailUrl) {
+            if (screenDataState.bitmap === effectiveBitmap && screenDataState.thumbnailURL == effectiveThumbnailUrl) {
+                screenDataState
+            } else {
+                screenDataState.copy(
+                    bitmap = effectiveBitmap,
+                    thumbnailURL = effectiveThumbnailUrl,
+                )
+            }
         }
 
     val startColor =

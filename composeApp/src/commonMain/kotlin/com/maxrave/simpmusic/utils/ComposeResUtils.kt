@@ -10,6 +10,8 @@ import simpmusic.composeapp.generated.resources.new_singles
 import simpmusic.composeapp.generated.resources.sponsorblock_skip_segment
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
 import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
+import simpmusic.composeapp.generated.resources.video_offline_fallback_audio
+import simpmusic.composeapp.generated.resources.video_unavailable_fallback_audio
 
 object ComposeResUtils {
     suspend fun getResString(
@@ -44,6 +46,14 @@ object ComposeResUtils {
                 val name = SponsorBlockType.fromValue(category)?.let { getString(it.displayRes()) } ?: category
                 getString(Res.string.sponsorblock_skip_segment, name.lowercase())
             }
+
+            StringType.VIDEO_UNAVAILABLE_FALLBACK -> {
+                getString(Res.string.video_unavailable_fallback_audio)
+            }
+
+            StringType.VIDEO_OFFLINE_FALLBACK -> {
+                getString(Res.string.video_offline_fallback_audio)
+            }
         }
 
     enum class StringType {
@@ -53,5 +63,7 @@ object ComposeResUtils {
         NEW_SINGLES,
         NEW_ALBUMS,
         SPONSOR_BLOCK_SKIP,
+        VIDEO_UNAVAILABLE_FALLBACK,
+        VIDEO_OFFLINE_FALLBACK,
     }
 }

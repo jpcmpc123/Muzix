@@ -1453,4 +1453,6 @@
     <string name="download_collection_failed_toast">Could not download "%1$s"</string>
     <string name="switch_to_video">Switch to video</string>
     <string name="switch_to_audio">Switch to audio</string>
+    <string name="video_unavailable_fallback_audio">Video unavailable, switching back to audio</string>
+    <string name="video_offline_fallback_audio">No internet connection to play video</string>
 </resources>
